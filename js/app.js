@@ -39,7 +39,6 @@ const elements = {
   queueLoginAction: $('#queue-login-action'),
   liveAnnouncement: $('#live-announcement'),
   toast: $('#toast'),
-  discover: $('#discover-link'),
   profilePhoto: $('#profile-photo'),
   profileName: $('#profile-name'),
   profileEmail: $('#profile-email'),
@@ -387,7 +386,6 @@ function addLink(rawValue) {
   renderQueue();
   announce(`${parsed.kind === 'playlist' ? 'Playlist' : 'Faixa'} adicionada. A fila agora tem ${queue.length} ${queue.length === 1 ? 'item' : 'itens'}.`);
   elements.linkInput.value = '';
-  elements.discover.href = 'https://www.youtube.com/results?search_query=m%C3%BAsica+para+ouvir';
   showToast(parsed.kind === 'playlist' ? 'Playlist adicionada à fila.' : 'Faixa adicionada à fila.');
 
   if (!currentQueueId) void playQueueEntry(entry.queueId);
