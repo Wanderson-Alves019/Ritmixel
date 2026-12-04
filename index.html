@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#090d1c" />
     <meta name="description" content="Ritmixel — sua sala musical. Reproduza links do YouTube e entre no seu próprio ritmo." />
     <title>Ritmixel — entre no seu ritmo</title>
-    <link rel="icon" type="image/webp" href="./assets/ritmixel-mascot.webp" />
+    <link rel="icon" type="image/webp" href="./assets/ritmixel-logo.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -19,13 +19,14 @@
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="#inicio" aria-label="Ritmixel, início">
-          <span class="brand-mark"><img src="./assets/ritmixel-mascot.webp" alt="" /></span>
+          <span class="brand-mark"><img src="./assets/ritmixel-logo.webp" alt="" decoding="async" /></span>
           <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
         </a>
 
         <nav class="top-nav" aria-label="Navegação principal">
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
+          <a class="nav-link" href="#profile-section">Perfil</a>
         </nav>
 
         <button class="account-button" id="auth-action" type="button" aria-label="Entrar com Google">
@@ -70,7 +71,7 @@
                 <input id="youtube-link" name="youtube-link" type="url" inputmode="url" autocomplete="url" placeholder="Cole aqui o link da música ou playlist" aria-describedby="link-hint" />
                 <button class="add-button" type="submit"><span aria-hidden="true">＋</span><span>Adicionar</span></button>
               </div>
-              <p class="field-hint" id="link-hint">Aceita vídeos, Shorts e playlists públicas do YouTube. Visitantes podem manter até 3 itens; o login Google libera mais.</p>
+              <p class="field-hint" id="link-hint">Aceita vídeos, Shorts e playlists públicas. Cada link pode aparecer até 2 vezes; visitantes podem manter até 3 itens.</p>
               <div class="queue-login-notice" id="queue-login-notice" hidden>
                 <p>Como visitante, você pode manter até 3 faixas ou playlists na fila. Entre com Google para adicionar mais. A fila que já está salva não será alterada.</p>
                 <button class="queue-login-action" id="queue-login-action" type="button">Entrar com Google</button>
@@ -78,12 +79,10 @@
             </form>
 
             <div class="video-shell">
-              <div class="youtube-frame" id="youtube-frame" role="group" aria-label="Player incorporado do YouTube">
+              <div class="youtube-frame is-idle" id="youtube-frame" role="group" aria-label="Player incorporado do YouTube">
                 <div id="youtube-player"></div>
                 <div class="player-placeholder" id="player-placeholder">
-                  <div class="placeholder-orbit"><span class="placeholder-note">♫</span><span class="orbit-dot"></span></div>
-                  <strong>O próximo play começa aqui</strong>
-                  <span>Adicione um link para abrir o player</span>
+                  <img class="idle-art" id="idle-art" src="./assets/cade-a-musica.webp" alt="Ilustração Ritmixel: cadê a música? :(" decoding="async" />
                 </div>
                 <div class="player-corner-tag"><span>RITMIXEL</span><span>01</span></div>
               </div>
@@ -142,6 +141,60 @@
             <div class="queue-empty" id="queue-empty"><span class="empty-note" aria-hidden="true">♫</span><span><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e ele aparece aqui.</small></span></div>
           </div>
           <div class="queue-footer"><span><span class="secure-dot"></span> Sua fila fica salva neste navegador</span><span id="queue-storage">0 faixas adicionadas</span></div>
+        </section>
+
+        <section class="profile-section panel" id="profile-section" aria-labelledby="profile-title">
+          <div class="profile-heading">
+            <div>
+              <span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span>
+              <h2 id="profile-title">Meu perfil</h2>
+              <p>Veja seus dados de conta e escolha uma preferência musical.</p>
+            </div>
+            <img class="profile-brand" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
+          </div>
+
+          <div class="profile-layout">
+            <article class="profile-identity" aria-label="Identidade do usuário">
+              <img class="profile-photo" id="profile-photo" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
+              <div class="profile-identity-copy">
+                <h3 id="profile-name">Seu perfil Ritmixel</h3>
+                <p id="profile-email">Entre com Google para ver seus dados.</p>
+                <span class="profile-sync" id="profile-sync">Perfil pessoal e privado</span>
+              </div>
+              <button class="profile-login" id="profile-login" type="button">Entrar com Google</button>
+            </article>
+
+            <dl class="profile-stats">
+              <div><dt>Perfil Ritmixel desde</dt><dd id="profile-created">Entre com Google</dd></div>
+              <div><dt>Tempo como membro</dt><dd id="profile-member-days">—</dd></div>
+              <div><dt>Itens nesta fila local</dt><dd id="profile-queue-count">0</dd></div>
+              <div><dt>Vídeos / playlists</dt><dd><span id="profile-video-count">0</span> / <span id="profile-playlist-count">0</span></dd></div>
+            </dl>
+          </div>
+
+          <form class="favorite-genre-form" id="favorite-genre-form" hidden>
+            <div class="favorite-genre-copy">
+              <label for="favorite-genre">Seu gênero musical favorito <span>(opcional)</span></label>
+              <p>Essa preferência fica no seu perfil; o Ritmixel não grava seu histórico de audição.</p>
+            </div>
+            <div class="favorite-genre-controls">
+              <select id="favorite-genre" name="favorite-genre" aria-label="Escolha seu gênero musical favorito" disabled>
+                <option value="">Ainda não escolhi</option>
+                <option value="Pop">Pop</option>
+                <option value="MPB">MPB</option>
+                <option value="Rock">Rock</option>
+                <option value="Rap e hip-hop">Rap e hip-hop</option>
+                <option value="Indie">Indie</option>
+                <option value="Eletrônica">Eletrônica</option>
+                <option value="Sertanejo">Sertanejo</option>
+                <option value="Trilhas sonoras">Trilhas sonoras</option>
+                <option value="Outro">Outro</option>
+              </select>
+              <button class="favorite-genre-save" id="favorite-genre-save" type="submit" disabled>Salvar preferência</button>
+            </div>
+            <p class="favorite-genre-status" id="favorite-genre-status" role="status" aria-live="polite"></p>
+          </form>
+          <p class="profile-local-note">As contagens da fila refletem somente este navegador e não são enviadas ao banco de dados.</p>
         </section>
 
         <footer class="site-footer"><a class="footer-brand" href="#inicio">ritmixel<span>•</span></a><span>Feito para deixar a música fluir.</span><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a></footer>
