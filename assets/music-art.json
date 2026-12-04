@@ -1,0 +1,14 @@
+{
+  "idleArtwork": "./assets/cade-a-musica.webp",
+  "defaultArtwork": "./assets/padrao.gif",
+  "artists": [
+    {
+      "name": "BoyWithUke",
+      "aliases": ["boywithuke", "boy with uke"],
+      "image": "./assets/boywithuke.gif",
+      "alt": "GIF de BoyWithUke",
+      "label": "BOYWITHUKE · VISUALIZADOR",
+      "description": "Visual de BoyWithUke para a faixa em reprodução."
+    }
+  ]
+}
