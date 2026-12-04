@@ -1,6 +1,6 @@
 import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
-import { canAddDuplicateLink, canAddQueueEntry, MAX_DUPLICATE_LINKS, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
@@ -129,11 +129,12 @@ function announce(message) {
 }
 
 function renderAuth() {
+  elements.authAction.classList.toggle('is-signed-in', Boolean(signedInUser));
   if (signedInUser) {
     const name = profile?.displayName || signedInUser.displayName || signedInUser.email || 'Ouvinte';
-    elements.authLabel.textContent = name.split(' ')[0];
+    elements.authLabel.textContent = 'Sair';
     elements.authAction.setAttribute('aria-label', `Sair da conta de ${name}`);
-    elements.authAction.title = `${name} — clique para sair`;
+    elements.authAction.title = `Sair de ${name}`;
   } else {
     elements.authLabel.textContent = 'Entrar com Google';
     elements.authAction.setAttribute('aria-label', 'Entrar com Google');
@@ -349,9 +350,9 @@ function addLink(rawValue) {
     return;
   }
 
-  if (!canAddDuplicateLink(queue, parsed, MAX_DUPLICATE_LINKS)) {
+  if (!canAddDuplicateLink(queue, parsed)) {
     const label = parsed.kind === 'playlist' ? 'Esta playlist' : 'Este vídeo';
-    const message = `${label} já aparece ${MAX_DUPLICATE_LINKS} vezes na fila. Remova uma ocorrência antes de adicionar outra.`;
+    const message = `${label} já está na fila. Cada link pode ser adicionado somente uma vez.`;
     announce(message);
     showToast(message, true);
     return;
