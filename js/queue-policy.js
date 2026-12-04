@@ -1,5 +1,5 @@
 export const VISITOR_QUEUE_LIMIT = 3;
-export const MAX_DUPLICATE_LINKS = 2;
+export const MAX_DUPLICATE_LINKS = 1;
 
 export function canAddQueueEntry(isAuthenticated, queueLength) {
   return Boolean(isAuthenticated) || queueLength < VISITOR_QUEUE_LIMIT;
