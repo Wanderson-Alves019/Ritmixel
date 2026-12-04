@@ -6,25 +6,48 @@ service cloud.firestore {
         return request.auth != null && request.auth.uid == uid;
       }
 
+      function isAllowedGenre(genre) {
+        return genre is string
+          && genre.size() <= 40
+          && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
+      }
+
       function hasValidProfileFields() {
         return request.resource.data.keys().hasAll([
-          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'
+          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
         ])
         && request.resource.data.keys().hasOnly([
-          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'
+          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
         ])
         && request.resource.data.uid == uid
         && request.resource.data.email is string
         && request.resource.data.displayName is string
         && request.resource.data.photoURL is string
+        && request.resource.data.favoriteGenre is string
+        && isAllowedGenre(request.resource.data.favoriteGenre)
         && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      }
+
+      function mayUpdateFavoriteGenre() {
+        return request.resource.data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favoriteGenre', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.photoURL == resource.data.photoURL
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isAllowedGenre(request.resource.data.favoriteGenre)
         && request.resource.data.updatedAt == request.time;
       }
 
       allow get: if isOwner();
       allow list: if false;
       allow create: if isOwner() && hasValidProfileFields();
-      allow update, delete: if false;
+      allow update: if isOwner() && mayUpdateFavoriteGenre();
+      allow delete: if false;
     }
   }
 }
