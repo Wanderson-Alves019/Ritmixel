@@ -12,6 +12,7 @@ import {
   getFirestore,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 // Reutiliza a configuração web pública presente em Site-exemplo/index.html.
@@ -24,6 +25,10 @@ const firebaseConfig = {
   appId: '1:215768049379:web:401c17b8eb1a26831687d6',
   measurementId: 'G-5QHC9WL3M3',
 };
+
+const FAVORITE_GENRES = new Set([
+  '', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro',
+]);
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -40,17 +45,29 @@ export function watchAuth(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-export async function signInWithGoogle() {
+export function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
-export async function signOutGoogle() {
+export function signOutGoogle() {
   return signOut(auth);
+}
+
+function serializeProfile(data, user) {
+  return {
+    uid: user.uid,
+    email: data.email || user.email || '',
+    displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
+    photoURL: data.photoURL || user.photoURL || '',
+    createdAt: data.createdAt || null,
+    updatedAt: data.updatedAt || null,
+    favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
+  };
 }
 
 export async function loadOrCreateProfile(user) {
   const reference = userDoc(user.uid);
-  const snapshot = await getDoc(reference);
+  let snapshot = await getDoc(reference);
 
   if (!snapshot.exists()) {
     const newProfile = {
@@ -60,16 +77,25 @@ export async function loadOrCreateProfile(user) {
       photoURL: user.photoURL || '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+      favoriteGenre: '',
     };
     await setDoc(reference, newProfile);
-    return { ...newProfile };
+    snapshot = await getDoc(reference);
   }
 
-  const data = snapshot.data();
-  return {
-    uid: user.uid,
-    email: data.email || user.email || '',
-    displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
-    photoURL: data.photoURL || user.photoURL || '',
-  };
+  if (!snapshot.exists()) throw new Error('O perfil não foi encontrado após a criação.');
+  return serializeProfile(snapshot.data(), user);
+}
+
+export async function saveFavoriteGenre(value) {
+  const user = getCurrentUser();
+  const genre = typeof value === 'string' ? value.trim() : '';
+  if (!user) throw new Error('Entre com Google para salvar seu gênero favorito.');
+  if (!FAVORITE_GENRES.has(genre)) throw new Error('Escolha um gênero da lista.');
+
+  await updateDoc(userDoc(user.uid), {
+    favoriteGenre: genre,
+    updatedAt: serverTimestamp(),
+  });
+  return genre;
 }
