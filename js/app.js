@@ -1,10 +1,10 @@
-import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
-import { canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+import { canAddDuplicateLink, canAddQueueEntry, MAX_DUPLICATE_LINKS, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
-const BOY_WITH_UKE = /boy\s*with\s*uke/i;
 const $ = (selector) => document.querySelector(selector);
 
 const elements = {
@@ -31,6 +31,8 @@ const elements = {
   duration: $('#duration-time'),
   volume: $('#volume-range'),
   placeholder: $('#player-placeholder'),
+  youtubeFrame: $('#youtube-frame'),
+  idleArt: $('#idle-art'),
   authAction: $('#auth-action'),
   authLabel: $('#auth-label'),
   queueLoginNotice: $('#queue-login-notice'),
@@ -38,6 +40,20 @@ const elements = {
   liveAnnouncement: $('#live-announcement'),
   toast: $('#toast'),
   discover: $('#discover-link'),
+  profilePhoto: $('#profile-photo'),
+  profileName: $('#profile-name'),
+  profileEmail: $('#profile-email'),
+  profileSync: $('#profile-sync'),
+  profileCreated: $('#profile-created'),
+  profileMemberDays: $('#profile-member-days'),
+  profileQueueCount: $('#profile-queue-count'),
+  profileVideoCount: $('#profile-video-count'),
+  profilePlaylistCount: $('#profile-playlist-count'),
+  profileLogin: $('#profile-login'),
+  favoriteGenreForm: $('#favorite-genre-form'),
+  favoriteGenre: $('#favorite-genre'),
+  favoriteGenreSave: $('#favorite-genre-save'),
+  favoriteGenreStatus: $('#favorite-genre-status'),
 };
 
 let queue = readQueue();
@@ -46,8 +62,20 @@ let playerReady = false;
 let isSeeking = false;
 let signedInUser = null;
 let profile = null;
+let profileLoadError = false;
+let isSavingFavoriteGenre = false;
+let failedProfilePhotoUrl = '';
 let toastTimeout;
 let playerCreation;
+let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
+let idleArtworkVisible = true;
+
+loadMusicArtCatalog().then((catalog) => {
+  musicArtCatalog = catalog;
+  elements.idleArt.src = catalog.idleArtwork;
+  if (!idleArtworkVisible && activeEntry()) updateNowPlaying(activeEntry());
+  return catalog;
+});
 
 function readQueue() {
   try {
@@ -113,6 +141,63 @@ function renderAuth() {
   }
 }
 
+function profileDate(value) {
+  if (value == null) return null;
+  try {
+    const date = typeof value?.toDate === 'function'
+      ? value.toDate()
+      : (value instanceof Date ? value : (value?.seconds ? new Date(value.seconds * 1000) : new Date(value)));
+    return Number.isNaN(date.getTime()) ? null : date;
+  } catch {
+    return null;
+  }
+}
+
+function renderProfile() {
+  const isLoggedIn = Boolean(signedInUser);
+  const displayName = profile?.displayName || signedInUser?.displayName || (isLoggedIn ? 'Ouvinte Ritmixel' : 'Seu perfil Ritmixel');
+  const email = profile?.email || signedInUser?.email || '';
+  const photo = profile?.photoURL || signedInUser?.photoURL || './assets/ritmixel-logo.webp';
+  const shownPhoto = failedProfilePhotoUrl === photo ? './assets/ritmixel-logo.webp' : photo;
+  const profileLoaded = isLoggedIn && Boolean(profile);
+
+  elements.profilePhoto.src = shownPhoto;
+  elements.profilePhoto.alt = shownPhoto === './assets/ritmixel-logo.webp' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
+  elements.profileName.textContent = displayName;
+  elements.profileEmail.textContent = email || (isLoggedIn ? 'E-mail não disponível' : 'Entre com Google para ver seus dados.');
+  elements.profileSync.textContent = !isLoggedIn
+    ? 'Perfil pessoal e privado'
+    : profileLoaded
+      ? 'Perfil sincronizado com sua conta Google'
+      : profileLoadError
+        ? 'Não foi possível carregar o perfil'
+        : 'Carregando perfil da sua conta Google…';
+
+  const created = profileDate(profile?.createdAt);
+  elements.profileCreated.textContent = created
+    ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(created)
+    : (isLoggedIn ? (profileLoaded ? 'Data não disponível' : 'Carregando…') : 'Entre com Google');
+  elements.profileMemberDays.textContent = created
+    ? `${Math.max(0, Math.floor((Date.now() - created.getTime()) / 86400000))} dias`
+    : '—';
+
+  elements.profileQueueCount.textContent = String(queue.length);
+  elements.profileVideoCount.textContent = String(queue.filter((entry) => entry.kind === 'video').length);
+  elements.profilePlaylistCount.textContent = String(queue.filter((entry) => entry.kind === 'playlist').length);
+
+  elements.profileLogin.hidden = isLoggedIn;
+  elements.favoriteGenreForm.hidden = !isLoggedIn;
+  elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
+  elements.favoriteGenreSave.disabled = !profileLoaded || isSavingFavoriteGenre;
+  if (profileLoaded && elements.favoriteGenre.value !== (profile.favoriteGenre || '')) {
+    elements.favoriteGenre.value = profile.favoriteGenre || '';
+  }
+  if (!isLoggedIn) elements.favoriteGenreStatus.textContent = '';
+  else if (!profileLoaded && !elements.favoriteGenreStatus.textContent) {
+    elements.favoriteGenreStatus.textContent = profileLoadError ? 'Não foi possível carregar seu perfil.' : 'Carregando suas preferências…';
+  }
+}
+
 function renderQueue() {
   elements.queueCount.textContent = String(queue.length);
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
@@ -139,6 +224,7 @@ function renderQueue() {
 
   elements.queue.querySelectorAll('.queue-item').forEach((node) => node.remove());
   if (rows) elements.queue.insertAdjacentHTML('beforeend', rows);
+  renderProfile();
 }
 
 function setPlayerStatus(label, isPlaying = false) {
@@ -147,15 +233,19 @@ function setPlayerStatus(label, isPlaying = false) {
   $('.track-wave').classList.toggle('is-playing', isPlaying);
 }
 
-function setArtistVisual(isBoyWithUke, detectedArtist = '') {
-  const source = isBoyWithUke ? './assets/boywithuke.gif' : './assets/padrao.gif';
-  if (!elements.artistImage.src.endsWith(source.slice(1))) elements.artistImage.src = source;
-  elements.artistImage.alt = isBoyWithUke ? 'GIF de BoyWithUke enviado pelo usuário' : 'GIF padrão do Ritmixel';
-  elements.artistName.textContent = isBoyWithUke ? 'BoyWithUke na sessão' : 'Sua trilha, seu universo';
-  elements.artistDescription.textContent = isBoyWithUke
-    ? 'O visual enviado para o artista está na tela.'
-    : (detectedArtist ? `A faixa de ${detectedArtist} ganhou o visual padrão.` : 'A arte acompanha a faixa que você escolheu.');
-  elements.gifLabel.textContent = isBoyWithUke ? 'BOYWITHUKE · VISUALIZADOR' : 'VISUALIZADOR RITMIXEL';
+function setIdleArtworkVisible(visible) {
+  idleArtworkVisible = visible;
+  elements.placeholder.classList.toggle('is-hidden', !visible);
+  elements.youtubeFrame.classList.toggle('is-idle', visible);
+}
+
+function setArtistVisual(searchableValues, detectedArtist = '') {
+  const artwork = resolveTrackArtwork(musicArtCatalog, searchableValues, detectedArtist);
+  if (elements.artistImage.getAttribute('src') !== artwork.image) elements.artistImage.src = artwork.image;
+  elements.artistImage.alt = artwork.alt;
+  elements.artistName.textContent = artwork.name;
+  elements.artistDescription.textContent = artwork.description;
+  elements.gifLabel.textContent = artwork.label;
 }
 
 function updateNowPlaying(entry, videoData = {}) {
@@ -175,8 +265,11 @@ function updateNowPlaying(entry, videoData = {}) {
   if (queueChanged) persistQueue();
   elements.title.textContent = title;
   elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist pública do YouTube' : 'Reprodução pelo YouTube');
-  const isBoy = BOY_WITH_UKE.test([entry.source, entry.title, entry.artist, title, author].join(' '));
-  setArtistVisual(isBoy, author);
+  const metadataValues = [
+    ...Object.values(entry.metadata || {}).filter((value) => typeof value === 'string'),
+    ...Object.values(videoData).filter((value) => typeof value === 'string'),
+  ];
+  setArtistVisual([entry.source, entry.title, entry.artist, title, author, ...metadataValues], author);
   renderQueue();
 }
 
@@ -190,7 +283,6 @@ async function ensurePlayer() {
       elements.playButton.disabled = false;
       elements.previousButton.disabled = false;
       elements.nextButton.disabled = false;
-      elements.placeholder.classList.add('is-hidden');
       player.setVolume(Number(elements.volume.value));
     },
     onStateChange(state, data, player) {
@@ -198,6 +290,7 @@ async function ensurePlayer() {
       const videoMatchesQueue = entry?.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
       if (entry && videoMatchesQueue && (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING)) updateNowPlaying(entry, data);
       const playing = state === YT_STATE.PLAYING;
+      if (playing) setIdleArtworkVisible(false);
       elements.playIcon.textContent = playing ? 'Ⅱ' : '▶';
       elements.playButton.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
       elements.seek.disabled = state === YT_STATE.CUED;
@@ -219,6 +312,7 @@ async function ensurePlayer() {
       };
       showToast(messages[code] || 'O YouTube não conseguiu reproduzir este conteúdo.', true);
       setPlayerStatus('NÃO FOI POSSÍVEL REPRODUZIR');
+      setIdleArtworkVisible(true);
     },
   });
 
@@ -235,6 +329,7 @@ async function playQueueEntry(queueId) {
   const entry = queue.find((item) => item.queueId === queueId);
   if (!entry) return;
   currentQueueId = queueId;
+  setIdleArtworkVisible(false);
   updateNowPlaying(entry, {});
   renderQueue();
   try {
@@ -242,6 +337,7 @@ async function playQueueEntry(queueId) {
     if (playerReady && activeEntry()?.queueId === entry.queueId) playEntry(player, entry);
   } catch {
     // O erro já é mostrado por ensurePlayer; a fila permanece para nova tentativa.
+    if (activeEntry()?.queueId === entry.queueId) setIdleArtworkVisible(true);
   }
 }
 
@@ -250,6 +346,14 @@ function addLink(rawValue) {
   if (!parsed) {
     showToast('Cole um link válido de vídeo, Short ou playlist do YouTube.', true);
     elements.linkInput.focus();
+    return;
+  }
+
+  if (!canAddDuplicateLink(queue, parsed, MAX_DUPLICATE_LINKS)) {
+    const label = parsed.kind === 'playlist' ? 'Esta playlist' : 'Este vídeo';
+    const message = `${label} já aparece ${MAX_DUPLICATE_LINKS} vezes na fila. Remova uma ocorrência antes de adicionar outra.`;
+    announce(message);
+    showToast(message, true);
     return;
   }
 
@@ -303,6 +407,7 @@ function handleEnded(player) {
   else {
     elements.playIcon.textContent = '▶';
     setPlayerStatus('FIM DA SEQUÊNCIA');
+    setIdleArtworkVisible(true);
   }
 }
 
@@ -353,9 +458,9 @@ function removeEntry(queueId) {
       getPlayer()?.stopVideo?.();
       elements.title.textContent = 'Sua próxima faixa está a um link de distância';
       elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
-      elements.placeholder.classList.remove('is-hidden');
       elements.seek.value = '0';
-      setArtistVisual(false);
+      setIdleArtworkVisible(true);
+      setArtistVisual([], '');
       setPlayerStatus('PRONTO PARA SINTONIZAR');
     }
   }
@@ -393,7 +498,8 @@ elements.clearQueue.addEventListener('click', () => {
   elements.seek.value = '0';
   elements.currentTime.textContent = '0:00';
   elements.duration.textContent = '0:00';
-  setArtistVisual(false);
+  setIdleArtworkVisible(true);
+  setArtistVisual([], '');
   setPlayerStatus('PRONTO PARA SINTONIZAR');
   renderQueue();
   announce('Fila limpa.');
@@ -454,29 +560,76 @@ elements.authAction.addEventListener('click', async () => {
 });
 
 elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
+elements.profileLogin.addEventListener('click', () => elements.authAction.click());
+
+elements.favoriteGenreForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!signedInUser || !profile || isSavingFavoriteGenre) return;
+
+  const userId = signedInUser.uid;
+  const selectedGenre = elements.favoriteGenre.value;
+  isSavingFavoriteGenre = true;
+  elements.favoriteGenreStatus.textContent = 'Salvando sua preferência…';
+  renderProfile();
+  try {
+    const favoriteGenre = await saveFavoriteGenre(selectedGenre);
+    if (signedInUser?.uid === userId) {
+      profile = { ...profile, favoriteGenre };
+      elements.favoriteGenreStatus.textContent = 'Preferência salva no seu perfil.';
+    }
+  } catch (error) {
+    const message = error.code === 'permission-denied'
+      ? 'Não foi possível salvar: as regras Firestore locais precisam ser publicadas para permitir essa gravação.'
+      : error.message || 'Não foi possível salvar sua preferência agora.';
+    elements.favoriteGenreStatus.textContent = message;
+    showToast(message, true);
+  } finally {
+    isSavingFavoriteGenre = false;
+    renderProfile();
+  }
+});
 
 watchAuth(async (user) => {
   signedInUser = user;
   profile = null;
+  profileLoadError = false;
+  elements.favoriteGenreStatus.textContent = '';
   if (user) elements.queueLoginNotice.hidden = true;
   renderAuth();
+  renderProfile();
   if (user) {
     try {
       const loadedProfile = await loadOrCreateProfile(user);
       if (getCurrentUser()?.uid === user.uid) {
         profile = loadedProfile;
+        elements.favoriteGenreStatus.textContent = '';
         renderAuth();
+        renderProfile();
       }
     } catch (error) {
-      showToast(error.code === 'permission-denied'
-        ? 'Login concluído, mas o Firestore recusou o perfil. Confira firestore.rules e confirme que as regras atualizadas foram publicadas.'
-        : 'Login concluído, mas não foi possível carregar seu perfil do Firestore.', true);
+      if (getCurrentUser()?.uid === user.uid) {
+        profileLoadError = true;
+        elements.favoriteGenreStatus.textContent = error.code === 'permission-denied'
+          ? 'O Firestore recusou o perfil. As regras Firestore locais precisam ser publicadas.'
+          : 'Não foi possível carregar seu perfil do Firestore.';
+        renderProfile();
+        showToast(elements.favoriteGenreStatus.textContent, true);
+      }
     }
   }
 });
 
+elements.profilePhoto.addEventListener('error', () => {
+  const photo = profile?.photoURL || signedInUser?.photoURL || '';
+  if (!photo || elements.profilePhoto.getAttribute('src') === './assets/ritmixel-logo.webp') return;
+  failedProfilePhotoUrl = photo;
+  elements.profilePhoto.src = './assets/ritmixel-logo.webp';
+  elements.profilePhoto.alt = 'Logo Ritmixel';
+});
+
 renderInitialQueue();
-setArtistVisual(false);
+setIdleArtworkVisible(true);
+setArtistVisual([], '');
 setPlayerStatus('PRONTO PARA SINTONIZAR');
 
 window.setInterval(() => {
