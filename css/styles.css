@@ -1,4 +1,3 @@
-
 :root {
   color-scheme: dark;
   --night: #090d1c;
@@ -369,6 +368,16 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .add-button { min-width: 96px; min-height: 44px; height: 44px; font-size: 12px; }
   .field-hint, .player-footnote, .artist-info p, .tip-card p, .tip-card a, .queue-footer, .site-footer { font-size: 12px; line-height: 1.5; }
   .artist-indicator, .artist-bottom, .gif-label { font-size: 11px; }
+  .artist-panel { display: flex; flex-direction: column; gap: 0; padding: 16px; }
+  .artist-panel .artist-panel-top { margin-bottom: 12px; }
+  .artist-panel .artist-frame { width: 100%; height: auto; min-height: 0; flex: 0 0 auto; aspect-ratio: 1.2; border-radius: 15px; }
+  .artist-panel .artist-frame img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center 45%; }
+  .artist-panel .artist-info { padding: 14px 3px 12px; }
+  .artist-panel .artist-info h2 { margin: 7px 0 5px; font-size: 17px; line-height: 1.25; }
+  .artist-panel .artist-info p { font-size: 12px; line-height: 1.55; }
+  .artist-panel .artist-indicator { font-size: 10px; }
+  .artist-panel .artist-bottom { margin-top: 0; padding-top: 12px; font-size: 9px; }
+  .artist-panel .gif-label { font-size: 9px; }
   .player-placeholder > span:last-child { font-size: 12px; }
   .tip-card strong { font-size: 13px; }
   .tip-card a { display: inline-flex; align-items: center; min-height: 44px; }
