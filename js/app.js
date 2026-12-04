@@ -1,0 +1,498 @@
+import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
+import { canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+
+const QUEUE_KEY = 'ritmixel.queue.v1';
+const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
+const BOY_WITH_UKE = /boy\s*with\s*uke/i;
+const $ = (selector) => document.querySelector(selector);
+
+const elements = {
+  addForm: $('#link-form'),
+  linkInput: $('#youtube-link'),
+  status: $('#player-status'),
+  title: $('#track-title'),
+  trackArtist: $('#track-artist'),
+  artistImage: $('#artist-gif'),
+  artistName: $('#artist-name'),
+  artistDescription: $('#artist-description'),
+  gifLabel: $('#gif-label'),
+  queue: $('#queue-list'),
+  queueCount: $('#queue-count'),
+  queueStorage: $('#queue-storage'),
+  queueEmpty: $('#queue-empty'),
+  clearQueue: $('#clear-queue'),
+  playButton: $('#play-button'),
+  playIcon: $('#play-icon'),
+  previousButton: $('#previous-button'),
+  nextButton: $('#next-button'),
+  seek: $('#seek-range'),
+  currentTime: $('#current-time'),
+  duration: $('#duration-time'),
+  volume: $('#volume-range'),
+  placeholder: $('#player-placeholder'),
+  authAction: $('#auth-action'),
+  authLabel: $('#auth-label'),
+  queueLoginNotice: $('#queue-login-notice'),
+  queueLoginAction: $('#queue-login-action'),
+  liveAnnouncement: $('#live-announcement'),
+  toast: $('#toast'),
+  discover: $('#discover-link'),
+};
+
+let queue = readQueue();
+let currentQueueId = null;
+let playerReady = false;
+let isSeeking = false;
+let signedInUser = null;
+let profile = null;
+let toastTimeout;
+let playerCreation;
+
+function readQueue() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item) => item && typeof item === 'object' && ['video', 'playlist'].includes(item.kind));
+  } catch {
+    return [];
+  }
+}
+
+function persistQueue() {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    showToast('Não foi possível salvar a fila neste navegador.', true);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+function formatTime(value) {
+  if (!Number.isFinite(value) || value < 0) return '0:00';
+  const seconds = Math.floor(value);
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function activeEntry() {
+  return queue.find((entry) => entry.queueId === currentQueueId) || null;
+}
+
+function entryIndex() {
+  return queue.findIndex((entry) => entry.queueId === currentQueueId);
+}
+
+function showToast(message, isError = false) {
+  window.clearTimeout(toastTimeout);
+  elements.toast.textContent = message;
+  elements.toast.classList.toggle('is-error', isError);
+  elements.toast.classList.add('is-visible');
+  toastTimeout = window.setTimeout(() => elements.toast.classList.remove('is-visible'), 3500);
+}
+
+function announce(message) {
+  elements.liveAnnouncement.textContent = message;
+}
+
+function renderAuth() {
+  if (signedInUser) {
+    const name = profile?.displayName || signedInUser.displayName || signedInUser.email || 'Ouvinte';
+    elements.authLabel.textContent = name.split(' ')[0];
+    elements.authAction.setAttribute('aria-label', `Sair da conta de ${name}`);
+    elements.authAction.title = `${name} — clique para sair`;
+  } else {
+    elements.authLabel.textContent = 'Entrar com Google';
+    elements.authAction.setAttribute('aria-label', 'Entrar com Google');
+    elements.authAction.removeAttribute('title');
+  }
+}
+
+function renderQueue() {
+  elements.queueCount.textContent = String(queue.length);
+  elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
+  elements.clearQueue.disabled = queue.length === 0;
+  elements.queueEmpty.hidden = queue.length > 0;
+
+  const rows = queue.map((entry, index) => {
+    const active = entry.queueId === currentQueueId;
+    const title = entry.kind === 'playlist' ? (entry.title || 'Playlist do YouTube') : (entry.title || 'Faixa do YouTube');
+    const subtitle = entry.kind === 'playlist' ? 'Playlist do YouTube' : (entry.artist || 'Link do YouTube');
+    const thumbnail = entry.thumbnail
+      ? `<img src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy" />`
+      : '<span aria-hidden="true">♫</span>';
+    return `<div class="queue-item${active ? ' is-current' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
+      <span class="queue-position">${String(index + 1).padStart(2, '0')}</span>
+      <span class="queue-thumb">${thumbnail}</span>
+      <button class="queue-track" type="button" data-action="play-entry" aria-label="Tocar ${escapeHtml(title)}">
+        <strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small>
+      </button>
+      ${active ? '<span class="queue-now">TOCANDO</span>' : '<span></span>'}
+      <button class="queue-remove" type="button" data-action="remove-entry" aria-label="Remover ${escapeHtml(title)} da fila">×</button>
+    </div>`;
+  }).join('');
+
+  elements.queue.querySelectorAll('.queue-item').forEach((node) => node.remove());
+  if (rows) elements.queue.insertAdjacentHTML('beforeend', rows);
+}
+
+function setPlayerStatus(label, isPlaying = false) {
+  elements.status.textContent = label;
+  elements.status.parentElement.classList.toggle('is-playing', isPlaying);
+  $('.track-wave').classList.toggle('is-playing', isPlaying);
+}
+
+function setArtistVisual(isBoyWithUke, detectedArtist = '') {
+  const source = isBoyWithUke ? './assets/boywithuke.gif' : './assets/padrao.gif';
+  if (!elements.artistImage.src.endsWith(source.slice(1))) elements.artistImage.src = source;
+  elements.artistImage.alt = isBoyWithUke ? 'GIF de BoyWithUke enviado pelo usuário' : 'GIF padrão do Ritmixel';
+  elements.artistName.textContent = isBoyWithUke ? 'BoyWithUke na sessão' : 'Sua trilha, seu universo';
+  elements.artistDescription.textContent = isBoyWithUke
+    ? 'O visual enviado para o artista está na tela.'
+    : (detectedArtist ? `A faixa de ${detectedArtist} ganhou o visual padrão.` : 'A arte acompanha a faixa que você escolheu.');
+  elements.gifLabel.textContent = isBoyWithUke ? 'BOYWITHUKE · VISUALIZADOR' : 'VISUALIZADOR RITMIXEL';
+}
+
+function updateNowPlaying(entry, videoData = {}) {
+  if (!entry) return;
+  const title = videoData.title || entry.title || (entry.kind === 'playlist' ? 'Playlist do YouTube' : 'Faixa do YouTube');
+  const author = videoData.author || entry.artist || '';
+  let queueChanged = false;
+  if (entry.kind === 'video' && videoData.title && entry.title !== videoData.title) {
+    entry.title = videoData.title;
+    queueChanged = true;
+  }
+  if (entry.kind === 'video' && videoData.author && entry.artist !== videoData.author) {
+    entry.artist = videoData.author;
+    queueChanged = true;
+  }
+  if (videoData.video_id && entry.kind === 'video') entry.thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
+  if (queueChanged) persistQueue();
+  elements.title.textContent = title;
+  elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist pública do YouTube' : 'Reprodução pelo YouTube');
+  const isBoy = BOY_WITH_UKE.test([entry.source, entry.title, entry.artist, title, author].join(' '));
+  setArtistVisual(isBoy, author);
+  renderQueue();
+}
+
+async function ensurePlayer() {
+  if (playerReady) return getPlayer();
+  if (playerCreation) return playerCreation;
+
+  playerCreation = createYouTubePlayer('youtube-player', {
+    onReady(player) {
+      playerReady = true;
+      elements.playButton.disabled = false;
+      elements.previousButton.disabled = false;
+      elements.nextButton.disabled = false;
+      elements.placeholder.classList.add('is-hidden');
+      player.setVolume(Number(elements.volume.value));
+    },
+    onStateChange(state, data, player) {
+      const entry = activeEntry();
+      const videoMatchesQueue = entry?.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
+      if (entry && videoMatchesQueue && (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING)) updateNowPlaying(entry, data);
+      const playing = state === YT_STATE.PLAYING;
+      elements.playIcon.textContent = playing ? 'Ⅱ' : '▶';
+      elements.playButton.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
+      elements.seek.disabled = state === YT_STATE.CUED;
+      if (state === YT_STATE.PLAYING) setPlayerStatus('TOCANDO AGORA', true);
+      else if (state === YT_STATE.BUFFERING) setPlayerStatus('CARREGANDO FAIXA');
+      else if (state === YT_STATE.PAUSED) setPlayerStatus('PAUSADO');
+      else if (state === YT_STATE.CUED) setPlayerStatus('FAIXA PRONTA');
+      else if (state === YT_STATE.ENDED) handleEnded(player);
+      else if (!activeEntry()) setPlayerStatus('PRONTO PARA SINTONIZAR');
+    },
+    onError(code) {
+      const messages = {
+        2: 'Esse link do YouTube parece inválido.',
+        5: 'O vídeo não pôde ser reproduzido neste player.',
+        100: 'Esse vídeo não está disponível ou é privado.',
+        101: 'Este vídeo não permite reprodução incorporada. Tente outro link público.',
+        150: 'Este vídeo não permite reprodução incorporada. Tente outro link público.',
+        153: 'O YouTube não reconheceu as informações de origem deste player. Atualize a página e tente novamente.',
+      };
+      showToast(messages[code] || 'O YouTube não conseguiu reproduzir este conteúdo.', true);
+      setPlayerStatus('NÃO FOI POSSÍVEL REPRODUZIR');
+    },
+  });
+
+  try {
+    return await playerCreation;
+  } catch (error) {
+    playerCreation = undefined;
+    showToast(error.message || 'Não foi possível conectar ao player do YouTube.', true);
+    throw error;
+  }
+}
+
+async function playQueueEntry(queueId) {
+  const entry = queue.find((item) => item.queueId === queueId);
+  if (!entry) return;
+  currentQueueId = queueId;
+  updateNowPlaying(entry, {});
+  renderQueue();
+  try {
+    const player = await ensurePlayer();
+    if (playerReady && activeEntry()?.queueId === entry.queueId) playEntry(player, entry);
+  } catch {
+    // O erro já é mostrado por ensurePlayer; a fila permanece para nova tentativa.
+  }
+}
+
+function addLink(rawValue) {
+  const parsed = parseYouTubeLink(rawValue);
+  if (!parsed) {
+    showToast('Cole um link válido de vídeo, Short ou playlist do YouTube.', true);
+    elements.linkInput.focus();
+    return;
+  }
+
+  const currentUser = getCurrentUser();
+  if (signedInUser?.uid !== currentUser?.uid) profile = null;
+  signedInUser = currentUser;
+  renderAuth();
+  if (!canAddQueueEntry(Boolean(currentUser), queue.length)) {
+    elements.queueLoginNotice.hidden = false;
+    announce(`Como visitante, você pode manter até ${VISITOR_QUEUE_LIMIT} faixas ou playlists na fila. Entre com Google para adicionar mais. Sua fila atual foi preservada.`);
+    showToast(`Sua fila de visitante chegou a ${VISITOR_QUEUE_LIMIT} itens. Entre com Google para adicionar outra faixa ou playlist.`, true);
+    elements.queueLoginAction.focus();
+    return;
+  }
+
+  const entry = {
+    queueId: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    kind: parsed.kind,
+    videoId: parsed.videoId,
+    playlistId: parsed.playlistId,
+    title: parsed.kind === 'playlist' ? 'Playlist do YouTube' : '',
+    artist: '',
+    source: rawValue.trim(),
+    thumbnail: parsed.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg` : '',
+    addedAt: Date.now(),
+  };
+  queue.push(entry);
+  elements.queueLoginNotice.hidden = true;
+  persistQueue();
+  renderQueue();
+  announce(`${parsed.kind === 'playlist' ? 'Playlist' : 'Faixa'} adicionada. A fila agora tem ${queue.length} ${queue.length === 1 ? 'item' : 'itens'}.`);
+  elements.linkInput.value = '';
+  elements.discover.href = 'https://www.youtube.com/results?search_query=m%C3%BAsica+para+ouvir';
+  showToast(parsed.kind === 'playlist' ? 'Playlist adicionada à fila.' : 'Faixa adicionada à fila.');
+
+  if (!currentQueueId) void playQueueEntry(entry.queueId);
+}
+
+function handleEnded(player) {
+  const entry = activeEntry();
+  if (entry?.kind === 'playlist') {
+    const playlist = player.getPlaylist?.() || [];
+    const playlistIndex = player.getPlaylistIndex?.() ?? -1;
+    if (playlistIndex >= 0 && playlistIndex < playlist.length - 1) {
+      player.nextVideo();
+      return;
+    }
+  }
+  const next = queue[entryIndex() + 1];
+  if (next) void playQueueEntry(next.queueId);
+  else {
+    elements.playIcon.textContent = '▶';
+    setPlayerStatus('FIM DA SEQUÊNCIA');
+  }
+}
+
+function goNext() {
+  const player = getPlayer();
+  const entry = activeEntry();
+  if (entry?.kind === 'playlist' && playerReady) {
+    const list = player.getPlaylist?.() || [];
+    const index = player.getPlaylistIndex?.() ?? -1;
+    if (index >= 0 && index < list.length - 1) {
+      player.nextVideo();
+      return;
+    }
+  }
+  const next = queue[entryIndex() + 1];
+  if (next) void playQueueEntry(next.queueId);
+  else showToast('Essa é a última faixa da fila.');
+}
+
+function goPrevious() {
+  const player = getPlayer();
+  const entry = activeEntry();
+  if (entry?.kind === 'playlist' && playerReady) {
+    const index = player.getPlaylistIndex?.() ?? -1;
+    if (index > 0) {
+      player.previousVideo();
+      return;
+    }
+  }
+  const previous = queue[entryIndex() - 1];
+  if (previous) void playQueueEntry(previous.queueId);
+  else if (playerReady) player.seekTo(0, true);
+}
+
+function removeEntry(queueId) {
+  const index = queue.findIndex((item) => item.queueId === queueId);
+  if (index < 0) return;
+  const wasCurrent = queueId === currentQueueId;
+  queue.splice(index, 1);
+  elements.queueLoginNotice.hidden = true;
+  persistQueue();
+  announce(`Item removido. A fila agora tem ${queue.length} ${queue.length === 1 ? 'item' : 'itens'}.`);
+  if (wasCurrent) {
+    const replacement = queue[index] || queue[index - 1] || null;
+    currentQueueId = replacement?.queueId || null;
+    if (replacement) void playQueueEntry(replacement.queueId);
+    else {
+      getPlayer()?.stopVideo?.();
+      elements.title.textContent = 'Sua próxima faixa está a um link de distância';
+      elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
+      elements.placeholder.classList.remove('is-hidden');
+      elements.seek.value = '0';
+      setArtistVisual(false);
+      setPlayerStatus('PRONTO PARA SINTONIZAR');
+    }
+  }
+  renderQueue();
+}
+
+function renderInitialQueue() {
+  renderQueue();
+  if (queue.length) showToast('Sua fila anterior está salva neste navegador. Escolha uma faixa para retomar.');
+}
+
+elements.addForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  addLink(elements.linkInput.value);
+});
+
+elements.queue.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const row = button.closest('[data-queue-id]');
+  if (!row) return;
+  if (button.dataset.action === 'play-entry') void playQueueEntry(row.dataset.queueId);
+  if (button.dataset.action === 'remove-entry') removeEntry(row.dataset.queueId);
+});
+
+elements.clearQueue.addEventListener('click', () => {
+  queue = [];
+  elements.queueLoginNotice.hidden = true;
+  currentQueueId = null;
+  persistQueue();
+  getPlayer()?.stopVideo?.();
+  elements.title.textContent = 'Sua próxima faixa está a um link de distância';
+  elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
+  elements.placeholder.classList.remove('is-hidden');
+  elements.seek.value = '0';
+  elements.currentTime.textContent = '0:00';
+  elements.duration.textContent = '0:00';
+  setArtistVisual(false);
+  setPlayerStatus('PRONTO PARA SINTONIZAR');
+  renderQueue();
+  announce('Fila limpa.');
+  showToast('Fila limpa. Hora de começar outra sequência.');
+});
+
+elements.playButton.addEventListener('click', () => {
+  const player = getPlayer();
+  if (!playerReady || !player) return;
+  if (player.getPlayerState() === YT_STATE.PLAYING) player.pauseVideo();
+  else player.playVideo();
+});
+elements.nextButton.addEventListener('click', goNext);
+elements.previousButton.addEventListener('click', goPrevious);
+elements.volume.addEventListener('input', () => getPlayer()?.setVolume?.(Number(elements.volume.value)));
+elements.seek.addEventListener('pointerdown', () => { isSeeking = true; });
+elements.seek.addEventListener('pointerup', () => { isSeeking = false; });
+elements.seek.addEventListener('input', () => {
+  const player = getPlayer();
+  const duration = player?.getDuration?.() || 0;
+  const seconds = duration * Number(elements.seek.value) / 1000;
+  elements.currentTime.textContent = formatTime(seconds);
+  if (duration) elements.seek.style.background = `linear-gradient(90deg, #8b6cff ${elements.seek.value / 10}%, #595376 ${elements.seek.value / 10}%)`;
+});
+elements.seek.addEventListener('change', () => {
+  const player = getPlayer();
+  const duration = player?.getDuration?.() || 0;
+  if (duration) player.seekTo(duration * Number(elements.seek.value) / 1000, true);
+  isSeeking = false;
+});
+
+elements.authAction.addEventListener('click', async () => {
+  if (signedInUser) {
+    try {
+      await signOutGoogle();
+      showToast('Você saiu da sua conta Google.');
+    } catch {
+      showToast('Não foi possível sair da conta agora.', true);
+    }
+    return;
+  }
+
+  elements.authAction.disabled = true;
+  elements.authLabel.textContent = 'Conectando…';
+  try {
+    await signInWithGoogle();
+  } catch (error) {
+    const message = error.code === 'auth/unauthorized-domain'
+      ? 'Este domínio ainda não foi autorizado no Firebase Authentication.'
+      : error.code === 'auth/popup-blocked'
+        ? 'O navegador bloqueou a janela Google. Permita pop-ups e tente novamente.'
+        : error.message || 'Não foi possível conectar sua conta Google.';
+    showToast(message, true);
+    renderAuth();
+  } finally {
+    elements.authAction.disabled = false;
+  }
+});
+
+elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
+
+watchAuth(async (user) => {
+  signedInUser = user;
+  profile = null;
+  if (user) elements.queueLoginNotice.hidden = true;
+  renderAuth();
+  if (user) {
+    try {
+      const loadedProfile = await loadOrCreateProfile(user);
+      if (getCurrentUser()?.uid === user.uid) {
+        profile = loadedProfile;
+        renderAuth();
+      }
+    } catch (error) {
+      showToast(error.code === 'permission-denied'
+        ? 'Login concluído, mas o Firestore recusou o perfil. Confira firestore.rules e confirme que as regras atualizadas foram publicadas.'
+        : 'Login concluído, mas não foi possível carregar seu perfil do Firestore.', true);
+    }
+  }
+});
+
+renderInitialQueue();
+setArtistVisual(false);
+setPlayerStatus('PRONTO PARA SINTONIZAR');
+
+window.setInterval(() => {
+  const player = getPlayer();
+  if (!playerReady || !player) return;
+  try {
+    const duration = player.getDuration() || 0;
+    const current = player.getCurrentTime() || 0;
+    if (!isSeeking && duration > 0) {
+      const position = Math.min(1000, Math.max(0, Math.round((current / duration) * 1000)));
+      elements.seek.value = String(position);
+      elements.seek.style.background = `linear-gradient(90deg, #8b6cff ${position / 10}%, #595376 ${position / 10}%)`;
+    }
+    elements.currentTime.textContent = formatTime(current);
+    elements.duration.textContent = formatTime(duration);
+  } catch {
+    // O player pode ainda estar sendo inicializado entre dois ciclos.
+  }
+}, 600);
