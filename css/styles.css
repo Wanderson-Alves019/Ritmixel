@@ -202,10 +202,10 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .volume-control { grid-column: 4; justify-self: end; width: 95px; margin-top: -3px; }
 }
 @media (min-width: 951px) {
-  .listen-layout { align-items: start; }
-  .artist-column { align-self: start; margin-top: clamp(190px, 16vw, 230px); }
-  .artist-panel { width: 100%; flex: none; }
-  .artist-panel .artist-frame { min-height: 0; flex: 0 0 auto; aspect-ratio: 9 / 16; }
+  .listen-layout { align-items: stretch; }
+  .artist-column { align-self: stretch; justify-content: flex-end; padding-top: clamp(190px, 16vw, 230px); }
+  .artist-panel { width: 100%; min-height: 0; flex: 1; }
+  .artist-panel .artist-frame { min-height: 0; flex: 1 1 auto; aspect-ratio: auto; }
   .artist-panel .artist-frame img { min-height: 0; object-fit: contain; }
 }
 @media (max-width: 700px) {
