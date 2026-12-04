@@ -149,13 +149,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .artist-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 11px; border-top: 1px solid rgba(177, 170, 221, .09); color: #6e7590; font-size: 7px; font-weight: 700; letter-spacing: .12em; }
 .mini-spectrum { display: flex; align-items: center; gap: 2px; height: 14px; }
 .mini-spectrum i { width: 2px; height: 5px; border-radius: 3px; background: #9880f2; }.mini-spectrum i:nth-child(2n) { height: 10px; }.mini-spectrum i:nth-child(3n) { height: 13px; }
-.tip-card { display: grid; grid-template-columns: 30px 1fr; gap: 4px 9px; padding: 14px 15px; border: 1px solid rgba(177, 170, 221, .1); border-radius: 14px; background: rgba(16, 21, 41, .72); }
-.tip-icon { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 9px; background: rgba(139, 108, 255, .12); color: var(--violet-light); font-size: 16px; }
-.tip-card strong { display: block; padding-top: 2px; font-size: 10px; }
-.tip-card p { margin: 4px 0 0; color: #8188a3; font-size: 9px; line-height: 1.5; }
-.tip-card a { grid-column: 2; width: fit-content; margin-top: 4px; color: #b7a3ff; font-size: 9px; font-weight: 600; }
-.tip-card a span { padding-left: 4px; }
-.tip-card a:hover { color: #e2d6ff; }
 
 .queue-panel { margin-top: 18px; padding: 20px 23px 13px; }
 .queue-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-bottom: 14px; border-bottom: 1px solid rgba(177, 170, 221, .1); }
@@ -208,6 +201,13 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .transport-controls { grid-template-columns: 31px 39px 31px minmax(80px, 1fr); gap: 8px; }
   .volume-control { grid-column: 4; justify-self: end; width: 95px; margin-top: -3px; }
 }
+@media (min-width: 951px) {
+  .listen-layout { align-items: start; }
+  .artist-column { align-self: start; }
+  .artist-panel { width: 100%; flex: none; }
+  .artist-panel .artist-frame { min-height: 0; flex: 0 0 auto; aspect-ratio: 4 / 3; }
+  .artist-panel .artist-frame img { min-height: 0; }
+}
 @media (max-width: 700px) {
   html { scroll-padding-top: 82px; }
   .app-shell { width: min(100% - 30px, 520px); }
@@ -244,7 +244,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .artist-info { grid-column: 2; grid-row: 2; align-self: center; padding: 6px 0; }
   .artist-info h2 { font-size: 15px; }
   .artist-bottom { grid-column: 1 / -1; margin-top: 10px; }
-  .tip-card { grid-template-columns: 30px 1fr; padding: 12px 14px; }
   .queue-panel { margin-top: 13px; padding: 16px 13px 12px; }
   .queue-item { grid-template-columns: 20px 38px minmax(0, 1fr) 28px; gap: 8px; padding: 7px 4px; }
   .queue-thumb { width: 38px; height: 38px; }
@@ -366,7 +365,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .link-input-row { min-height: 54px; }
   .link-input-row input { min-height: 44px; font-size: 15px; }
   .add-button { min-width: 96px; min-height: 44px; height: 44px; font-size: 12px; }
-  .field-hint, .player-footnote, .artist-info p, .tip-card p, .tip-card a, .queue-footer, .site-footer { font-size: 12px; line-height: 1.5; }
+  .field-hint, .player-footnote, .artist-info p, .queue-footer, .site-footer { font-size: 12px; line-height: 1.5; }
   .artist-indicator, .artist-bottom, .gif-label { font-size: 11px; }
   .artist-panel { display: flex; flex-direction: column; gap: 0; padding: 16px; }
   .artist-panel .artist-panel-top { margin-bottom: 12px; }
@@ -379,8 +378,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .artist-panel .artist-bottom { margin-top: 0; padding-top: 12px; font-size: 9px; }
   .artist-panel .gif-label { font-size: 9px; }
   .player-placeholder > span:last-child { font-size: 12px; }
-  .tip-card strong { font-size: 13px; }
-  .tip-card a { display: inline-flex; align-items: center; min-height: 44px; }
   .transport-controls { grid-template-columns: 44px 46px 44px minmax(64px, 1fr); gap: 8px; }
   .transport-button { width: 44px; height: 44px; }
   .play-button { width: 46px; height: 46px; }
@@ -408,6 +405,9 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 }
 
 @media (max-width: 390px) {
+  /* Galaxy A05s: viewport compacto em torno de 360 px CSS. */
+  .artist-panel .artist-frame { aspect-ratio: 1.28; }
+  .account-button { white-space: nowrap; }
   .app-shell { width: calc(100% - 22px); }
   .player-panel { padding-right: 11px; padding-left: 11px; }
   .panel-topline { flex-wrap: wrap; }
