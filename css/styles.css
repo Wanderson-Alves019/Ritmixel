@@ -202,8 +202,8 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .volume-control { grid-column: 4; justify-self: end; width: 95px; margin-top: -3px; }
 }
 @media (min-width: 951px) {
-  .listen-layout { align-items: center; }
-  .artist-column { align-self: center; }
+  .listen-layout { align-items: start; }
+  .artist-column { align-self: start; margin-top: clamp(190px, 16vw, 230px); }
   .artist-panel { width: 100%; flex: none; }
   .artist-panel .artist-frame { min-height: 0; flex: 0 0 auto; aspect-ratio: 9 / 16; }
   .artist-panel .artist-frame img { min-height: 0; object-fit: contain; }
