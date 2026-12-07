@@ -27,6 +27,7 @@
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
           <a class="nav-link" href="#profile-section">Perfil</a>
+          <a class="nav-link notifications-nav" href="#notifications-section">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
         </nav>
 
         <button class="account-button" id="auth-action" type="button" aria-label="Entrar com Google">
@@ -154,7 +155,7 @@
               <div class="profile-identity-copy">
                 <h3 id="profile-name">Seu perfil Ritmixel</h3>
                 <p id="profile-email">Entre com Google para ver seus dados.</p>
-                <p class="profile-user-id">ID: <code id="profile-uid">—</code></p>
+                <p class="profile-user-id">Meu ID: <code id="profile-uid">—</code></p>
                 <span class="profile-sync" id="profile-sync">Perfil pessoal e privado</span>
               </div>
               <button class="profile-login" id="profile-login" type="button">Entrar com Google</button>
@@ -178,15 +179,14 @@
             <section class="profile-tool-card" aria-labelledby="friends-title">
               <h3 id="friends-title">Amigos e perfis</h3>
               <form class="id-search-form" id="friend-form">
-                <label for="friend-id">Adicionar amigo pelo ID</label>
-                <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Cole o ID Ritmixel" /><button type="submit">Adicionar</button></div>
+                <label for="friend-id">Enviar solicitação de amizade</label>
+                <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Ex.: RIT-ABC234" maxlength="10" /><button type="submit">Solicitar</button></div>
               </form>
               <form class="id-search-form" id="profile-search-form">
                 <label for="search-user-id">Ver perfil por ID</label>
-                <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="Digite o ID Ritmixel" /><button type="submit">Buscar</button></div>
+                <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
               </form>
               <div class="friend-list" id="friend-list"></div>
-              <article class="searched-profile" id="searched-profile" hidden></article>
               <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
             </section>
             <section class="profile-tool-card listening-card" aria-labelledby="listening-title">
@@ -222,10 +222,24 @@
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
 
+
+        <section class="notifications-section panel" id="notifications-section" aria-labelledby="notifications-title">
+          <div class="profile-heading">
+            <div><span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span><h2 id="notifications-title">Notificações</h2><p>Solicitações de amizade e respostas aparecem aqui.</p></div>
+          </div>
+          <div class="notification-list" id="notification-list"><p class="notification-empty">Entre com Google para ver suas notificações.</p></div>
+        </section>
+
         <footer class="site-footer"><a class="footer-brand" href="#inicio">ritmixel<span>•</span></a><span>Feito para deixar a música fluir.</span><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a></footer>
       </main>
     </div>
 
+    <div class="profile-modal-backdrop" id="profile-modal" hidden>
+      <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="modal-profile-name">
+        <button class="profile-modal-close" id="profile-modal-close" type="button" aria-label="Fechar perfil">×</button>
+        <div id="profile-modal-content"></div>
+      </section>
+    </div>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
     <script type="module" src="./js/app.js"></script>
