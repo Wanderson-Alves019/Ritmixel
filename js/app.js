@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+limport { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
@@ -292,6 +292,7 @@ async function renderNotifications() {
     const pendingCount = items.filter((item) => item.type === 'friend_request' && item.status === 'pending').length;
     elements.notificationCount.textContent = String(pendingCount);
     elements.notificationCount.hidden = pendingCount === 0;
+    if (items.some((item) => item.type === 'friend_accepted')) void renderFriendProfiles();
     elements.notificationList.innerHTML = items.map((item) => `<article class="notification-card"><img src="${escapeHtml(item.fromPhotoURL || DEFAULT_AVATAR)}" alt="" /><div class="notification-copy"><p>${notificationMessage(item)}</p>${item.type === 'friend_request' && item.status === 'pending' ? `<div class="notification-actions"><button type="button" data-answer-request="accepted" data-request-id="${escapeHtml(item.requestId)}">Aceitar</button><button type="button" class="decline" data-answer-request="rejected" data-request-id="${escapeHtml(item.requestId)}">Recusar</button></div>` : `<small>${item.status === 'accepted' ? 'Solicitação aceita' : item.status === 'rejected' ? 'Solicitação recusada' : 'Notificação'}</small>`}</div></article>`).join('') || '<p class="notification-empty">Você ainda não tem notificações.</p>';
   } catch (error) {
     elements.notificationList.innerHTML = `<p class="notification-empty">Não foi possível carregar. Confira as regras do Firestore.</p>`;
@@ -737,7 +738,11 @@ elements.friendForm.addEventListener('submit', async (event) => {
     const found = await sendFriendRequest(shortId);
     elements.friendId.value = '';
     elements.socialStatus.textContent = `Solicitação enviada para ${found.displayName || 'esse perfil'}.`;
-  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível enviar a solicitação.'; }
+  } catch (error) {
+    elements.socialStatus.textContent = error.code === 'permission-denied'
+      ? 'O Firestore negou a solicitação. Publique as regras atualizadas de firestore.rules; elas precisam permitir a leitura do par e a criação de pedidos/notificações.'
+      : error.message || 'Não foi possível enviar a solicitação.';
+  }
 });
 
 elements.profileSearchForm.addEventListener('submit', async (event) => {
@@ -876,3 +881,5 @@ window.setInterval(() => {
     // O player pode ainda estar sendo inicializado entre dois ciclos.
   }
 }, 600);
+
+window.setInterval(() => { if (signedInUser) void renderNotifications(); }, 30000);
