@@ -18,6 +18,10 @@ service cloud.firestore {
     function pairRequestId(idA, idB) {
       return idA < idB ? idA + '__' + idB : idB + '__' + idA;
     }
+    function myIdIsInRequestPath(requestId) {
+      return requestId.matches('^' + myRitmixelId() + '__RIT-[2-9A-HJ-NP-Z]{6}$')
+        || requestId.matches('^RIT-[2-9A-HJ-NP-Z]{6}__' + myRitmixelId() + '$');
+    }
     function acceptedFriendship(idA, idB) {
       let path = /databases/$(database)/documents/friendRequests/$(pairRequestId(idA, idB));
       return exists(path)
@@ -96,7 +100,9 @@ service cloud.firestore {
 
     match /friendRequests/{requestId} {
       allow get: if hasAuthIndex()
-        && (myRitmixelId() == resource.data.requesterId || myRitmixelId() == resource.data.recipientId);
+        && (myIdIsInRequestPath(requestId)
+          || myRitmixelId() == resource.data.requesterId
+          || myRitmixelId() == resource.data.recipientId);
       allow list: if hasAuthIndex()
         && (myRitmixelId() == resource.data.requesterId || myRitmixelId() == resource.data.recipientId);
       allow create: if hasAuthIndex()
