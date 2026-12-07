@@ -2,51 +2,45 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid} {
-      function isOwner() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-
+      function isOwner() { return request.auth != null && request.auth.uid == uid; }
       function isAllowedGenre(genre) {
-        return genre is string
-          && genre.size() <= 40
+        return genre is string && genre.size() <= 40
           && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
       }
-
-      function hasValidProfileFields() {
-        return request.resource.data.keys().hasAll([
-          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
-        ])
+      allow get: if isOwner();
+      allow list: if false;
+      allow create: if isOwner()
         && request.resource.data.uid == uid
         && request.resource.data.email is string
         && request.resource.data.displayName is string
         && request.resource.data.photoURL is string
-        && request.resource.data.favoriteGenre is string
-        && isAllowedGenre(request.resource.data.favoriteGenre)
+        && request.resource.data.avatarId is string
+        && request.resource.data.friends is list
+        && request.resource.data.listenSecondsByYear is map
+        && request.resource.data.listenTotalSeconds is number
         && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      }
-
-      function mayUpdateFavoriteGenre() {
-        return request.resource.data.keys().hasAll([
-          'uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt', 'favoriteGenre'
-        ])
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favoriteGenre', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && isAllowedGenre(request.resource.data.favoriteGenre);
+      allow update: if isOwner()
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.displayName == resource.data.displayName
-        && request.resource.data.photoURL == resource.data.photoURL
-        && request.resource.data.createdAt == resource.data.createdAt
-        && isAllowedGenre(request.resource.data.favoriteGenre)
-        && request.resource.data.updatedAt == request.time;
-      }
-
-      allow get: if isOwner();
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'photoURL', 'avatarId', 'favoriteGenre', 'friends', 'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && (!('favoriteGenre' in request.resource.data) || isAllowedGenre(request.resource.data.favoriteGenre))
+        && (!('friends' in request.resource.data) || request.resource.data.friends is list)
+        && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
+        && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number);
+      allow delete: if false;
+    }
+    match /profileDirectory/{uid} {
+      allow get: if request.auth != null;
       allow list: if false;
-      allow create: if isOwner() && hasValidProfileFields();
-      allow update: if isOwner() && mayUpdateFavoriteGenre();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.photoURL is string;
       allow delete: if false;
     }
   }
