@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, addFriend, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
@@ -49,8 +49,12 @@ const elements = {
   profileSearchForm: $('#profile-search-form'),
   searchUserId: $('#search-user-id'),
   friendList: $('#friend-list'),
-  searchedProfile: $('#searched-profile'),
   socialStatus: $('#social-status'),
+  notificationList: $('#notification-list'),
+  notificationCount: $('#notification-count'),
+  profileModal: $('#profile-modal'),
+  profileModalClose: $('#profile-modal-close'),
+  profileModalContent: $('#profile-modal-content'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
   listeningYears: $('#listening-years'),
@@ -232,12 +236,66 @@ async function stopListening() {
   }
 }
 
-function renderFriendProfiles() {
+async function renderFriendProfiles() {
   if (!profile || !elements.friendList) return;
   elements.friendList.innerHTML = '<p>Carregando amigos…</p>';
-  Promise.all((profile.friends || []).map((uid) => getPublicProfile(uid).then((friend) => friend && ({ ...friend, uid })))).then((friends) => {
-    elements.friendList.innerHTML = friends.filter(Boolean).map((friend) => `<div class="friend-row"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.uid)}</code></span></div>`).join('') || '<p>Ainda não adicionou amigos.</p>';
-  }).catch(() => { elements.friendList.innerHTML = '<p>Não foi possível carregar a lista de amigos.</p>'; });
+  try {
+    const friends = await loadFriendProfiles();
+    elements.friendList.innerHTML = friends.map((friend) => `<button class="friend-row" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button>`).join('') || '<p>Ainda não tem amizades aceitas.</p>';
+  } catch { elements.friendList.innerHTML = '<p>Não foi possível carregar seus amigos.</p>'; }
+}
+
+function profileDateLabel(value) {
+  const date = profileDate(value);
+  return date ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(date) : 'Não informado';
+}
+
+function openProfileModal(publicProfile) {
+  const years = publicProfile.listenSecondsByYear || {};
+  const yearly = Object.keys(years).sort((a, b) => Number(b) - Number(a)).map((year) => `<div class="modal-year"><strong>${escapeHtml(year)}</strong><span>${formatMinutes(Number(years[year]) || 0)}</span></div>`).join('') || '<p>Ainda não há tempo registrado.</p>';
+  elements.profileModalContent.innerHTML = `<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
+    <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
+    <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>`;
+  elements.profileModal.hidden = false;
+  document.body.classList.add('modal-open');
+  elements.profileModalClose.focus();
+}
+
+function closeProfileModal() {
+  elements.profileModal.hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+async function showProfileByShortId(shortId) {
+  const found = await getPublicProfile(shortId);
+  if (!found) throw new Error('Não encontramos um perfil com esse ID.');
+  openProfileModal(found);
+}
+
+function notificationMessage(item) {
+  const name = escapeHtml(item.fromDisplayName || 'Uma pessoa');
+  if (item.type === 'friend_request') return `${name} (${escapeHtml(item.fromRitmixelId || '')}) quer ser seu amigo.`;
+  if (item.type === 'friend_accepted') return `${name} aceitou sua solicitação de amizade.`;
+  if (item.type === 'friend_rejected') return `${name} recusou sua solicitação de amizade.`;
+  return 'Você recebeu uma notificação.';
+}
+
+async function renderNotifications() {
+  if (!signedInUser) {
+    elements.notificationList.innerHTML = '<p class="notification-empty">Entre com Google para ver suas notificações.</p>';
+    elements.notificationCount.hidden = true;
+    return;
+  }
+  elements.notificationList.innerHTML = '<p class="notification-empty">Carregando notificações…</p>';
+  try {
+    const items = await loadNotifications();
+    const pendingCount = items.filter((item) => item.type === 'friend_request' && item.status === 'pending').length;
+    elements.notificationCount.textContent = String(pendingCount);
+    elements.notificationCount.hidden = pendingCount === 0;
+    elements.notificationList.innerHTML = items.map((item) => `<article class="notification-card"><img src="${escapeHtml(item.fromPhotoURL || DEFAULT_AVATAR)}" alt="" /><div class="notification-copy"><p>${notificationMessage(item)}</p>${item.type === 'friend_request' && item.status === 'pending' ? `<div class="notification-actions"><button type="button" data-answer-request="accepted" data-request-id="${escapeHtml(item.requestId)}">Aceitar</button><button type="button" class="decline" data-answer-request="rejected" data-request-id="${escapeHtml(item.requestId)}">Recusar</button></div>` : `<small>${item.status === 'accepted' ? 'Solicitação aceita' : item.status === 'rejected' ? 'Solicitação recusada' : 'Notificação'}</small>`}</div></article>`).join('') || '<p class="notification-empty">Você ainda não tem notificações.</p>';
+  } catch (error) {
+    elements.notificationList.innerHTML = `<p class="notification-empty">Não foi possível carregar. Confira as regras do Firestore.</p>`;
+  }
 }
 
 function renderProfile() {
@@ -249,7 +307,7 @@ function renderProfile() {
   const profileLoaded = isLoggedIn && Boolean(profile);
 
   elements.profilePhoto.src = shownPhoto;
-  elements.profileUid.textContent = signedInUser?.uid || 'Entre com Google para obter seu ID';
+  elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
   elements.profileTools.hidden = !isLoggedIn;
   renderAvatarPicker();
   renderListeningStats();
@@ -673,30 +731,54 @@ elements.avatarPicker.addEventListener('click', async (event) => {
 elements.friendForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!profile || !signedInUser) return;
-  const id = elements.friendId.value.trim();
-  elements.socialStatus.textContent = 'Procurando perfil…';
+  const shortId = elements.friendId.value.trim().toUpperCase();
+  elements.socialStatus.textContent = 'Enviando solicitação…';
   try {
-    const found = await addFriend(id, profile.friends || []);
-    profile.friends = [...new Set([...(profile.friends || []), id])];
+    const found = await sendFriendRequest(shortId);
     elements.friendId.value = '';
-    elements.socialStatus.textContent = `${found.displayName || 'Perfil'} adicionado aos amigos.`;
-    renderFriendProfiles();
-  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível adicionar esse perfil.'; }
+    elements.socialStatus.textContent = `Solicitação enviada para ${found.displayName || 'esse perfil'}.`;
+  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível enviar a solicitação.'; }
 });
 
 elements.profileSearchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const id = elements.searchUserId.value.trim();
+  const shortId = elements.searchUserId.value.trim().toUpperCase();
   elements.socialStatus.textContent = 'Buscando perfil…';
-  elements.searchedProfile.hidden = true;
   try {
-    const found = await getPublicProfile(id);
-    if (!found) { elements.socialStatus.textContent = 'Nenhum perfil Ritmixel encontrado com esse ID.'; return; }
-    elements.searchedProfile.innerHTML = `<img src="${escapeHtml(found.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(found.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(found.uid || id)}</code></span>`;
-    elements.searchedProfile.hidden = false;
+    await showProfileByShortId(shortId);
     elements.socialStatus.textContent = '';
   } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
 });
+
+elements.friendList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-view-profile]');
+  if (!button || !button.dataset.viewProfile) return;
+  void showProfileByShortId(button.dataset.viewProfile).catch((error) => showToast(error.message, true));
+});
+
+elements.notificationList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-answer-request]');
+  if (!button) return;
+  button.disabled = true;
+  const requestId = button.dataset.requestId;
+  const decision = button.dataset.answerRequest;
+  try {
+    await answerFriendRequest(requestId, decision);
+    await markFriendRequestNotification(requestId, decision);
+    await renderNotifications();
+    if (decision === 'accepted') {
+      await renderFriendProfiles();
+      showToast('Solicitação aceita. Vocês agora são amigos.');
+    } else showToast('Solicitação recusada. A pessoa será notificada.');
+  } catch (error) {
+    showToast(error.message || 'Não foi possível responder à solicitação.', true);
+    button.disabled = false;
+  }
+});
+
+elements.profileModalClose.addEventListener('click', closeProfileModal);
+elements.profileModal.addEventListener('click', (event) => { if (event.target === elements.profileModal) closeProfileModal(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !elements.profileModal.hidden) closeProfileModal(); });
 
 elements.favoriteGenreForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -729,16 +811,20 @@ watchAuth(async (user) => {
   signedInUser = user;
   profile = null;
   profileLoadError = false;
+  elements.friendList.innerHTML = '';
+  elements.notificationCount.hidden = true;
   elements.favoriteGenreStatus.textContent = '';
   if (user) elements.queueLoginNotice.hidden = true;
   renderAuth();
   renderProfile();
+  void renderNotifications();
   if (user) {
     try {
       const loadedProfile = await loadOrCreateProfile(user);
       if (getCurrentUser()?.uid === user.uid) {
         profile = loadedProfile;
-        renderFriendProfiles();
+        void renderFriendProfiles();
+        void renderNotifications();
         elements.favoriteGenreStatus.textContent = '';
         renderAuth();
         renderProfile();
