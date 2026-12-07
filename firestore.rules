@@ -2,143 +2,173 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function hasAuthIndex() {
+      return signedIn() && exists(/databases/$(database)/documents/authUserIndex/$(request.auth.uid));
+    }
+    function myRitmixelId() {
+      return get(/databases/$(database)/documents/authUserIndex/$(request.auth.uid)).data.ritmixelId;
+    }
+    function isRitmixelId(value) {
+      return value is string && value.matches('^RIT-[2-9A-HJ-NP-Z]{6}$');
+    }
     function allowedGenre(genre) {
       return genre is string && genre.size() <= 40
         && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
     }
+    function pairRequestId(idA, idB) {
+      return idA < idB ? idA + '__' + idB : idB + '__' + idA;
+    }
+    function acceptedFriendship(idA, idB) {
+      let path = /databases/$(database)/documents/friendRequests/$(pairRequestId(idA, idB));
+      return exists(path)
+        && get(path).data.status == 'accepted'
+        && ((get(path).data.requesterId == idA && get(path).data.recipientId == idB)
+          || (get(path).data.requesterId == idB && get(path).data.recipientId == idA));
+    }
 
-    match /users/{uid} {
-      allow get: if isOwner(uid);
+    // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
+    // vivem em users/{ritmixelId}.
+    match /authUserIndex/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
       allow list: if false;
-      allow create: if isOwner(uid)
-        && request.resource.data.uid == uid
-        && request.resource.data.email is string
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ritmixelId', 'createdAt'])
+        && isRitmixelId(request.resource.data.ritmixelId)
+        && !exists(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ritmixelId', 'createdAt'])
+        && isRitmixelId(request.resource.data.ritmixelId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ritmixelId'])
+        && (request.resource.data.ritmixelId == resource.data.ritmixelId
+          || (!exists(/databases/$(database)/documents/users/$(resource.data.ritmixelId))
+            && !exists(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))));
+      allow delete: if false;
+    }
+
+    match /users/{ritmixelId} {
+      // Perfis RIT-* são visíveis a usuários conectados; o e-mail/UID Google não é salvo aqui.
+      // A leitura da antiga chave Firebase UID fica restrita ao próprio titular para migração.
+      allow get: if signedIn()
+        && (isRitmixelId(ritmixelId) || request.auth.uid == ritmixelId);
+      allow list: if false;
+      allow create: if hasAuthIndex()
+        && myRitmixelId() == ritmixelId
+        && request.resource.data.keys().hasOnly([
+          'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'friends',
+          'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre'
+        ])
+        && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
         && request.resource.data.photoURL is string
         && request.resource.data.avatarId is string
         && request.resource.data.friends is list
         && request.resource.data.listenSecondsByYear is map
         && request.resource.data.listenTotalSeconds is number
-        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt == request.time
         && allowedGenre(request.resource.data.favoriteGenre);
-      allow update: if isOwner(uid)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'ritmixelId', 'photoURL', 'avatarId', 'favoriteGenre', 'friends',
-          'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
-        ])
-        && request.resource.data.updatedAt == request.time
-        && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
-        && (!('friends' in request.resource.data) || request.resource.data.friends is list)
-        && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
-        && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
-        && (!('ritmixelId' in request.resource.data) || request.resource.data.ritmixelId is string);
-      allow delete: if false;
-    }
-
-    match /profileDirectory/{uid} {
-      allow get: if signedIn();
-      allow list: if false;
-      allow create, update: if isOwner(uid)
-        && request.resource.data.uid == uid
-        && request.resource.data.keys().hasOnly([
-          'uid', 'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'createdAt',
-          'favoriteGenre', 'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
-        ])
-        && request.resource.data.displayName is string
-        && request.resource.data.photoURL is string
-        && (!('ritmixelId' in request.resource.data) || request.resource.data.ritmixelId is string)
-        && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
-        && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
-        && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number);
-      allow delete: if false;
-    }
-
-    match /publicIds/{shortId} {
-      allow get: if signedIn();
-      allow list: if false;
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if hasAuthIndex()
+        && ((myRitmixelId() == ritmixelId
+          && request.resource.data.ritmixelId == resource.data.ritmixelId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'photoURL', 'avatarId', 'favoriteGenre', 'friends',
+            'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+          && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
+          && (!('friends' in request.resource.data) || request.resource.data.friends is list)
+          && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
+          && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number))
+          || (myRitmixelId() != ritmixelId
+            && acceptedFriendship(myRitmixelId(), ritmixelId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.friends is list
+            && request.resource.data.friends.hasAll(resource.data.friends)
+            && request.resource.data.friends.hasAny([myRitmixelId()])
+            && request.resource.data.friends.size() <= resource.data.friends.size() + 1));
+      allow delete: if signedIn()
+        && request.auth.uid == ritmixelId
+        && resource.data.uid == request.auth.uid;
     }
 
     match /friendRequests/{requestId} {
-      allow get: if signedIn()
-        && (request.auth.uid == resource.data.requesterUid || request.auth.uid == resource.data.recipientUid);
-      allow list: if signedIn()
-        && (request.auth.uid == resource.data.requesterUid || request.auth.uid == resource.data.recipientUid);
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['requesterUid', 'recipientUid', 'status', 'createdAt', 'updatedAt'])
-        && (requestId == request.resource.data.requesterUid + '__' + request.resource.data.recipientUid
-          || requestId == request.resource.data.recipientUid + '__' + request.resource.data.requesterUid)
-        && request.resource.data.requesterUid == request.auth.uid
-        && request.resource.data.recipientUid is string
-        && request.resource.data.recipientUid != request.auth.uid
-        && exists(/databases/$(database)/documents/profileDirectory/$(request.resource.data.recipientUid))
+      allow get: if hasAuthIndex()
+        && (myRitmixelId() == resource.data.requesterId || myRitmixelId() == resource.data.recipientId);
+      allow list: if hasAuthIndex()
+        && (myRitmixelId() == resource.data.requesterId || myRitmixelId() == resource.data.recipientId);
+      allow create: if hasAuthIndex()
+        && requestId == pairRequestId(request.resource.data.requesterId, request.resource.data.recipientId)
+        && request.resource.data.keys().hasOnly(['requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.requesterId == myRitmixelId()
+        && isRitmixelId(request.resource.data.recipientId)
+        && request.resource.data.recipientId != myRitmixelId()
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
-      allow update: if signedIn()
-        && (requestId == request.resource.data.requesterUid + '__' + request.resource.data.recipientUid
-          || requestId == request.resource.data.recipientUid + '__' + request.resource.data.requesterUid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requesterUid', 'recipientUid', 'status', 'updatedAt'])
+      allow update: if hasAuthIndex()
+        && requestId == pairRequestId(request.resource.data.requesterId, request.resource.data.recipientId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requesterId', 'recipientId', 'status', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
-        && ((request.auth.uid == resource.data.recipientUid
+        && ((myRitmixelId() == resource.data.recipientId
           && resource.data.status == 'pending'
-          && request.resource.data.requesterUid == resource.data.requesterUid
-          && request.resource.data.recipientUid == resource.data.recipientUid
+          && request.resource.data.requesterId == resource.data.requesterId
+          && request.resource.data.recipientId == resource.data.recipientId
           && request.resource.data.status in ['accepted', 'rejected'])
           || (resource.data.status == 'rejected'
-          && ((request.auth.uid == resource.data.requesterUid
-              && request.resource.data.requesterUid == resource.data.requesterUid
-              && request.resource.data.recipientUid == resource.data.recipientUid)
-            || (request.auth.uid == resource.data.recipientUid
-              && request.resource.data.requesterUid == resource.data.recipientUid
-              && request.resource.data.recipientUid == resource.data.requesterUid))
-          && request.resource.data.status == 'pending'));
+            && ((myRitmixelId() == resource.data.requesterId
+                && request.resource.data.requesterId == resource.data.requesterId
+                && request.resource.data.recipientId == resource.data.recipientId)
+              || (myRitmixelId() == resource.data.recipientId
+                && request.resource.data.requesterId == resource.data.recipientId
+                && request.resource.data.recipientId == resource.data.requesterId))
+            && request.resource.data.status == 'pending'));
       allow delete: if false;
     }
 
     match /notifications/{notificationId} {
-      allow get: if signedIn() && request.auth.uid == resource.data.recipientUid;
-      allow list: if signedIn() && request.auth.uid == resource.data.recipientUid;
-      allow create: if signedIn()
+      allow get: if hasAuthIndex() && myRitmixelId() == resource.data.recipientId;
+      allow list: if hasAuthIndex() && myRitmixelId() == resource.data.recipientId;
+      allow create: if hasAuthIndex()
         && request.resource.data.keys().hasOnly([
-          'recipientUid', 'fromUid', 'fromRitmixelId', 'fromDisplayName', 'fromPhotoURL',
+          'recipientId', 'fromRitmixelId', 'fromDisplayName', 'fromPhotoURL',
           'type', 'requestId', 'status', 'createdAt'
         ])
-        && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.recipientUid is string
-        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.fromRitmixelId == myRitmixelId()
+        && isRitmixelId(request.resource.data.recipientId)
+        && request.resource.data.recipientId != myRitmixelId()
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
         && request.resource.data.fromDisplayName is string
         && request.resource.data.fromPhotoURL is string
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId))
         && ((request.resource.data.type == 'friend_request'
           && request.resource.data.status == 'pending'
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.auth.uid
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterId == myRitmixelId()
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientId == request.resource.data.recipientId
           && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'pending')
           || (request.resource.data.type == 'friend_accepted'
           && request.resource.data.status == 'accepted'
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.auth.uid
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientId == myRitmixelId()
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterId == request.resource.data.recipientId
           && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'accepted')
           || (request.resource.data.type == 'friend_rejected'
           && request.resource.data.status == 'rejected'
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.auth.uid
-          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientId == myRitmixelId()
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterId == request.resource.data.recipientId
           && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'rejected'));
-      allow update: if signedIn()
-        && request.auth.uid == resource.data.recipientUid
+      allow update: if hasAuthIndex()
+        && myRitmixelId() == resource.data.recipientId
         && resource.data.type == 'friend_request'
         && resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/friendRequests/$(resource.data.requestId))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['accepted', 'rejected'];
+        && request.resource.data.status in ['accepted', 'rejected']
+        && get(/databases/$(database)/documents/friendRequests/$(resource.data.requestId)).data.recipientId == myRitmixelId()
+        && get(/databases/$(database)/documents/friendRequests/$(resource.data.requestId)).data.status == request.resource.data.status;
       allow delete: if false;
     }
   }
