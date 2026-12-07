@@ -9,6 +9,14 @@
       "alt": "GIF de BoyWithUke",
       "label": "BOYWITHUKE · VISUALIZADOR",
       "description": "Visual de BoyWithUke para a faixa em reprodução."
+    },
+    {
+      "name": "Ana Laura Lopes",
+      "aliases": ["analauralopes", "Ana Laura Lopes"],
+      "image": "./assets/analauralopes.gif",
+      "alt": "GIF de Ana Laura Lopes",
+      "label": "ANA LAURA LOPES · VISUALIZADOR",
+      "description": "Visual de Ana para a faixa em reprodução."
     }
   ]
 }
