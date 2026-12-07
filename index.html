@@ -154,6 +154,7 @@
               <div class="profile-identity-copy">
                 <h3 id="profile-name">Seu perfil Ritmixel</h3>
                 <p id="profile-email">Entre com Google para ver seus dados.</p>
+                <p class="profile-user-id">ID: <code id="profile-uid">—</code></p>
                 <span class="profile-sync" id="profile-sync">Perfil pessoal e privado</span>
               </div>
               <button class="profile-login" id="profile-login" type="button">Entrar com Google</button>
@@ -167,10 +168,39 @@
             </dl>
           </div>
 
+          <div class="profile-tools" id="profile-tools" hidden>
+            <section class="profile-tool-card" aria-labelledby="avatar-title">
+              <h3 id="avatar-title">Seu avatar</h3>
+              <p>Escolha uma das cores do Maguinho. A seleção fica salva no seu perfil.</p>
+              <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Escolher avatar"></div>
+              <p class="tool-status" id="avatar-status" role="status" aria-live="polite"></p>
+            </section>
+            <section class="profile-tool-card" aria-labelledby="friends-title">
+              <h3 id="friends-title">Amigos e perfis</h3>
+              <form class="id-search-form" id="friend-form">
+                <label for="friend-id">Adicionar amigo pelo ID</label>
+                <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Cole o ID Ritmixel" /><button type="submit">Adicionar</button></div>
+              </form>
+              <form class="id-search-form" id="profile-search-form">
+                <label for="search-user-id">Ver perfil por ID</label>
+                <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="Digite o ID Ritmixel" /><button type="submit">Buscar</button></div>
+              </form>
+              <div class="friend-list" id="friend-list"></div>
+              <article class="searched-profile" id="searched-profile" hidden></article>
+              <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
+            </section>
+            <section class="profile-tool-card listening-card" aria-labelledby="listening-title">
+              <h3 id="listening-title">Minutos tocados</h3>
+              <p class="listening-live"><span class="listening-dot" id="listening-dot"></span><strong id="listening-current">0 min</strong> nesta reprodução contínua</p>
+              <p class="listening-total">Total acumulado: <strong id="listening-total">0 min</strong></p>
+              <h4>Por ano</h4><div class="listening-years" id="listening-years"><p>Entre com Google para salvar seu tempo.</p></div>
+            </section>
+          </div>
+
           <form class="favorite-genre-form" id="favorite-genre-form" hidden>
             <div class="favorite-genre-copy">
               <label for="favorite-genre">Seu gênero musical favorito <span>(opcional)</span></label>
-              <p>Essa preferência fica no seu perfil; o Ritmixel não grava seu histórico de audição.</p>
+              <p>Essa preferência fica no seu perfil Ritmixel.</p>
             </div>
             <div class="favorite-genre-controls">
               <select id="favorite-genre" name="favorite-genre" aria-label="Escolha seu gênero musical favorito" disabled>
@@ -189,7 +219,7 @@
             </div>
             <p class="favorite-genre-status" id="favorite-genre-status" role="status" aria-live="polite"></p>
           </form>
-          <p class="profile-local-note">As contagens da fila refletem somente este navegador e não são enviadas ao banco de dados.</p>
+          <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
 
         <footer class="site-footer"><a class="footer-brand" href="#inicio">ritmixel<span>•</span></a><span>Feito para deixar a música fluir.</span><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a></footer>
