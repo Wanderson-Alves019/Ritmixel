@@ -1,15 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function allowedGenre(genre) {
+      return genre is string && genre.size() <= 40
+        && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
+    }
+
     match /users/{uid} {
-      function isOwner() { return request.auth != null && request.auth.uid == uid; }
-      function isAllowedGenre(genre) {
-        return genre is string && genre.size() <= 40
-          && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
-      }
-      allow get: if isOwner();
+      allow get: if isOwner(uid);
       allow list: if false;
-      allow create: if isOwner()
+      allow create: if isOwner(uid)
         && request.resource.data.uid == uid
         && request.resource.data.email is string
         && request.resource.data.displayName is string
@@ -20,27 +22,123 @@ service cloud.firestore {
         && request.resource.data.listenTotalSeconds is number
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
-        && isAllowedGenre(request.resource.data.favoriteGenre);
-      allow update: if isOwner()
+        && allowedGenre(request.resource.data.favoriteGenre);
+      allow update: if isOwner(uid)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'photoURL', 'avatarId', 'favoriteGenre', 'friends', 'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
+          'ritmixelId', 'photoURL', 'avatarId', 'favoriteGenre', 'friends',
+          'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
         ])
         && request.resource.data.updatedAt == request.time
-        && (!('favoriteGenre' in request.resource.data) || isAllowedGenre(request.resource.data.favoriteGenre))
+        && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
         && (!('friends' in request.resource.data) || request.resource.data.friends is list)
+        && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
+        && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
+        && (!('ritmixelId' in request.resource.data) || request.resource.data.ritmixelId is string);
+      allow delete: if false;
+    }
+
+    match /profileDirectory/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'createdAt',
+          'favoriteGenre', 'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.photoURL is string
+        && (!('ritmixelId' in request.resource.data) || request.resource.data.ritmixelId is string)
+        && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
         && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
         && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number);
       allow delete: if false;
     }
-    match /profileDirectory/{uid} {
-      allow get: if request.auth != null;
+
+    match /publicIds/{shortId} {
+      allow get: if signedIn();
       allow list: if false;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.uid == uid
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'updatedAt'])
-        && request.resource.data.displayName is string
-        && request.resource.data.photoURL is string;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if signedIn()
+        && (request.auth.uid == resource.data.requesterUid || request.auth.uid == resource.data.recipientUid);
+      allow list: if signedIn()
+        && (request.auth.uid == resource.data.requesterUid || request.auth.uid == resource.data.recipientUid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['requesterUid', 'recipientUid', 'status', 'createdAt', 'updatedAt'])
+        && (requestId == request.resource.data.requesterUid + '__' + request.resource.data.recipientUid
+          || requestId == request.resource.data.recipientUid + '__' + request.resource.data.requesterUid)
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && exists(/databases/$(database)/documents/profileDirectory/$(request.resource.data.recipientUid))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && (requestId == request.resource.data.requesterUid + '__' + request.resource.data.recipientUid
+          || requestId == request.resource.data.recipientUid + '__' + request.resource.data.requesterUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requesterUid', 'recipientUid', 'status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && ((request.auth.uid == resource.data.recipientUid
+          && resource.data.status == 'pending'
+          && request.resource.data.requesterUid == resource.data.requesterUid
+          && request.resource.data.recipientUid == resource.data.recipientUid
+          && request.resource.data.status in ['accepted', 'rejected'])
+          || (resource.data.status == 'rejected'
+          && ((request.auth.uid == resource.data.requesterUid
+              && request.resource.data.requesterUid == resource.data.requesterUid
+              && request.resource.data.recipientUid == resource.data.recipientUid)
+            || (request.auth.uid == resource.data.recipientUid
+              && request.resource.data.requesterUid == resource.data.recipientUid
+              && request.resource.data.recipientUid == resource.data.requesterUid))
+          && request.resource.data.status == 'pending'));
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if signedIn() && request.auth.uid == resource.data.recipientUid;
+      allow list: if signedIn() && request.auth.uid == resource.data.recipientUid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'recipientUid', 'fromUid', 'fromRitmixelId', 'fromDisplayName', 'fromPhotoURL',
+          'type', 'requestId', 'status', 'createdAt'
+        ])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.fromDisplayName is string
+        && request.resource.data.fromPhotoURL is string
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId))
+        && ((request.resource.data.type == 'friend_request'
+          && request.resource.data.status == 'pending'
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.auth.uid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'pending')
+          || (request.resource.data.type == 'friend_accepted'
+          && request.resource.data.status == 'accepted'
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.auth.uid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'accepted')
+          || (request.resource.data.type == 'friend_rejected'
+          && request.resource.data.status == 'rejected'
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.recipientUid == request.auth.uid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterUid == request.resource.data.recipientUid
+          && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.status == 'rejected'));
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.recipientUid
+        && resource.data.type == 'friend_request'
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['accepted', 'rejected'];
       allow delete: if false;
     }
   }
