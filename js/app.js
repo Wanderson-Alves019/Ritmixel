@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, addFriend, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
@@ -40,6 +40,21 @@ const elements = {
   liveAnnouncement: $('#live-announcement'),
   toast: $('#toast'),
   profilePhoto: $('#profile-photo'),
+  profileUid: $('#profile-uid'),
+  profileTools: $('#profile-tools'),
+  avatarPicker: $('#avatar-picker'),
+  avatarStatus: $('#avatar-status'),
+  friendForm: $('#friend-form'),
+  friendId: $('#friend-id'),
+  profileSearchForm: $('#profile-search-form'),
+  searchUserId: $('#search-user-id'),
+  friendList: $('#friend-list'),
+  searchedProfile: $('#searched-profile'),
+  socialStatus: $('#social-status'),
+  listeningCurrent: $('#listening-current'),
+  listeningTotal: $('#listening-total'),
+  listeningYears: $('#listening-years'),
+  listeningDot: $('#listening-dot'),
   profileName: $('#profile-name'),
   profileEmail: $('#profile-email'),
   profileSync: $('#profile-sync'),
@@ -64,6 +79,10 @@ let profile = null;
 let profileLoadError = false;
 let isSavingFavoriteGenre = false;
 let failedProfilePhotoUrl = '';
+let listeningStartedAt = 0;
+let listeningLastSyncAt = 0;
+let listeningYear = new Date().getFullYear();
+let listeningSavedPending = 0;
 let toastTimeout;
 let playerCreation;
 let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
@@ -153,15 +172,87 @@ function profileDate(value) {
   }
 }
 
+function renderAvatarPicker() {
+  if (!elements.avatarPicker) return;
+  elements.avatarPicker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-choice${profile?.photoURL === avatar.url ? ' is-selected' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" aria-label="Avatar ${avatar.id}" aria-pressed="${profile?.photoURL === avatar.url}"><img src="${escapeHtml(avatar.url)}" alt="" /></button>`).join('');
+}
+
+function formatMinutes(seconds) { return `${Math.floor(Math.max(0, seconds) / 60)} min`; }
+function renderListeningStats() {
+  if (!elements.listeningCurrent) return;
+  const activeSeconds = listeningStartedAt ? Math.floor((Date.now() - listeningStartedAt) / 1000) : 0;
+  const savedTotal = Number(profile?.listenTotalSeconds) || 0;
+  elements.listeningCurrent.textContent = formatMinutes(activeSeconds);
+  const unsyncedActiveSeconds = listeningStartedAt ? Math.floor((Date.now() - listeningLastSyncAt) / 1000) : 0;
+  elements.listeningTotal.textContent = formatMinutes(savedTotal + listeningSavedPending + unsyncedActiveSeconds);
+  elements.listeningDot.classList.toggle('is-active', Boolean(listeningStartedAt));
+  const byYear = { ...(profile?.listenSecondsByYear || {}) };
+  if (unsyncedActiveSeconds) byYear[String(listeningYear)] = (Number(byYear[String(listeningYear)]) || 0) + unsyncedActiveSeconds;
+  const years = Object.keys(byYear).sort((a, b) => Number(b) - Number(a));
+  elements.listeningYears.innerHTML = years.length ? years.map((year) => `<span class="listening-year"><strong>${escapeHtml(year)}</strong> · ${formatMinutes(Number(byYear[year]) || 0)}</span>`).join('') : '<p>Nenhum minuto acumulado ainda.</p>';
+}
+
+async function flushListeningSeconds() {
+  if (!listeningStartedAt) return;
+  const now = Date.now();
+  const seconds = Math.floor((now - listeningLastSyncAt) / 1000);
+  if (seconds <= 0) return;
+  listeningLastSyncAt += seconds * 1000;
+  if (signedInUser && profile) {
+    try {
+      await saveListeningSeconds(seconds, listeningYear);
+      profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
+      profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(listeningYear)]: (Number(profile.listenSecondsByYear?.[String(listeningYear)]) || 0) + seconds };
+    } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
+  }
+}
+
+function startListening() {
+  if (listeningStartedAt) return;
+  listeningStartedAt = Date.now();
+  listeningLastSyncAt = listeningStartedAt;
+  listeningYear = new Date(listeningStartedAt).getFullYear();
+  renderListeningStats();
+}
+
+async function stopListening() {
+  if (!listeningStartedAt) return;
+  const seconds = Math.floor((Date.now() - listeningLastSyncAt) / 1000);
+  const year = listeningYear;
+  listeningStartedAt = 0;
+  listeningLastSyncAt = 0;
+  renderListeningStats();
+  if (seconds > 0 && signedInUser && profile) {
+    try {
+      await saveListeningSeconds(seconds, year);
+      profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
+      profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(year)]: (Number(profile.listenSecondsByYear?.[String(year)]) || 0) + seconds };
+      renderListeningStats();
+    } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
+  }
+}
+
+function renderFriendProfiles() {
+  if (!profile || !elements.friendList) return;
+  elements.friendList.innerHTML = '<p>Carregando amigos…</p>';
+  Promise.all((profile.friends || []).map((uid) => getPublicProfile(uid).then((friend) => friend && ({ ...friend, uid })))).then((friends) => {
+    elements.friendList.innerHTML = friends.filter(Boolean).map((friend) => `<div class="friend-row"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.uid)}</code></span></div>`).join('') || '<p>Ainda não adicionou amigos.</p>';
+  }).catch(() => { elements.friendList.innerHTML = '<p>Não foi possível carregar a lista de amigos.</p>'; });
+}
+
 function renderProfile() {
   const isLoggedIn = Boolean(signedInUser);
   const displayName = profile?.displayName || signedInUser?.displayName || (isLoggedIn ? 'Ouvinte Ritmixel' : 'Seu perfil Ritmixel');
   const email = profile?.email || signedInUser?.email || '';
-  const photo = profile?.photoURL || signedInUser?.photoURL || './assets/ritmixel-logo.webp';
-  const shownPhoto = failedProfilePhotoUrl === photo ? './assets/ritmixel-logo.webp' : photo;
+  const photo = profile?.photoURL || DEFAULT_AVATAR;
+  const shownPhoto = failedProfilePhotoUrl === photo ? DEFAULT_AVATAR : photo;
   const profileLoaded = isLoggedIn && Boolean(profile);
 
   elements.profilePhoto.src = shownPhoto;
+  elements.profileUid.textContent = signedInUser?.uid || 'Entre com Google para obter seu ID';
+  elements.profileTools.hidden = !isLoggedIn;
+  renderAvatarPicker();
+  renderListeningStats();
   elements.profilePhoto.alt = shownPhoto === './assets/ritmixel-logo.webp' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
   elements.profileName.textContent = displayName;
   elements.profileEmail.textContent = email || (isLoggedIn ? 'E-mail não disponível' : 'Entre com Google para ver seus dados.');
@@ -290,6 +381,8 @@ async function ensurePlayer() {
       const videoMatchesQueue = entry?.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
       if (entry && videoMatchesQueue && (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING)) updateNowPlaying(entry, data);
       const playing = state === YT_STATE.PLAYING;
+      if (playing) startListening();
+      else if (state === YT_STATE.PAUSED || state === YT_STATE.ENDED || state === YT_STATE.CUED) void stopListening();
       if (playing) setIdleArtworkVisible(false);
       elements.playIcon.textContent = playing ? 'Ⅱ' : '▶';
       elements.playButton.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
@@ -561,6 +654,50 @@ elements.authAction.addEventListener('click', async () => {
 elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
 elements.profileLogin.addEventListener('click', () => elements.authAction.click());
 
+elements.avatarPicker.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-avatar]');
+  if (!button || !profile || !signedInUser) return;
+  const url = button.dataset.avatar;
+  elements.avatarPicker.querySelectorAll('button').forEach((item) => { item.disabled = true; });
+  elements.avatarStatus.textContent = 'Salvando avatar…';
+  try {
+    await saveAvatar(url);
+    profile.photoURL = url;
+    profile.avatarId = AVATARS.find((avatar) => avatar.url === url)?.id || 'roxo';
+    elements.avatarStatus.textContent = 'Avatar salvo no seu perfil.';
+    renderProfile();
+  } catch (error) { elements.avatarStatus.textContent = error.message || 'Não foi possível salvar o avatar.'; }
+  finally { elements.avatarPicker.querySelectorAll('button').forEach((item) => { item.disabled = false; }); }
+});
+
+elements.friendForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!profile || !signedInUser) return;
+  const id = elements.friendId.value.trim();
+  elements.socialStatus.textContent = 'Procurando perfil…';
+  try {
+    const found = await addFriend(id, profile.friends || []);
+    profile.friends = [...new Set([...(profile.friends || []), id])];
+    elements.friendId.value = '';
+    elements.socialStatus.textContent = `${found.displayName || 'Perfil'} adicionado aos amigos.`;
+    renderFriendProfiles();
+  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível adicionar esse perfil.'; }
+});
+
+elements.profileSearchForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const id = elements.searchUserId.value.trim();
+  elements.socialStatus.textContent = 'Buscando perfil…';
+  elements.searchedProfile.hidden = true;
+  try {
+    const found = await getPublicProfile(id);
+    if (!found) { elements.socialStatus.textContent = 'Nenhum perfil Ritmixel encontrado com esse ID.'; return; }
+    elements.searchedProfile.innerHTML = `<img src="${escapeHtml(found.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(found.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(found.uid || id)}</code></span>`;
+    elements.searchedProfile.hidden = false;
+    elements.socialStatus.textContent = '';
+  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
+});
+
 elements.favoriteGenreForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!signedInUser || !profile || isSavingFavoriteGenre) return;
@@ -601,6 +738,7 @@ watchAuth(async (user) => {
       const loadedProfile = await loadOrCreateProfile(user);
       if (getCurrentUser()?.uid === user.uid) {
         profile = loadedProfile;
+        renderFriendProfiles();
         elements.favoriteGenreStatus.textContent = '';
         renderAuth();
         renderProfile();
@@ -619,11 +757,11 @@ watchAuth(async (user) => {
 });
 
 elements.profilePhoto.addEventListener('error', () => {
-  const photo = profile?.photoURL || signedInUser?.photoURL || '';
-  if (!photo || elements.profilePhoto.getAttribute('src') === './assets/ritmixel-logo.webp') return;
+  const photo = profile?.photoURL || DEFAULT_AVATAR;
+  if (!photo || elements.profilePhoto.getAttribute('src') === DEFAULT_AVATAR) return;
   failedProfilePhotoUrl = photo;
-  elements.profilePhoto.src = './assets/ritmixel-logo.webp';
-  elements.profilePhoto.alt = 'Logo Ritmixel';
+  elements.profilePhoto.src = DEFAULT_AVATAR;
+  elements.profilePhoto.alt = 'Avatar padrão roxo do Ritmixel';
 });
 
 renderInitialQueue();
@@ -635,6 +773,10 @@ window.setInterval(() => {
   const player = getPlayer();
   if (!playerReady || !player) return;
   try {
+    if (listeningStartedAt) {
+      renderListeningStats();
+      if (Date.now() - listeningLastSyncAt >= 30000) void flushListeningSeconds();
+    }
     const duration = player.getDuration() || 0;
     const current = player.getCurrentTime() || 0;
     if (!isSeeking && duration > 0) {
