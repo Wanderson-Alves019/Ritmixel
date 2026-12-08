@@ -30,6 +30,7 @@
           <a class="nav-link notifications-nav" href="#notifications-section">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
         </nav>
 
+        <span id="auth-action-home" hidden></span>
         <button class="account-button" id="auth-action" type="button" aria-label="Entrar com Google">
           <span class="google-mark" aria-hidden="true">G</span>
           <span id="auth-label">Entrar com Google</span>
@@ -146,7 +147,10 @@
               <h2 id="profile-title">Meu perfil</h2>
               <p>Veja seus dados de conta e escolha uma preferência musical.</p>
             </div>
-            <img class="profile-brand" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
+            <div class="profile-heading-actions">
+              <div class="profile-account-slot" id="profile-account-slot"></div>
+              <img class="profile-brand" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
+            </div>
           </div>
 
           <div class="profile-layout">
