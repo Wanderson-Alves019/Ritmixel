@@ -35,6 +35,8 @@ const elements = {
   idleArt: $('#idle-art'),
   authAction: $('#auth-action'),
   authLabel: $('#auth-label'),
+  authActionHome: $('#auth-action-home'),
+  profileAccountSlot: $('#profile-account-slot'),
   queueLoginNotice: $('#queue-login-notice'),
   queueLoginAction: $('#queue-login-action'),
   liveAnnouncement: $('#live-announcement'),
@@ -162,6 +164,24 @@ function renderAuth() {
     elements.authAction.setAttribute('aria-label', 'Entrar com Google');
     elements.authAction.removeAttribute('title');
   }
+  syncAccountActionPlacement();
+}
+
+function syncAccountActionPlacement() {
+  const isSmallScreen = window.matchMedia('(max-width: 700px)').matches;
+  const destination = signedInUser && isSmallScreen
+    ? elements.profileAccountSlot
+    : elements.authActionHome?.parentElement;
+  if (!destination || elements.authAction.parentElement === destination) return;
+  if (destination === elements.profileAccountSlot) destination.append(elements.authAction);
+  else elements.authActionHome.after(elements.authAction);
+}
+
+const accountActionMediaQuery = window.matchMedia('(max-width: 700px)');
+if (accountActionMediaQuery.addEventListener) {
+  accountActionMediaQuery.addEventListener('change', syncAccountActionPlacement);
+} else {
+  accountActionMediaQuery.addListener(syncAccountActionPlacement);
 }
 
 function profileDate(value) {
