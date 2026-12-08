@@ -556,3 +556,11 @@ body.modal-open { overflow: hidden; }
   .account-button { gap: 4px; padding-inline: 6px; font-size: 9px; }
   .google-mark { width: 17px; height: 17px; font-size: 12px; }
 }
+
+.profile-heading-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.profile-account-slot:empty { display: none; }
+@media (max-width: 700px) {
+  .profile-heading { flex-wrap: wrap; align-items: flex-start; }
+  .profile-heading-actions { margin-left: auto; }
+  .profile-account-slot .account-button { justify-self: auto; }
+}
