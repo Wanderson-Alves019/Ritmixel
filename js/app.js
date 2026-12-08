@@ -406,7 +406,6 @@ function setPlayerStatus(label, isPlaying = false) {
 function setIdleArtworkVisible(visible) {
   idleArtworkVisible = visible;
   elements.placeholder.classList.toggle('is-hidden', !visible);
-  elements.youtubeFrame.classList.toggle('is-idle', visible);
 }
 
 function setArtistVisual(searchableValues, detectedArtist = '') {
