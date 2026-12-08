@@ -106,10 +106,10 @@ h1, h2, p { margin-top: 0; }
 .add-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
 .field-hint { margin: 6px 1px 0; color: #69718b; font-size: 9px; }
 .video-shell { overflow: hidden; border: 1px solid rgba(188, 172, 255, .15); border-radius: 13px; background: #050711; }
-.youtube-frame { position: relative; min-height: 240px; aspect-ratio: 16 / 9; overflow: hidden; background: radial-gradient(ellipse at 52% 48%, #17152c, #080a13 72%); }
+.youtube-frame { position: relative; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; overflow: hidden; background: radial-gradient(ellipse at 52% 48%, #17152c, #080a13 72%); }
 #youtube-player, #youtube-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.player-placeholder { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; background: radial-gradient(ellipse at 50% 48%, rgba(57, 42, 100, .3), rgba(5, 7, 17, .91) 69%); text-align: center; transition: opacity .3s ease, visibility .3s ease; }
-.player-placeholder.is-hidden { visibility: hidden; opacity: 0; }
+.player-placeholder { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 200px; aspect-ratio: 16 / 9; margin-bottom: 10px; overflow: hidden; padding: 12px; border: 1px solid rgba(188, 172, 255, .15); border-radius: 13px; background: #100e20; text-align: center; }
+.player-placeholder.is-hidden { display: none; }
 .placeholder-orbit { position: relative; display: grid; width: 61px; height: 61px; margin-bottom: 4px; place-items: center; border: 1px solid rgba(195, 178, 255, .25); border-radius: 50%; box-shadow: 0 0 30px rgba(139, 108, 255, .14), inset 0 0 25px rgba(139, 108, 255, .09); }
 .placeholder-orbit::before, .placeholder-orbit::after { position: absolute; inset: 8px; border: 1px solid rgba(195, 178, 255, .15); border-radius: 50%; content: ''; }
 .placeholder-orbit::after { inset: -7px; border-color: rgba(195, 178, 255, .1); }
@@ -117,7 +117,6 @@ h1, h2, p { margin-top: 0; }
 .orbit-dot { position: absolute; top: 4px; right: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--violet-light); box-shadow: 0 0 9px var(--violet-light); }
 .player-placeholder strong { font: 500 13px var(--font-heading); }
 .player-placeholder > span:last-child { color: #8187a2; font-size: 9px; }
-.player-corner-tag { position: absolute; right: 12px; bottom: 10px; left: 12px; display: flex; justify-content: space-between; color: rgba(221, 215, 247, .55); font: 700 7px var(--font-heading); letter-spacing: .15em; pointer-events: none; }
 .transport-controls { display: grid; grid-template-columns: 34px 41px 34px minmax(120px, 1fr) minmax(75px, 95px); align-items: center; gap: 11px; padding: 13px 3px 6px; }
 .transport-button, .play-button { display: grid; flex: 0 0 auto; place-items: center; border: 0; cursor: pointer; transition: transform .15s ease, background .15s ease, opacity .15s ease; }
 .transport-button { width: 33px; height: 33px; border-radius: 10px; background: transparent; color: #c0bdd4; font-size: 12px; }
@@ -273,10 +272,8 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .brand { min-width: 0; flex-shrink: 0; }
 .brand-mark { flex: 0 0 auto; }
 .brand-mark img { object-fit: cover; }
-.youtube-frame.is-idle { aspect-ratio: 16 / 11; min-height: 300px; }
-.player-placeholder { display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; background: #100e20; }
 .player-placeholder::before { position: absolute; z-index: 0; inset: -18px; background: url('../assets/cade-a-musica.webp') center 34% / cover no-repeat; content: ''; filter: blur(22px); opacity: .32; transform: scale(1.08); }
-.idle-art { position: relative; z-index: 1; display: block; width: auto; max-width: 100%; height: 100%; max-height: 100%; border: 1px solid rgba(205, 190, 255, .22); border-radius: 12px; object-fit: contain; box-shadow: 0 18px 44px rgba(0, 0, 0, .4); }
+.idle-art { position: relative; z-index: 1; display: block; width: auto; max-width: 100%; height: auto; max-height: 240px; border: 1px solid rgba(205, 190, 255, .22); border-radius: 12px; object-fit: contain; box-shadow: 0 18px 44px rgba(0, 0, 0, .4); }
 
 .profile-section { margin-top: 18px; padding: 24px; scroll-margin-top: 100px; }
 .profile-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
@@ -314,7 +311,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .brand-copy strong, .brand-copy small { white-space: nowrap; }
   .top-nav { gap: clamp(8px, 2.8vw, 16px); }
   .nav-link { min-width: 62px; flex: 0 1 84px; }
-  .youtube-frame.is-idle { aspect-ratio: 1 / 1; min-height: 280px; }
   .profile-section { padding: 18px 14px; scroll-margin-top: 82px; }
   .profile-layout { grid-template-columns: minmax(0, 1fr); }
   .profile-identity { grid-template-columns: 62px minmax(0, 1fr); padding: 14px; }
