@@ -17,6 +17,14 @@
       "alt": "GIF de Ana Laura Lopes",
       "label": "ANA LAURA LOPES · VISUALIZADOR",
       "description": "Visual de Ana para a faixa em reprodução."
-    }
+    },
+        {
+      "name": "Marshmello",
+      "aliases": ["marshmello", "dj Marshmello", "Christopher Comstock"],
+      "image": "./assets/analauralopes.gif",
+      "alt": "GIF de Marshmello",
+      "label": "MARSHMELLO · VISUALIZADOR",
+      "description": "Visual de Ana para a faixa em reprodução."
+        }  
   ]
 }
