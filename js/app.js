@@ -1,7 +1,9 @@
+
 import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
+import { loadBadgeCatalog, renderBadges } from './badges.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
@@ -21,6 +23,7 @@ const elements = {
   queueCount: $('#queue-count'),
   queueStorage: $('#queue-storage'),
   queueEmpty: $('#queue-empty'),
+  queueArtwork: $('#queue-empty-art'),
   clearQueue: $('#clear-queue'),
   playButton: $('#play-button'),
   playIcon: $('#play-icon'),
@@ -30,9 +33,7 @@ const elements = {
   currentTime: $('#current-time'),
   duration: $('#duration-time'),
   volume: $('#volume-range'),
-  placeholder: $('#player-placeholder'),
   youtubeFrame: $('#youtube-frame'),
-  idleArt: $('#idle-art'),
   authAction: $('#auth-action'),
   authLabel: $('#auth-label'),
   authActionHome: $('#auth-action-home'),
@@ -57,6 +58,7 @@ const elements = {
   profileModal: $('#profile-modal'),
   profileModalClose: $('#profile-modal-close'),
   profileModalContent: $('#profile-modal-content'),
+  profileBadges: $('#profile-badges'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
   listeningYears: $('#listening-years'),
@@ -92,13 +94,21 @@ let listeningSavedPending = 0;
 let toastTimeout;
 let playerCreation;
 let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
+let badgeCatalog = [];
 let idleArtworkVisible = true;
+let lastArtistTrackKey = '';
+let artistVisualTimer;
 
 loadMusicArtCatalog().then((catalog) => {
   musicArtCatalog = catalog;
-  elements.idleArt.src = catalog.idleArtwork;
+  if (elements.queueArtwork) elements.queueArtwork.src = catalog.queueArtwork;
   if (!idleArtworkVisible && activeEntry()) updateNowPlaying(activeEntry());
   return catalog;
+});
+
+loadBadgeCatalog().then((catalog) => {
+  badgeCatalog = catalog;
+  renderProfile();
 });
 
 function readQueue() {
@@ -273,8 +283,10 @@ function profileDateLabel(value) {
 function openProfileModal(publicProfile) {
   const years = publicProfile.listenSecondsByYear || {};
   const yearly = Object.keys(years).sort((a, b) => Number(b) - Number(a)).map((year) => `<div class="modal-year"><strong>${escapeHtml(year)}</strong><span>${formatMinutes(Number(years[year]) || 0)}</span></div>`).join('') || '<p>Ainda não há tempo registrado.</p>';
+  const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
   elements.profileModalContent.innerHTML = `<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
+    <section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>`;
   elements.profileModal.hidden = false;
   document.body.classList.add('modal-open');
@@ -330,6 +342,11 @@ function renderProfile() {
   elements.profilePhoto.src = shownPhoto;
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
   elements.profileTools.hidden = !isLoggedIn;
+  if (elements.profileBadges) {
+    elements.profileBadges.innerHTML = profile
+      ? renderBadges(profile.badgeIds, badgeCatalog)
+      : '<p class="badges-empty">Entre com Google para ver suas insígnias.</p>';
+  }
   renderAvatarPicker();
   renderListeningStats();
   elements.profilePhoto.alt = shownPhoto === './assets/ritmixel-logo.webp' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
@@ -405,16 +422,31 @@ function setPlayerStatus(label, isPlaying = false) {
 
 function setIdleArtworkVisible(visible) {
   idleArtworkVisible = visible;
-  elements.placeholder.classList.toggle('is-hidden', !visible);
 }
 
-function setArtistVisual(searchableValues, detectedArtist = '') {
+function setArtistVisual(searchableValues, detectedArtist = '', animate = false) {
   const artwork = resolveTrackArtwork(musicArtCatalog, searchableValues, detectedArtist);
-  if (elements.artistImage.getAttribute('src') !== artwork.image) elements.artistImage.src = artwork.image;
-  elements.artistImage.alt = artwork.alt;
-  elements.artistName.textContent = artwork.name;
-  elements.artistDescription.textContent = artwork.description;
-  elements.gifLabel.textContent = artwork.label;
+  const applyArtwork = () => {
+    if (elements.artistImage.getAttribute('src') !== artwork.image) elements.artistImage.src = artwork.image;
+    elements.artistImage.alt = artwork.alt;
+    elements.artistName.textContent = artwork.name;
+    elements.artistDescription.textContent = artwork.description;
+    elements.gifLabel.textContent = artwork.label;
+  };
+  const frame = $('#artist-frame');
+  window.clearTimeout(artistVisualTimer);
+  if (!animate || !frame) {
+    frame?.classList.remove('is-changing');
+    applyArtwork();
+    return;
+  }
+  frame.classList.remove('is-changing');
+  void frame.offsetWidth;
+  frame.classList.add('is-changing');
+  artistVisualTimer = window.setTimeout(() => {
+    applyArtwork();
+    frame.classList.remove('is-changing');
+  }, 260);
 }
 
 function updateNowPlaying(entry, videoData = {}) {
@@ -438,7 +470,10 @@ function updateNowPlaying(entry, videoData = {}) {
     ...Object.values(entry.metadata || {}).filter((value) => typeof value === 'string'),
     ...Object.values(videoData).filter((value) => typeof value === 'string'),
   ];
-  setArtistVisual([entry.source, entry.title, entry.artist, title, author, ...metadataValues], author);
+  const visualTrackKey = `${entry.queueId}:${videoData.video_id || entry.videoId || (entry.kind === 'playlist' ? title : '')}`;
+  const animateVisual = Boolean(lastArtistTrackKey && lastArtistTrackKey !== visualTrackKey);
+  lastArtistTrackKey = visualTrackKey;
+  setArtistVisual([entry.source, entry.title, entry.artist, title, author, ...metadataValues], author, animateVisual);
   renderQueue();
 }
 
