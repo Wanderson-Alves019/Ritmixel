@@ -14,9 +14,9 @@ O site não exige build nem instalação de dependências. Os módulos Firebase 
 
 ## Google/Firebase
 
-`js/firebase.js` reutiliza o projeto (`cavaleiro-1812e`) e a coleção `users` declarados no `Site-exemplo/index.html`. O login exige que Google esteja habilitado no Firebase Authentication e que o domínio do Preview/hospedagem esteja autorizado. Ao criar um perfil, o cliente grava apenas `uid`, `email`, `displayName`, `photoURL`, `createdAt` e `updatedAt`; ao carregar um perfil, o código consome somente esses atributos e não consulta explicitamente nem exibe outros campos. A API key web permanece como configuração pública de cliente.
+`js/firebase.js` usa o projeto Firebase `cavaleiro-1812e`, a coleção `users` com o `ritmixelId` como chave e a coleção auxiliar `authUserIndex` para associar a sessão autenticada ao perfil. O e-mail fica restrito à sessão local; o documento de perfil público tem nome, avatar, ID, estatísticas, preferências, relações de amizade e os IDs de insígnias. A API key web é configuração pública de cliente.
 
-`firestore.rules` contém regras locais com leitura do próprio perfil, criação com allowlist desses seis campos e sem atualização/exclusão pelo cliente. Elas **não foram aplicadas ao Firebase remoto**. A limpeza do campo `coins` dos documentos existentes e a publicação das regras ainda dependem de acesso administrativo; nenhum dado remoto foi alterado. Até a conclusão dessa etapa, perfis antigos ainda podem conter `coins`. Faixas/fila não são gravadas no Firestore.
+`firestore.rules` contém as regras locais. Elas **não foram aplicadas ao Firebase remoto**; mudanças nas regras ainda dependem de publicação administrativa. A criação inicial do perfil admite apenas a insígnia `ouvinte`, enquanto insígnias `artista` e `staff` devem ser concedidas administrativamente. Faixas/fila não são gravadas no Firestore.
 
 ## Fila e acessibilidade
 
@@ -25,3 +25,14 @@ Visitantes podem manter até três vídeos/playlists; uma quarta inclusão é re
 ## YouTube
 
 São aceitos links `youtube.com/watch`, `youtu.be`, `/shorts/`, `/embed/`, `/live/` e URLs de playlist com `list=`. A reprodução é feita no IFrame incorporado; certos vídeos podem bloquear incorporação por decisão do proprietário/das configurações do YouTube. O GIF de BoyWithUke é escolhido com base no nome do artista ou título devolvido pelos metadados do player e também quando o nome aparece no texto do link; para outros artistas, usa-se o GIF padrão.
+
+
+## Páginas e manutenção visual
+
+`index.html` é a página de início; ela adapta a saudação para visitantes e para usuários conectados. `player.html` contém o player, fila, perfil e notificações.
+
+`assets/music-art.json` centraliza `queueArtwork` (arte exibida quando a fila está vazia) e `defaultArtwork` (GIF padrão do visualizador), além dos visuais por artista. Para alterar esses caminhos, atualize o JSON.
+
+## Insígnias
+
+As definições de insígnias ficam em `assets/badges.json`; os PNGs correspondentes ficam em `assets/badges/`. Os perfis armazenam uma lista de IDs `badgeIds`, que a interface cruza com o catálogo. Perfis novos recebem `ouvinte`; para conceder `artista` ou `staff`, um administrador precisa alterar `badgeIds` no Firestore. O cliente não oferece edição dessas insígnias privilegiadas. As regras locais em `firestore.rules` precisam ser publicadas para que a criação de perfis passe a incluir o novo campo.
