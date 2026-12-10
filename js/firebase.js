@@ -35,6 +35,7 @@ const firebaseConfig = {
 const FAVORITE_GENRES = new Set([
   '', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro',
 ]);
+const PROFILE_BADGES = new Set(['ouvinte', 'artista', 'staff']);
 const RITMIXEL_ID_PATTERN = /^RIT-[2-9A-HJ-NP-Z]{6}$/;
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -81,6 +82,9 @@ function serializeProfile(data, user, ritmixelId) {
     displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
     photoURL: data.photoURL || DEFAULT_AVATAR,
     avatarId: data.avatarId || 'roxo',
+    badgeIds: Array.isArray(data.badgeIds)
+      ? [...new Set(data.badgeIds.filter((id) => typeof id === 'string' && PROFILE_BADGES.has(id)))]
+      : ['ouvinte'],
     friends: [...new Set(safeFriends)],
     listenSecondsByYear: data.listenSecondsByYear && typeof data.listenSecondsByYear === 'object' ? data.listenSecondsByYear : {},
     listenTotalSeconds: Number(data.listenTotalSeconds) || 0,
@@ -104,6 +108,7 @@ function profileDocument(data, ritmixelId, user) {
     displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
     photoURL: data.photoURL || DEFAULT_AVATAR,
     avatarId: data.avatarId || 'roxo',
+    badgeIds: ['ouvinte'],
     friends: Array.isArray(data.friends)
       ? [...new Set(data.friends.filter((id) => typeof id === 'string' && RITMIXEL_ID_PATTERN.test(id)))]
       : [],
