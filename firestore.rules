@@ -60,13 +60,14 @@ service cloud.firestore {
       allow create: if hasAuthIndex()
         && myRitmixelId() == ritmixelId
         && request.resource.data.keys().hasOnly([
-          'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'friends',
+          'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
           'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre'
         ])
         && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
         && request.resource.data.photoURL is string
         && request.resource.data.avatarId is string
+        && request.resource.data.badgeIds == ['ouvinte']
         && request.resource.data.friends is list
         && request.resource.data.listenSecondsByYear is map
         && request.resource.data.listenTotalSeconds is number
