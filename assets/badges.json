@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "badges": [
+    {
+      "id": "ouvinte",
+      "name": "Ouvinte",
+      "description": "Faz parte da comunidade Ritmixel.",
+      "image": "./assets/badges/ouvinte.png"
+    },
+    {
+      "id": "artista",
+      "name": "Artista",
+      "description": "Insígnia de artista Ritmixel.",
+      "image": "./assets/badges/artista.png"
+    },
+    {
+      "id": "staff",
+      "name": "Staff",
+      "description": "Equipe oficial do Ritmixel.",
+      "image": "./assets/badges/staff.png"
+    }
+  ]
+}
