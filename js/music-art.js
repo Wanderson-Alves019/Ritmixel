@@ -1,5 +1,5 @@
 const FALLBACK_CATALOG = Object.freeze({
-  idleArtwork: './assets/cade-a-musica.webp',
+  queueArtwork: './assets/cade-a-musica.webp',
   defaultArtwork: './assets/padrao.gif',
   artists: [],
 });
@@ -41,7 +41,7 @@ export function validateMusicArtCatalog(input) {
   }).filter(Boolean) : [];
 
   return {
-    idleArtwork: isLocalImagePath(source.idleArtwork) ? source.idleArtwork : FALLBACK_CATALOG.idleArtwork,
+    queueArtwork: isLocalImagePath(source.queueArtwork) ? source.queueArtwork : FALLBACK_CATALOG.queueArtwork,
     defaultArtwork: isLocalImagePath(source.defaultArtwork) ? source.defaultArtwork : FALLBACK_CATALOG.defaultArtwork,
     artists,
   };
