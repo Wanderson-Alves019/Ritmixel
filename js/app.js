@@ -1,4 +1,3 @@
-
 import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -446,7 +445,7 @@ function setArtistVisual(searchableValues, detectedArtist = '', animate = false)
   artistVisualTimer = window.setTimeout(() => {
     applyArtwork();
     frame.classList.remove('is-changing');
-  }, 260);
+  }, 600);
 }
 
 function updateNowPlaying(entry, videoData = {}) {
@@ -471,7 +470,7 @@ function updateNowPlaying(entry, videoData = {}) {
     ...Object.values(videoData).filter((value) => typeof value === 'string'),
   ];
   const visualTrackKey = `${entry.queueId}:${videoData.video_id || entry.videoId || (entry.kind === 'playlist' ? title : '')}`;
-  const animateVisual = Boolean(lastArtistTrackKey && lastArtistTrackKey !== visualTrackKey);
+  const animateVisual = lastArtistTrackKey !== visualTrackKey;
   lastArtistTrackKey = visualTrackKey;
   setArtistVisual([entry.source, entry.title, entry.artist, title, author, ...metadataValues], author, animateVisual);
   renderQueue();
