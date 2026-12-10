@@ -698,7 +698,6 @@ elements.clearQueue.addEventListener('click', () => {
   getPlayer()?.stopVideo?.();
   elements.title.textContent = 'Sua próxima faixa está a um link de distância';
   elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
-  elements.placeholder.classList.remove('is-hidden');
   elements.seek.value = '0';
   elements.currentTime.textContent = '0:00';
   elements.duration.textContent = '0:00';
