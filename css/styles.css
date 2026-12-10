@@ -624,7 +624,7 @@ body.modal-open { overflow: hidden; }
 .queue-empty-copy { display: grid; gap: 7px; }
 .queue-empty-copy strong { color: #e9e4ff; font: 600 16px var(--font-heading); }
 .queue-empty-copy small { max-width: 340px; color: #9299b2; font-size: 12px; line-height: 1.5; }
-.artist-frame #artist-gif { transition: opacity .28s ease, transform .28s ease, filter .28s ease; }
+.artist-frame #artist-gif { transition: opacity .6s ease, transform .6s ease, filter .6s ease; }
 .artist-frame.is-changing #artist-gif { opacity: .04; transform: scale(.965); filter: blur(7px); }
 @media (max-width: 950px) {
   .home-shell { width: min(100% - 42px, 760px); }
