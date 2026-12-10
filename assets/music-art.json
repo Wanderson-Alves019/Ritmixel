@@ -1,5 +1,5 @@
 {
-  "idleArtwork": "./assets/cade-a-musica.webp",
+  "queueArtwork": "./assets/cade-a-musica.webp",
   "defaultArtwork": "./assets/padrao.gif",
   "artists": [
     {
