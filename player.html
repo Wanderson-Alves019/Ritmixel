@@ -137,6 +137,17 @@
           <div class="queue-list" id="queue-list" aria-live="off">
             <div class="queue-empty" id="queue-empty"><img class="queue-empty-art" id="queue-empty-art" src="./assets/cade-a-musica.webp" alt="Arte Cadê a música?" loading="lazy" /><span class="queue-empty-copy"><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e comece sua próxima sequência.</small></span></div>
           </div>
+          <section class="listening-card" id="listening-card" aria-labelledby="listening-title" hidden>
+            <div class="listening-card-heading">
+              <div class="listening-title-group"><span class="listening-icon" aria-hidden="true">◷</span><div><span class="section-kicker">SEU TEMPO NO RITMIXEL</span><h3 id="listening-title">Minutos tocados</h3></div></div>
+              <span class="listening-live-indicator"><span class="listening-dot" id="listening-dot"></span>Ao vivo</span>
+            </div>
+            <div class="listening-summary">
+              <div class="listening-stat"><span>Reprodução atual</span><strong id="listening-current">0 min</strong></div>
+              <div class="listening-stat listening-stat-total"><span>Total acumulado</span><strong id="listening-total">0 min</strong></div>
+            </div>
+            <div class="listening-years-block"><h4>Por ano</h4><div class="listening-years" id="listening-years"><p>Nenhum minuto acumulado ainda.</p></div></div>
+          </section>
           <div class="queue-footer"><span><span class="secure-dot"></span> Sua fila fica salva neste navegador</span><span id="queue-storage">0 faixas adicionadas</span></div>
         </section>
 
@@ -198,12 +209,6 @@
               </form>
               <div class="friend-list" id="friend-list"></div>
               <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
-            </section>
-            <section class="profile-tool-card listening-card" aria-labelledby="listening-title">
-              <h3 id="listening-title">Minutos tocados</h3>
-              <p class="listening-live"><span class="listening-dot" id="listening-dot"></span><strong id="listening-current">0 min</strong> nesta reprodução contínua</p>
-              <p class="listening-total">Total acumulado: <strong id="listening-total">0 min</strong></p>
-              <h4>Por ano</h4><div class="listening-years" id="listening-years"><p>Entre com Google para salvar seu tempo.</p></div>
             </section>
           </div>
 
