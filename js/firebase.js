@@ -200,6 +200,26 @@ export async function loadOrCreateProfile(user) {
   return serialized;
 }
 
+export async function saveLegalAcceptance(termsVersion, privacyVersion) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para registrar o aceite.');
+  if (typeof termsVersion !== 'string' || typeof privacyVersion !== 'string') throw new Error('Versão dos documentos inválida.');
+  const profile = await loadOrCreateProfile(user);
+  const ref = userDoc(profile.ritmixelId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('O perfil ainda não está disponível para registrar o aceite.');
+    const data = snapshot.data();
+    if (data.termsVersion === termsVersion && data.privacyVersion === privacyVersion && data.legalAcceptedAt) return;
+    transaction.update(ref, {
+      termsVersion,
+      privacyVersion,
+      legalAcceptedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
 export async function saveFavoriteGenre(value) {
   const user = getCurrentUser();
   const genre = typeof value === 'string' ? value.trim() : '';
