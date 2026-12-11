@@ -1,5 +1,6 @@
-import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, watchAuth, DEFAULT_AVATAR } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, DEFAULT_AVATAR } from './firebase.js';
 import { loadMusicArtCatalog } from './music-art.js';
+import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
 const authButton = $('#home-auth-action');
@@ -98,20 +99,40 @@ async function refreshHome(user) {
   }
 }
 
-authButton.addEventListener('click', async () => {
-  authButton.disabled = true;
-  try {
-    if (getCurrentUser()) {
+authButton.addEventListener('click', () => {
+  if (getCurrentUser()) {
+    authButton.disabled = true;
+    showAccountTransition('exit');
+    void (async () => {
+      try {
       await signOutGoogle();
       showMessage('Você saiu da sua conta Google.');
-    } else {
-      await signInWithGoogle();
-    }
-  } catch (error) {
-    showMessage(error.message || 'Não foi possível atualizar sua conta agora.', true);
-  } finally {
-    authButton.disabled = false;
+      } catch {
+        showMessage('Não foi possível atualizar sua conta agora.', true);
+      } finally {
+        hideAccountTransition();
+        authButton.disabled = false;
+      }
+    })();
+    return;
   }
+
+  requestRitmixelConsent(() => {
+    authButton.disabled = true;
+    showAccountTransition('enter');
+    void (async () => {
+      try {
+      await signInWithGoogle();
+        try { await saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION); }
+        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showMessage('Você entrou, mas o registro do aceite não foi salvo no servidor. Confira as regras Firestore.', true); }
+      } catch (error) {
+        showMessage(error.message || 'Não foi possível atualizar sua conta agora.', true);
+      } finally {
+        hideAccountTransition();
+        authButton.disabled = false;
+      }
+    })();
+  });
 });
 
 avatar.addEventListener('error', () => { avatar.src = DEFAULT_AVATAR; });
