@@ -15,12 +15,14 @@ import {
   getFirestore,
   increment,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { parseYouTubeLink } from './youtube-player.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -359,4 +361,229 @@ export async function saveListeningSeconds(seconds, year = new Date().getFullYea
     listenTotalSeconds: increment(amount),
     updatedAt: serverTimestamp(),
   });
+}
+
+
+const PLAYLISTS_SUBCOLLECTION = 'ritmixelPlaylists';
+const SAVED_PLAYLISTS_SUBCOLLECTION = 'savedPlaylists';
+const CUSTOM_PLAYLIST_SLOTS = Array.from({ length: 9 }, (_, index) => `playlist-${index + 1}`);
+const PLAYLIST_ITEM_LIMIT = 50;
+const FAVORITE_ITEM_LIMIT = 150;
+const playlistCollection = (ownerId) => collection(db, 'users', ownerId, PLAYLISTS_SUBCOLLECTION);
+const playlistDoc = (ownerId, playlistId) => doc(db, 'users', ownerId, PLAYLISTS_SUBCOLLECTION, playlistId);
+const savedPlaylistCollection = (ownerId) => collection(db, 'users', ownerId, SAVED_PLAYLISTS_SUBCOLLECTION);
+const savedPlaylistDoc = (ownerId, saveId) => doc(db, 'users', ownerId, SAVED_PLAYLISTS_SUBCOLLECTION, saveId);
+
+function isPlaylistId(value) {
+  return value === 'favorites' || CUSTOM_PLAYLIST_SLOTS.includes(value);
+}
+
+function createPlaylistItem(rawValue, allowYouTubePlaylist = false, knownData = {}) {
+  const source = typeof rawValue === 'string' ? rawValue.trim() : String(knownData.source || '').trim();
+  const parsed = parseYouTubeLink(source);
+  if (!parsed || (parsed.kind === 'playlist' && !allowYouTubePlaylist)) {
+    throw new Error(allowYouTubePlaylist
+      ? 'Cole um link válido de vídeo ou playlist do YouTube.'
+      : 'Playlists do YouTube não podem entrar em playlists Ritmixel comuns; use um link de vídeo.');
+  }
+  return {
+    trackId: String(knownData.trackId || globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`),
+    kind: parsed.kind,
+    videoId: parsed.videoId,
+    playlistId: parsed.playlistId,
+    source,
+    title: String(knownData.title || '').slice(0, 160),
+    artist: String(knownData.artist || '').slice(0, 120),
+    thumbnail: parsed.kind === 'video' ? `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg` : '',
+    addedAt: Number(knownData.addedAt) || Date.now(),
+  };
+}
+
+function playlistFromSnapshot(snapshot) {
+  const data = snapshot.data();
+  const allowYouTubePlaylist = snapshot.id === 'favorites';
+  const items = Array.isArray(data.items) ? data.items.map((item) => {
+    try { return createPlaylistItem(item, allowYouTubePlaylist, item); } catch { return null; }
+  }).filter(Boolean) : [];
+  return {
+    playlistId: snapshot.id,
+    ownerId: data.ownerId,
+    title: data.title || (snapshot.id === 'favorites' ? 'Favoritos' : 'Playlist Ritmixel'),
+    type: data.type || (snapshot.id === 'favorites' ? 'favorites' : 'custom'),
+    visibility: data.visibility === 'public' ? 'public' : 'private',
+    items,
+    createdAt: data.createdAt || null,
+    updatedAt: data.updatedAt || null,
+  };
+}
+
+function basePlaylistData(ownerId, playlistId, title, visibility) {
+  return {
+    ownerId,
+    playlistId,
+    title,
+    type: playlistId === 'favorites' ? 'favorites' : 'custom',
+    visibility: visibility === 'public' ? 'public' : 'private',
+    items: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+async function ensureFavoritesPlaylist(ownerId) {
+  const ref = playlistDoc(ownerId, 'favorites');
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) transaction.set(ref, basePlaylistData(ownerId, 'favorites', 'Favoritos', 'private'));
+  });
+}
+
+export async function loadRitmixelPlaylists(ownerId) {
+  if (!getCurrentUser()) throw new Error('Entre com Google para ver playlists Ritmixel.');
+  if (typeof ownerId !== 'string' || !RITMIXEL_ID_PATTERN.test(ownerId)) throw new Error('ID Ritmixel inválido.');
+  const myId = await getMyRitmixelId();
+  if (ownerId === myId) await ensureFavoritesPlaylist(ownerId);
+  const ref = playlistCollection(ownerId);
+  const snapshot = ownerId === myId
+    ? await getDocs(ref)
+    : await getDocs(query(ref, where('visibility', '==', 'public')));
+  return snapshot.docs.map(playlistFromSnapshot)
+    .sort((a, b) => (a.playlistId === 'favorites' ? -1 : b.playlistId === 'favorites' ? 1 : a.title.localeCompare(b.title, 'pt-BR')));
+}
+
+export async function loadSavedRitmixelPlaylists(viewerId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para ver playlists salvas.');
+  const myId = await getMyRitmixelId(user);
+  const targetId = viewerId || myId;
+  if (!RITMIXEL_ID_PATTERN.test(targetId)) throw new Error('ID Ritmixel inválido.');
+  const ref = savedPlaylistCollection(targetId);
+  const refs = targetId === myId
+    ? await getDocs(ref)
+    : await getDocs(query(ref, where('visibility', '==', 'public')));
+  const saved = await Promise.all(refs.docs.map(async (savedSnapshot) => {
+    const refData = savedSnapshot.data();
+    if (!RITMIXEL_ID_PATTERN.test(refData.sourceOwnerId || '') || !isPlaylistId(refData.sourcePlaylistId)) return null;
+    try {
+      const sourceSnapshot = await getDoc(playlistDoc(refData.sourceOwnerId, refData.sourcePlaylistId));
+      if (!sourceSnapshot.exists() || sourceSnapshot.data().visibility !== 'public') return null;
+      return { ...playlistFromSnapshot(sourceSnapshot), saveId: savedSnapshot.id, saved: true };
+    } catch { return null; }
+  }));
+  return saved.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+}
+
+export async function createRitmixelPlaylist(title, visibility = 'private') {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para criar uma playlist.');
+  const ownerId = await getMyRitmixelId(user);
+  const safeTitle = String(title || '').trim().slice(0, 50);
+  if (!safeTitle) throw new Error('Digite um nome para a playlist.');
+  if (!['public', 'private'].includes(visibility)) throw new Error('Escolha uma visibilidade válida.');
+  return runTransaction(db, async (transaction) => {
+    const snapshots = [];
+    for (const slot of CUSTOM_PLAYLIST_SLOTS) snapshots.push(await transaction.get(playlistDoc(ownerId, slot)));
+    const freeIndex = snapshots.findIndex((snapshot) => !snapshot.exists());
+    if (freeIndex < 0) throw new Error('Você já tem 9 playlists Ritmixel. Apague uma para criar outra.');
+    const playlistId = CUSTOM_PLAYLIST_SLOTS[freeIndex];
+    transaction.set(playlistDoc(ownerId, playlistId), basePlaylistData(ownerId, playlistId, safeTitle, visibility));
+    return { playlistId, ownerId, title: safeTitle, type: 'custom', visibility, items: [] };
+  });
+}
+
+export async function updateRitmixelPlaylist(playlistId, updates) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para editar playlists.');
+  if (!isPlaylistId(playlistId)) throw new Error('Playlist inválida.');
+  const ownerId = await getMyRitmixelId(user);
+  const ref = playlistDoc(ownerId, playlistId);
+  const safeUpdates = {};
+  if (Object.hasOwn(updates, 'title')) {
+    const title = String(updates.title || '').trim().slice(0, 50);
+    if (playlistId === 'favorites' && title !== 'Favoritos') throw new Error('A playlist Favoritos não pode ser renomeada.');
+    if (!title) throw new Error('O nome da playlist não pode ficar vazio.');
+    safeUpdates.title = title;
+  }
+  if (Object.hasOwn(updates, 'visibility')) {
+    if (!['public', 'private'].includes(updates.visibility)) throw new Error('Escolha uma visibilidade válida.');
+    safeUpdates.visibility = updates.visibility;
+  }
+  if (!Object.keys(safeUpdates).length) return;
+  await updateDoc(ref, { ...safeUpdates, updatedAt: serverTimestamp() });
+}
+
+export async function deleteRitmixelPlaylist(playlistId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para apagar playlists.');
+  if (!CUSTOM_PLAYLIST_SLOTS.includes(playlistId)) throw new Error('A playlist Favoritos é fixa e não pode ser apagada.');
+  const ownerId = await getMyRitmixelId(user);
+  await deleteDoc(playlistDoc(ownerId, playlistId));
+}
+
+export async function addRitmixelPlaylistItem(playlistId, rawLink) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para salvar músicas em playlists.');
+  if (!isPlaylistId(playlistId)) throw new Error('Playlist inválida.');
+  const ownerId = await getMyRitmixelId(user);
+  if (playlistId === 'favorites') await ensureFavoritesPlaylist(ownerId);
+  const ref = playlistDoc(ownerId, playlistId);
+  const parsed = parseYouTubeLink(String(rawLink || '').trim());
+  if (!parsed) throw new Error('Cole um link válido do YouTube.');
+  if (parsed.kind === 'playlist' && playlistId !== 'favorites') throw new Error('Playlists do YouTube só podem ser adicionadas aos Favoritos.');
+  const item = createPlaylistItem(String(rawLink).trim(), playlistId === 'favorites');
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('Essa playlist não existe mais. Atualize a janela.');
+    const current = playlistFromSnapshot(snapshot).items;
+    if (current.some((entry) => entry.kind === item.kind && (entry.kind === 'video' ? entry.videoId === item.videoId : entry.playlistId === item.playlistId))) {
+      throw new Error('Esse link já está nessa playlist.');
+    }
+    const limit = playlistId === 'favorites' ? FAVORITE_ITEM_LIMIT : PLAYLIST_ITEM_LIMIT;
+    if (current.length >= limit) throw new Error(`Essa playlist chegou ao limite de ${limit} itens.`);
+    transaction.update(ref, { items: [...current, item], updatedAt: serverTimestamp() });
+  });
+  return item;
+}
+
+export async function removeRitmixelPlaylistItem(playlistId, trackId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para editar playlists.');
+  if (!isPlaylistId(playlistId)) throw new Error('Playlist inválida.');
+  const ownerId = await getMyRitmixelId(user);
+  const ref = playlistDoc(ownerId, playlistId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('Essa playlist não existe mais.');
+    const items = playlistFromSnapshot(snapshot).items.filter((item) => item.trackId !== trackId);
+    transaction.update(ref, { items, updatedAt: serverTimestamp() });
+  });
+}
+
+export async function savePublicPlaylistToMyProfile(sourceOwnerId, sourcePlaylistId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para adicionar playlists ao seu perfil.');
+  const ownerId = await getMyRitmixelId(user);
+  if (!RITMIXEL_ID_PATTERN.test(sourceOwnerId || '') || !isPlaylistId(sourcePlaylistId)) throw new Error('Playlist pública inválida.');
+  if (ownerId === sourceOwnerId) throw new Error('Essa playlist já está no seu perfil.');
+  const sourceSnapshot = await getDoc(playlistDoc(sourceOwnerId, sourcePlaylistId));
+  if (!sourceSnapshot.exists() || sourceSnapshot.data().visibility !== 'public') throw new Error('Essa playlist não está mais pública.');
+  const saveId = `${sourceOwnerId}__${sourcePlaylistId}`;
+  const ref = savedPlaylistDoc(ownerId, saveId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) transaction.set(ref, {
+      sourceOwnerId,
+      sourcePlaylistId,
+      visibility: 'public',
+      savedAt: serverTimestamp(),
+    });
+  });
+  return saveId;
+}
+
+export async function removeSavedRitmixelPlaylist(saveId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para remover playlists salvas.');
+  const ownerId = await getMyRitmixelId(user);
+  await deleteDoc(savedPlaylistDoc(ownerId, saveId));
 }
