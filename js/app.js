@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, removeRitmixelPlaylistItem, savePublicPlaylistToMyProfile, removeSavedRitmixelPlaylist } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
@@ -18,6 +18,8 @@ const elements = {
   artistName: $('#artist-name'),
   artistDescription: $('#artist-description'),
   gifLabel: $('#gif-label'),
+  playlistProgress: $('#playlist-progress'),
+  favoriteCurrentButton: $('#favorite-current-button'),
   queue: $('#queue-list'),
   queueCount: $('#queue-count'),
   queueStorage: $('#queue-storage'),
@@ -57,6 +59,24 @@ const elements = {
   profileModal: $('#profile-modal'),
   profileModalClose: $('#profile-modal-close'),
   profileModalContent: $('#profile-modal-content'),
+  managePlaylistsButton: $('#manage-playlists-button'),
+  playlistModal: $('#playlist-modal'),
+  playlistModalClose: $('#playlist-modal-close'),
+  playlistCreateForm: $('#playlist-create-form'),
+  playlistNewTitle: $('#playlist-new-title'),
+  playlistNewVisibility: $('#playlist-new-visibility'),
+  playlistManagerStatus: $('#playlist-manager-status'),
+  playlistManagerSelect: $('#playlist-manager-select'),
+  playlistPlayButton: $('#playlist-play-button'),
+  playlistMetadataForm: $('#playlist-metadata-form'),
+  playlistEditTitle: $('#playlist-edit-title'),
+  playlistEditVisibility: $('#playlist-edit-visibility'),
+  playlistDeleteButton: $('#playlist-delete-button'),
+  playlistAddItemForm: $('#playlist-add-item-form'),
+  playlistItemLink: $('#playlist-item-link'),
+  playlistItemHint: $('#playlist-item-hint'),
+  playlistItemList: $('#playlist-item-list'),
+  savedPlaylistsList: $('#saved-playlists-list'),
   profileBadges: $('#profile-badges'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
@@ -97,6 +117,9 @@ let badgeCatalog = [];
 let idleArtworkVisible = true;
 let lastArtistTrackKey = '';
 let artistVisualTimer;
+let ownedPlaylists = [];
+let savedPlaylists = [];
+let selectedRitmixelPlaylistId = 'favorites';
 
 loadMusicArtCatalog().then((catalog) => {
   musicArtCatalog = catalog;
@@ -279,14 +302,17 @@ function profileDateLabel(value) {
   return date ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(date) : 'Não informado';
 }
 
-function openProfileModal(publicProfile) {
+function openProfileModal(publicProfile, playlists = []) {
   const years = publicProfile.listenSecondsByYear || {};
   const yearly = Object.keys(years).sort((a, b) => Number(b) - Number(a)).map((year) => `<div class="modal-year"><strong>${escapeHtml(year)}</strong><span>${formatMinutes(Number(years[year]) || 0)}</span></div>`).join('') || '<p>Ainda não há tempo registrado.</p>';
   const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
+  const isOwnProfile = publicProfile.ritmixelId === profile?.ritmixelId;
+  const playlistCards = playlists.map((playlist) => `<article class="public-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>${playlist.items.length} ${playlist.items.length === 1 ? 'faixa' : 'faixas'} · ${playlist.saved ? 'Salva no perfil' : 'Playlist pública'}</small></div><button type="button" data-public-play-owner="${escapeHtml(playlist.ownerId)}" data-public-play-id="${escapeHtml(playlist.playlistId)}" ${playlist.items.length ? '' : 'disabled'}>Reproduzir</button>${isOwnProfile ? '' : `<button type="button" data-save-public-owner="${escapeHtml(playlist.ownerId)}" data-save-public-id="${escapeHtml(playlist.playlistId)}">Adicionar ao meu perfil</button>`}</article>`).join('') || '<p class="playlist-empty">Este perfil não tem playlists públicas.</p>';
   elements.profileModalContent.innerHTML = `<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
     <section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
-    <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>`;
+    <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
+    <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>`;
   elements.profileModal.hidden = false;
   document.body.classList.add('modal-open');
   elements.profileModalClose.focus();
@@ -300,7 +326,17 @@ function closeProfileModal() {
 async function showProfileByShortId(shortId) {
   const found = await getPublicProfile(shortId);
   if (!found) throw new Error('Não encontramos um perfil com esse ID.');
-  openProfileModal(found);
+  let playlists = [];
+  if (signedInUser && found.ritmixelId) {
+    try {
+      const [ownPublic, savedPublic] = await Promise.all([
+        loadRitmixelPlaylists(found.ritmixelId),
+        loadSavedRitmixelPlaylists(found.ritmixelId),
+      ]);
+      playlists = [...ownPublic.filter((playlist) => playlist.visibility === 'public'), ...savedPublic];
+    } catch (error) { console.warn('Não foi possível carregar playlists públicas.', error); }
+  }
+  openProfileModal(found, playlists);
 }
 
 function notificationMessage(item) {
@@ -341,6 +377,7 @@ function renderProfile() {
   elements.profilePhoto.src = shownPhoto;
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
   elements.profileTools.hidden = !isLoggedIn;
+  elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
     elements.profileBadges.innerHTML = profile
       ? renderBadges(profile.badgeIds, badgeCatalog)
@@ -375,6 +412,7 @@ function renderProfile() {
   elements.favoriteGenreForm.hidden = !isLoggedIn;
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
   elements.favoriteGenreSave.disabled = !profileLoaded || isSavingFavoriteGenre;
+  renderFavoriteButton();
   if (profileLoaded && elements.favoriteGenre.value !== (profile.favoriteGenre || '')) {
     elements.favoriteGenre.value = profile.favoriteGenre || '';
   }
@@ -411,6 +449,83 @@ function renderQueue() {
   elements.queue.querySelectorAll('.queue-item').forEach((node) => node.remove());
   if (rows) elements.queue.insertAdjacentHTML('beforeend', rows);
   renderProfile();
+  renderFavoriteButton();
+}
+
+function renderFavoriteButton() {
+  if (!elements.favoriteCurrentButton) return;
+  const entry = activeEntry();
+  elements.favoriteCurrentButton.disabled = !signedInUser || !profile || !entry;
+  elements.favoriteCurrentButton.title = !signedInUser ? 'Entre com Google para usar Favoritos' : entry ? 'Adicionar aos Favoritos' : 'Nenhuma faixa ativa';
+  elements.favoriteCurrentButton.setAttribute('aria-pressed', 'false');
+}
+
+function selectedPlaylist() {
+  return ownedPlaylists.find((playlist) => playlist.playlistId === selectedRitmixelPlaylistId) || null;
+}
+
+function renderPlaylistManager() {
+  elements.playlistManagerSelect.innerHTML = ownedPlaylists.map((playlist) => `<option value="${escapeHtml(playlist.playlistId)}">${escapeHtml(playlist.title)} · ${playlist.items.length}</option>`).join('');
+  if (!ownedPlaylists.some((playlist) => playlist.playlistId === selectedRitmixelPlaylistId)) selectedRitmixelPlaylistId = ownedPlaylists[0]?.playlistId || 'favorites';
+  elements.playlistManagerSelect.value = selectedRitmixelPlaylistId;
+  const playlist = selectedPlaylist();
+  const isFavorites = playlist?.playlistId === 'favorites';
+  elements.playlistEditTitle.value = playlist?.title || '';
+  elements.playlistEditTitle.disabled = !playlist || isFavorites;
+  elements.playlistEditVisibility.value = playlist?.visibility || 'private';
+  elements.playlistEditVisibility.disabled = !playlist;
+  elements.playlistDeleteButton.hidden = !playlist || isFavorites;
+  elements.playlistPlayButton.disabled = !playlist?.items.length;
+  elements.playlistAddItemForm.hidden = !playlist;
+  elements.playlistItemHint.textContent = isFavorites ? 'Favoritos aceita vídeos e playlists do YouTube (até 150 itens).' : 'Playlists Ritmixel aceitam vídeos do YouTube (até 50 faixas), não playlists do YouTube.';
+  elements.playlistItemLink.placeholder = isFavorites ? 'Link de vídeo ou playlist do YouTube' : 'Link de vídeo do YouTube';
+  elements.playlistItemList.innerHTML = playlist?.items.map((item, index) => `<li class="ritmixel-playlist-track"><span>${index + 1}.</span><span>${escapeHtml(item.title || (item.kind === 'playlist' ? 'Playlist do YouTube' : 'Vídeo do YouTube'))}</span><button type="button" data-remove-playlist-track="${escapeHtml(item.trackId)}" aria-label="Remover item">×</button></li>`).join('') || '<li class="playlist-empty">Esta playlist ainda não tem faixas.</li>';
+  elements.playlistManagerStatus.textContent = '';
+}
+
+async function openPlaylistManager() {
+  if (!profile || !signedInUser) { showToast('Entre com Google para gerenciar suas playlists.', true); return; }
+  elements.playlistModal.hidden = false;
+  document.body.classList.add('modal-open');
+  elements.playlistManagerStatus.textContent = 'Carregando suas playlists…';
+  try {
+    [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
+    renderPlaylistManager();
+    elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
+  } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível carregar as playlists.'; }
+}
+
+function closePlaylistManager() {
+  elements.playlistModal.hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+async function reloadPlaylists() {
+  [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
+  renderPlaylistManager();
+  elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
+}
+
+async function playRitmixelPlaylist(playlist) {
+  if (!playlist?.items?.length) { showToast('Essa playlist não tem faixas para reproduzir.', true); return; }
+  const entries = playlist.items.map((item) => ({ ...item, queueId: crypto.randomUUID(), source: item.source, title: item.title || '' }));
+  queue = entries;
+  currentQueueId = entries[0].queueId;
+  persistQueue();
+  renderQueue();
+  closePlaylistManager();
+  if (!elements.profileModal.hidden) closeProfileModal();
+  await playQueueEntry(currentQueueId);
+  showToast(`Reproduzindo “${playlist.title}”.`);
+}
+
+function updatePlaylistProgress() {
+  const player = getPlayer();
+  const playlist = player?.getPlaylist?.() || [];
+  const index = player?.getPlaylistIndex?.() ?? -1;
+  const validCount = Array.isArray(playlist) ? playlist.length : 0;
+  elements.playlistProgress.hidden = validCount < 1 || index < 0;
+  elements.playlistProgress.textContent = elements.playlistProgress.hidden ? '' : `Faixa ${index + 1} de ${validCount}`;
 }
 
 function setPlayerStatus(label, isPlaying = false) {
@@ -474,6 +589,7 @@ function updateNowPlaying(entry, videoData = {}) {
   lastArtistTrackKey = visualTrackKey;
   setArtistVisual([entry.source, entry.title, entry.artist, title, author, ...metadataValues], author, animateVisual);
   renderQueue();
+  updatePlaylistProgress();
 }
 
 async function ensurePlayer() {
@@ -837,6 +953,111 @@ elements.profileModalClose.addEventListener('click', closeProfileModal);
 elements.profileModal.addEventListener('click', (event) => { if (event.target === elements.profileModal) closeProfileModal(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !elements.profileModal.hidden) closeProfileModal(); });
 
+elements.managePlaylistsButton.addEventListener('click', () => void openPlaylistManager());
+elements.playlistModalClose.addEventListener('click', closePlaylistManager);
+elements.playlistModal.addEventListener('click', (event) => { if (event.target === elements.playlistModal) closePlaylistManager(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager(); });
+elements.playlistCreateForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  elements.playlistManagerStatus.textContent = 'Criando playlist…';
+  try {
+    const playlist = await createRitmixelPlaylist(elements.playlistNewTitle.value, elements.playlistNewVisibility.value);
+    selectedRitmixelPlaylistId = playlist.playlistId;
+    elements.playlistNewTitle.value = '';
+    await reloadPlaylists();
+    elements.playlistManagerStatus.textContent = `Playlist “${playlist.title}” criada.`;
+  } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível criar a playlist.'; }
+});
+elements.playlistManagerSelect.addEventListener('change', () => {
+  selectedRitmixelPlaylistId = elements.playlistManagerSelect.value;
+  renderPlaylistManager();
+});
+elements.playlistMetadataForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const playlist = selectedPlaylist();
+  if (!playlist) return;
+  elements.playlistManagerStatus.textContent = 'Salvando alterações…';
+  try {
+    await updateRitmixelPlaylist(playlist.playlistId, {
+      title: playlist.playlistId === 'favorites' ? 'Favoritos' : elements.playlistEditTitle.value,
+      visibility: elements.playlistEditVisibility.value,
+    });
+    await reloadPlaylists();
+    elements.playlistManagerStatus.textContent = 'Alterações salvas.';
+  } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível salvar.'; }
+});
+elements.playlistDeleteButton.addEventListener('click', async () => {
+  const playlist = selectedPlaylist();
+  if (!playlist || playlist.playlistId === 'favorites') return;
+  if (!window.confirm(`Apagar a playlist “${playlist.title}” e seus itens?`)) return;
+  try {
+    await deleteRitmixelPlaylist(playlist.playlistId);
+    selectedRitmixelPlaylistId = 'favorites';
+    await reloadPlaylists();
+    elements.playlistManagerStatus.textContent = 'Playlist apagada.';
+  } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível apagar a playlist.'; }
+});
+elements.playlistAddItemForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const playlist = selectedPlaylist();
+  if (!playlist) return;
+  try {
+    await addRitmixelPlaylistItem(playlist.playlistId, elements.playlistItemLink.value);
+    elements.playlistItemLink.value = '';
+    await reloadPlaylists();
+    elements.playlistManagerStatus.textContent = 'Item adicionado à playlist.';
+  } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível adicionar este link.'; }
+});
+elements.playlistItemList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-remove-playlist-track]');
+  const playlist = selectedPlaylist();
+  if (!button || !playlist) return;
+  try { await removeRitmixelPlaylistItem(playlist.playlistId, button.dataset.removePlaylistTrack); await reloadPlaylists(); }
+  catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível remover o item.'; }
+});
+elements.playlistPlayButton.addEventListener('click', () => void playRitmixelPlaylist(selectedPlaylist()));
+elements.savedPlaylistsList.addEventListener('click', async (event) => {
+  const play = event.target.closest('[data-play-saved-owner]');
+  const remove = event.target.closest('[data-remove-saved]');
+  if (play) {
+    const playlist = savedPlaylists.find((item) => item.ownerId === play.dataset.playSavedOwner && item.playlistId === play.dataset.playSavedId);
+    if (playlist) await playRitmixelPlaylist(playlist);
+  } else if (remove) {
+    try { await removeSavedRitmixelPlaylist(remove.dataset.removeSaved); await reloadPlaylists(); }
+    catch (error) { showToast(error.message || 'Não foi possível remover a playlist salva.', true); }
+  }
+});
+elements.profileModalContent.addEventListener('click', async (event) => {
+  const play = event.target.closest('[data-public-play-owner]');
+  const save = event.target.closest('[data-save-public-owner]');
+  if (play) {
+    try {
+      const playlists = await loadRitmixelPlaylists(play.dataset.publicPlayOwner);
+      const playlist = playlists.find((item) => item.playlistId === play.dataset.publicPlayId);
+      if (playlist) await playRitmixelPlaylist(playlist);
+      else showToast('Essa playlist não está mais pública.', true);
+    } catch (error) { showToast(error.message || 'Não foi possível carregar a playlist.', true); }
+  } else if (save) {
+    save.disabled = true;
+    try {
+      await savePublicPlaylistToMyProfile(save.dataset.savePublicOwner, save.dataset.savePublicId);
+      await reloadPlaylists();
+      save.textContent = 'Adicionada';
+      showToast('Playlist adicionada ao seu perfil.');
+    } catch (error) { save.disabled = false; showToast(error.message || 'Não foi possível salvar essa playlist.', true); }
+  }
+});
+elements.favoriteCurrentButton.addEventListener('click', async () => {
+  const entry = activeEntry();
+  if (!entry || !profile || !signedInUser) { showToast('Entre com Google e inicie uma faixa para favoritar.', true); return; }
+  elements.favoriteCurrentButton.disabled = true;
+  try {
+    await addRitmixelPlaylistItem('favorites', entry.source);
+    showToast('Adicionado aos Favoritos.');
+  } catch (error) { showToast(error.message || 'Não foi possível adicionar aos Favoritos.', true); }
+  finally { renderFavoriteButton(); }
+});
+
 elements.favoriteGenreForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!signedInUser || !profile || isSavingFavoriteGenre) return;
@@ -929,6 +1150,7 @@ window.setInterval(() => {
     }
     elements.currentTime.textContent = formatTime(current);
     elements.duration.textContent = formatTime(duration);
+    updatePlaylistProgress();
   } catch {
     // O player pode ainda estar sendo inicializado entre dois ciclos.
   }
