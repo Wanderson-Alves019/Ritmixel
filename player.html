@@ -60,7 +60,11 @@
                 <h2 id="track-title">Sua próxima faixa está a um link de distância</h2>
                 <p id="track-artist">Cole um link para começar sua sessão.</p>
               </div>
-              <span class="track-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <div class="track-actions">
+                <span class="playlist-progress" id="playlist-progress" aria-live="polite" hidden></span>
+                <button class="favorite-current-button" id="favorite-current-button" type="button" disabled>♡ Favoritar</button>
+                <span class="track-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
             </div>
 
             <form class="add-link-form" id="link-form" novalidate>
@@ -141,6 +145,7 @@
               <p>Veja seus dados de conta e escolha uma preferência musical.</p>
             </div>
             <div class="profile-heading-actions">
+              <button class="manage-playlists-button" id="manage-playlists-button" type="button" hidden>Minhas playlists</button>
               <div class="profile-account-slot" id="profile-account-slot"></div>
               <img class="profile-brand" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
             </div>
@@ -234,6 +239,50 @@
 
         <footer class="site-footer"><a class="footer-brand" href="./index.html">ritmixel<span>•</span></a><span>Feito para deixar a música fluir.</span><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a></footer>
       </main>
+    </div>
+
+    <div class="profile-modal-backdrop" id="playlist-modal" hidden>
+      <section class="profile-modal playlist-manager-modal" role="dialog" aria-modal="true" aria-labelledby="playlist-modal-title">
+        <button class="profile-modal-close" id="playlist-modal-close" type="button" aria-label="Fechar playlists">×</button>
+        <span class="section-kicker">SUA BIBLIOTECA RITMIXEL</span>
+        <h2 id="playlist-modal-title">Minhas playlists</h2>
+        <p class="playlist-modal-intro">Crie até 9 playlists e use Favoritos para guardar até 150 links e playlists do YouTube.</p>
+        <form class="playlist-create-form" id="playlist-create-form">
+          <label for="playlist-new-title">Nova playlist</label>
+          <input id="playlist-new-title" maxlength="50" placeholder="Nome da playlist" required />
+          <select id="playlist-new-visibility" aria-label="Visibilidade da nova playlist"><option value="private">Privada</option><option value="public">Pública</option></select>
+          <button type="submit">Criar</button>
+        </form>
+        <p class="playlist-manager-status" id="playlist-manager-status" role="status" aria-live="polite"></p>
+        <div class="playlist-manager-grid">
+          <section class="playlist-manage-card" aria-labelledby="playlist-manage-title">
+            <h3 id="playlist-manage-title">Gerenciar e reproduzir</h3>
+            <div class="playlist-manager-select-row">
+              <label class="sr-only" for="playlist-manager-select">Escolher playlist</label>
+              <select id="playlist-manager-select"></select>
+              <button class="playlist-play-button" id="playlist-play-button" type="button">▶ Reproduzir</button>
+            </div>
+            <form class="playlist-metadata-form" id="playlist-metadata-form">
+              <label for="playlist-edit-title">Nome</label>
+              <input id="playlist-edit-title" maxlength="50" required />
+              <label for="playlist-edit-visibility">Visibilidade</label>
+              <select id="playlist-edit-visibility"><option value="private">Privada</option><option value="public">Pública</option></select>
+              <div class="playlist-form-actions"><button type="submit">Salvar alterações</button><button class="playlist-delete-button" id="playlist-delete-button" type="button">Apagar playlist</button></div>
+            </form>
+            <form class="playlist-add-item-form" id="playlist-add-item-form">
+              <label for="playlist-item-link">Adicionar vídeo do YouTube</label>
+              <div><input id="playlist-item-link" type="url" inputmode="url" placeholder="Link de vídeo ou faixa" required /><button type="submit">Adicionar</button></div>
+              <small id="playlist-item-hint">Playlists Ritmixel aceitam até 50 vídeos. Favoritos também aceita playlists do YouTube e tem limite de 150 itens.</small>
+            </form>
+            <div class="playlist-item-list" id="playlist-item-list"></div>
+          </section>
+          <section class="playlist-manage-card saved-playlists-card" aria-labelledby="saved-playlists-title">
+            <h3 id="saved-playlists-title">Salvas no meu perfil</h3>
+            <p>Playlists públicas de outras pessoas que você adicionou ao seu perfil.</p>
+            <div id="saved-playlists-list"></div>
+          </section>
+        </div>
+      </section>
     </div>
 
     <div class="profile-modal-backdrop" id="profile-modal" hidden>
