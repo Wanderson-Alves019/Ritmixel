@@ -29,6 +29,26 @@ service cloud.firestore {
         && ((get(path).data.requesterId == idA && get(path).data.recipientId == idB)
           || (get(path).data.requesterId == idB && get(path).data.recipientId == idA));
     }
+    function validPlaylistId(playlistId) {
+      return playlistId == 'favorites'
+        || playlistId in ['playlist-1', 'playlist-2', 'playlist-3', 'playlist-4', 'playlist-5', 'playlist-6', 'playlist-7', 'playlist-8', 'playlist-9'];
+    }
+    function validPlaylistData(ownerId, playlistId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['ownerId', 'playlistId', 'title', 'type', 'visibility', 'items', 'createdAt', 'updatedAt'])
+        && data.ownerId == ownerId
+        && data.playlistId == playlistId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 50
+        && data.visibility in ['public', 'private']
+        && data.type == (playlistId == 'favorites' ? 'favorites' : 'custom')
+        && data.items is list
+        && data.items.size() <= (playlistId == 'favorites' ? 150 : 50)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (playlistId != 'favorites' || data.title == 'Favoritos');
+    }
 
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
     // vivem em users/{ritmixelId}.
@@ -97,6 +117,45 @@ service cloud.firestore {
       allow delete: if signedIn()
         && request.auth.uid == ritmixelId
         && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{ownerId}/ritmixelPlaylists/{playlistId} {
+      allow get, list: if hasAuthIndex()
+        && (myRitmixelId() == ownerId || resource.data.visibility == 'public');
+      allow create: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && validPlaylistId(playlistId)
+        && validPlaylistData(ownerId, playlistId);
+      allow update: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && validPlaylistId(playlistId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'visibility', 'items', 'updatedAt'])
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.playlistId == resource.data.playlistId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validPlaylistData(ownerId, playlistId);
+      allow delete: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && playlistId != 'favorites'
+        && validPlaylistId(playlistId);
+    }
+
+    match /users/{viewerId}/savedPlaylists/{saveId} {
+      allow get, list: if hasAuthIndex()
+        && (myRitmixelId() == viewerId || resource.data.visibility == 'public');
+      allow create: if hasAuthIndex()
+        && myRitmixelId() == viewerId
+        && request.resource.data.keys().hasOnly(['sourceOwnerId', 'sourcePlaylistId', 'visibility', 'savedAt'])
+        && isRitmixelId(request.resource.data.sourceOwnerId)
+        && request.resource.data.sourceOwnerId != viewerId
+        && validPlaylistId(request.resource.data.sourcePlaylistId)
+        && request.resource.data.visibility == 'public'
+        && saveId == request.resource.data.sourceOwnerId + '__' + request.resource.data.sourcePlaylistId
+        && request.resource.data.savedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.sourceOwnerId)/ritmixelPlaylists/$(request.resource.data.sourcePlaylistId))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.sourceOwnerId)/ritmixelPlaylists/$(request.resource.data.sourcePlaylistId)).data.visibility == 'public';
+      allow update: if false;
+      allow delete: if hasAuthIndex() && myRitmixelId() == viewerId;
     }
 
     match /friendRequests/{requestId} {
