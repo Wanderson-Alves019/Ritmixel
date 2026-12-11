@@ -1,8 +1,9 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, removeRitmixelPlaylistItem, savePublicPlaylistToMyProfile, removeSavedRitmixelPlaylist } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, removeRitmixelPlaylistItem, savePublicPlaylistToMyProfile, removeSavedRitmixelPlaylist } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
+import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -906,30 +907,41 @@ elements.seek.addEventListener('change', () => {
 
 elements.authAction.addEventListener('click', async () => {
   if (signedInUser) {
+    showAccountTransition('exit');
     try {
       await signOutGoogle();
       showToast('Você saiu da sua conta Google.');
     } catch {
       showToast('Não foi possível sair da conta agora.', true);
+    } finally {
+      hideAccountTransition();
     }
     return;
   }
 
-  elements.authAction.disabled = true;
-  elements.authLabel.textContent = 'Conectando…';
-  try {
-    await signInWithGoogle();
-  } catch (error) {
-    const message = error.code === 'auth/unauthorized-domain'
-      ? 'Este domínio ainda não foi autorizado no Firebase Authentication.'
-      : error.code === 'auth/popup-blocked'
-        ? 'O navegador bloqueou a janela Google. Permita pop-ups e tente novamente.'
-        : error.message || 'Não foi possível conectar sua conta Google.';
-    showToast(message, true);
-    renderAuth();
-  } finally {
-    elements.authAction.disabled = false;
-  }
+  requestRitmixelConsent(() => {
+    elements.authAction.disabled = true;
+    elements.authLabel.textContent = 'Conectando…';
+    showAccountTransition('enter');
+    void (async () => {
+      try {
+        await signInWithGoogle();
+        try { await saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION); }
+        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showToast('Você entrou, mas o registro do aceite não foi salvo no servidor. Confira as regras Firestore.', true); }
+      } catch (error) {
+        const message = error.code === 'auth/unauthorized-domain'
+          ? 'Este domínio ainda não foi autorizado no Firebase Authentication.'
+          : error.code === 'auth/popup-blocked'
+            ? 'O navegador bloqueou a janela Google. Permita pop-ups e tente novamente.'
+            : error.message || 'Não foi possível conectar sua conta Google.';
+        showToast(message, true);
+        renderAuth();
+      } finally {
+        hideAccountTransition();
+        elements.authAction.disabled = false;
+      }
+    })();
+  });
 });
 
 elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
