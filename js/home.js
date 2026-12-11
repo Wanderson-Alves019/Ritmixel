@@ -1,4 +1,5 @@
 import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, watchAuth, DEFAULT_AVATAR } from './firebase.js';
+import { loadMusicArtCatalog } from './music-art.js';
 
 const $ = (selector) => document.querySelector(selector);
 const authButton = $('#home-auth-action');
@@ -12,7 +13,13 @@ const welcomeLabel = $('#home-welcome-label');
 const avatar = $('#home-avatar');
 const profileId = $('#home-profile-id');
 const toast = $('#home-toast');
+const frequencyCard = $('#home-frequency-card');
+const frequencyArt = $('#home-frequency-art');
+const frequencyName = $('#home-frequency-name');
+const artIndex = $('#home-art-index');
 let toastTimer;
+let artistArts = [];
+let artistIndex = 0;
 
 function showMessage(message, isError = false) {
   toast.textContent = message;
@@ -51,6 +58,32 @@ function renderHome(user, profile = null) {
   avatar.alt = `Avatar de ${name}`;
 }
 
+function showArtistArt(index) {
+  if (!artistArts.length || !frequencyCard || !frequencyArt) return;
+  artistIndex = ((index % artistArts.length) + artistArts.length) % artistArts.length;
+  const artist = artistArts[artistIndex];
+  frequencyCard.classList.add('is-transitioning');
+  window.setTimeout(() => {
+    frequencyArt.src = artist.image;
+    frequencyArt.alt = artist.alt || `Arte de ${artist.name}`;
+    frequencyName.textContent = artist.name;
+    artIndex.textContent = `ARTISTA · ${String(artistIndex + 1).padStart(2, '0')} / ${String(artistArts.length).padStart(2, '0')}`;
+    frequencyCard.classList.remove('is-transitioning');
+  }, 260);
+}
+
+async function startArtistRotation() {
+  const catalog = await loadMusicArtCatalog();
+  artistArts = (catalog.artists || []).filter((artist) => artist.image && artist.name);
+  if (!artistArts.length) {
+    frequencyCard.hidden = true;
+    return;
+  }
+  frequencyCard.hidden = false;
+  showArtistArt(0);
+  if (artistArts.length > 1) window.setInterval(() => showArtistArt(artistIndex + 1), 6500);
+}
+
 async function refreshHome(user) {
   if (!user) {
     renderHome(null);
@@ -82,4 +115,5 @@ authButton.addEventListener('click', async () => {
 });
 
 avatar.addEventListener('error', () => { avatar.src = DEFAULT_AVATAR; });
+void startArtistRotation();
 watchAuth((user) => { void refreshHome(user); });
