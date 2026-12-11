@@ -184,7 +184,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .footer-brand { color: #e5e0f9; font-size: 15px; }.footer-brand span { padding-left: 4px; color: var(--violet-light); }
 .site-footer > a:last-child { color: #979db5; }
 .site-footer > a:last-child:hover { color: var(--violet-light); }
-.toast { position: fixed; z-index: 20; right: 24px; bottom: 24px; max-width: min(390px, calc(100vw - 32px)); padding: 13px 16px; border: 1px solid rgba(193, 177, 255, .24); border-radius: 12px; background: #1b1d36; box-shadow: 0 16px 40px rgba(0, 0, 0, .34); color: #f0edff; font-size: 11px; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
+.toast { position: fixed; z-index: 60; right: 24px; bottom: 24px; max-width: min(390px, calc(100vw - 32px)); padding: 13px 16px; border: 1px solid rgba(193, 177, 255, .24); border-radius: 12px; background: #1b1d36; box-shadow: 0 16px 40px rgba(0, 0, 0, .34); color: #f0edff; font-size: 11px; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
 .toast.is-visible { opacity: 1; transform: translateY(0); }
 .toast.is-error { border-color: rgba(255, 130, 152, .34); background: #281a2c; }
 
