@@ -50,7 +50,7 @@
         <section class="listen-layout" id="player-section" aria-label="Player de música">
           <article class="player-panel panel">
             <div class="panel-topline">
-              <div class="live-label"><span class="live-pulse"></span><span id="player-status">PRONTO PARA SINTONIZAR</span></div>
+              <div class="live-label"><span class="live-pulse" aria-hidden="true"></span><span id="player-status" role="status" aria-live="polite" aria-atomic="true">PRONTO PARA SINTONIZAR</span></div>
               <div class="youtube-label"><span class="youtube-play" aria-hidden="true">▶</span> YOUTUBE PLAYER</div>
             </div>
 
@@ -74,7 +74,7 @@
                 <input id="youtube-link" name="youtube-link" type="url" inputmode="url" autocomplete="url" placeholder="Cole aqui o link da música ou playlist" aria-describedby="link-hint" />
                 <button class="add-button" type="submit"><span aria-hidden="true">＋</span><span>Adicionar</span></button>
               </div>
-              <p class="field-hint" id="link-hint">Aceita vídeos, Shorts e playlists públicas. Cada link pode aparecer até 2 vezes; visitantes podem manter até 3 itens.</p>
+              <p class="field-hint" id="link-hint">Cole links de vídeos, Shorts ou playlists públicas do YouTube. Visitantes podem manter até 3 itens.</p>
               <div class="queue-login-notice" id="queue-login-notice" hidden>
                 <p>Como visitante, você pode manter até 3 faixas ou playlists na fila. Entre com Google para adicionar mais. A fila que já está salva não será alterada.</p>
                 <button class="queue-login-action" id="queue-login-action" type="button">Entrar com Google</button>
