@@ -736,3 +736,12 @@ body.modal-open { overflow: hidden; }
 .playlist-empty { color: #8f96b0; font-size: 11px; }
 .favorite-current-button.is-favorited { border-color: rgba(255,116,177,.65); background: linear-gradient(135deg, rgba(205,64,127,.42), rgba(139,68,196,.35)); color: #ffe2f0; box-shadow: 0 0 16px rgba(224,83,157,.2); }
 .favorite-current-button.is-favorited:hover:not(:disabled) { border-color: rgba(255,160,205,.88); background: linear-gradient(135deg, rgba(225,76,145,.55), rgba(157,86,219,.48)); }
+.queue-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.repeat-queue-button { min-height: 32px; padding: 0 11px; border: 1px solid rgba(177,170,221,.16); border-radius: 9px; background: rgba(139,108,255,.06); color: #a6a1bc; font-size: 9px; font-weight: 700; cursor: pointer; transition: color .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
+.repeat-queue-button:hover { border-color: rgba(193,177,255,.45); color: #ddd3ff; }
+.repeat-queue-button.is-active { border-color: rgba(157,130,255,.62); background: linear-gradient(135deg,rgba(139,108,255,.24),rgba(102,76,188,.2)); color: #e5dcff; box-shadow: 0 0 13px rgba(139,108,255,.13); }
+@media (max-width: 420px) {
+  .queue-heading { align-items: flex-start; }
+  .queue-actions { flex-direction: column; align-items: stretch; gap: 5px; }
+  .queue-actions button { min-height: 30px; padding-inline: 8px; font-size: 8px; }
+}
