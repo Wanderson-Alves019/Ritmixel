@@ -5,6 +5,7 @@ import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from 
 import { loadBadgeCatalog, renderBadges } from './badges.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
+const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
 const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
 const $ = (selector) => document.querySelector(selector);
 
@@ -26,6 +27,7 @@ const elements = {
   queueEmpty: $('#queue-empty'),
   queueArtwork: $('#queue-empty-art'),
   clearQueue: $('#clear-queue'),
+  repeatQueueButton: $('#repeat-queue-button'),
   playButton: $('#play-button'),
   playIcon: $('#play-icon'),
   previousButton: $('#previous-button'),
@@ -98,6 +100,7 @@ const elements = {
 };
 
 let queue = readQueue();
+let repeatQueueEnabled = readRepeatQueue();
 let currentQueueId = null;
 let playerReady = false;
 let isSeeking = false;
@@ -143,6 +146,25 @@ function readQueue() {
   } catch {
     return [];
   }
+}
+
+function readRepeatQueue() {
+  try { return localStorage.getItem(REPEAT_QUEUE_KEY) === 'true'; }
+  catch { return false; }
+}
+
+function persistRepeatQueue() {
+  try { localStorage.setItem(REPEAT_QUEUE_KEY, String(repeatQueueEnabled)); }
+  catch { showToast('Não foi possível salvar o modo Replay neste navegador.', true); }
+}
+
+function renderRepeatQueueButton() {
+  elements.repeatQueueButton.classList.toggle('is-active', repeatQueueEnabled);
+  elements.repeatQueueButton.setAttribute('aria-pressed', String(repeatQueueEnabled));
+  elements.repeatQueueButton.textContent = repeatQueueEnabled ? '↻ Replay ativo' : '↻ Replay';
+  elements.repeatQueueButton.title = repeatQueueEnabled
+    ? 'Replay ativado: ao terminar a última música, a fila volta à primeira.'
+    : 'Ativar replay da fila ao terminar a última música.';
 }
 
 function persistQueue() {
@@ -429,6 +451,7 @@ function renderQueue() {
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
   elements.clearQueue.disabled = queue.length === 0;
   elements.queueEmpty.hidden = queue.length > 0;
+  renderRepeatQueueButton();
 
   const rows = queue.map((entry, index) => {
     const active = entry.queueId === currentQueueId;
@@ -745,6 +768,7 @@ function handleEnded(player) {
   }
   const next = queue[entryIndex() + 1];
   if (next) void playQueueEntry(next.queueId);
+  else if (repeatQueueEnabled && queue.length) void playQueueEntry(queue[0].queueId);
   else {
     elements.playIcon.textContent = '▶';
     setPlayerStatus('FIM DA SEQUÊNCIA');
@@ -825,6 +849,15 @@ elements.queue.addEventListener('click', (event) => {
   if (!row) return;
   if (button.dataset.action === 'play-entry') void playQueueEntry(row.dataset.queueId);
   if (button.dataset.action === 'remove-entry') removeEntry(row.dataset.queueId);
+});
+
+elements.repeatQueueButton.addEventListener('click', () => {
+  repeatQueueEnabled = !repeatQueueEnabled;
+  persistRepeatQueue();
+  renderRepeatQueueButton();
+  showToast(repeatQueueEnabled
+    ? 'Replay ativado. A fila recomeça pela primeira faixa ao terminar.'
+    : 'Replay desativado.');
 });
 
 elements.clearQueue.addEventListener('click', () => {
