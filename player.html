@@ -129,7 +129,10 @@
               <span class="queue-icon" aria-hidden="true">≋</span>
               <div><span class="section-kicker">A PRÓXIMA SEQUÊNCIA</span><h2 id="queue-title">Sua fila <span id="queue-count">0</span></h2></div>
             </div>
-            <button class="clear-button" id="clear-queue" type="button" disabled>Limpar fila</button>
+            <div class="queue-actions">
+              <button class="repeat-queue-button" id="repeat-queue-button" type="button" aria-pressed="false" title="Repetir a fila ao terminar">↻ Replay</button>
+              <button class="clear-button" id="clear-queue" type="button" disabled>Limpar fila</button>
+            </div>
           </div>
           <div class="queue-list" id="queue-list" aria-live="off">
             <div class="queue-empty" id="queue-empty"><img class="queue-empty-art" id="queue-empty-art" src="./assets/cade-a-musica.webp" alt="Arte Cadê a música?" loading="lazy" /><span class="queue-empty-copy"><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e comece sua próxima sequência.</small></span></div>
