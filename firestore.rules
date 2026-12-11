@@ -81,7 +81,8 @@ service cloud.firestore {
         && myRitmixelId() == ritmixelId
         && request.resource.data.keys().hasOnly([
           'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
-          'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre'
+          'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre',
+          'termsVersion', 'privacyVersion', 'legalAcceptedAt'
         ])
         && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
@@ -99,13 +100,17 @@ service cloud.firestore {
           && request.resource.data.ritmixelId == resource.data.ritmixelId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'photoURL', 'avatarId', 'favoriteGenre', 'friends',
-            'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt'
+            'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt',
+            'termsVersion', 'privacyVersion', 'legalAcceptedAt'
           ])
           && request.resource.data.updatedAt == request.time
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
           && (!('friends' in request.resource.data) || request.resource.data.friends is list)
           && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
-          && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number))
+          && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
+          && (!('termsVersion' in request.resource.data) || (request.resource.data.termsVersion is string && request.resource.data.termsVersion.size() <= 20))
+          && (!('privacyVersion' in request.resource.data) || (request.resource.data.privacyVersion is string && request.resource.data.privacyVersion.size() <= 20))
+          && (!('legalAcceptedAt' in request.resource.data) || request.resource.data.legalAcceptedAt == request.time))
           || (myRitmixelId() != ritmixelId
             && acceptedFriendship(myRitmixelId(), ritmixelId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'updatedAt'])
