@@ -60,6 +60,9 @@ const elements = {
   socialStatus: $('#social-status'),
   notificationList: $('#notification-list'),
   notificationCount: $('#notification-count'),
+  notificationModal: $('#notifications-modal'),
+  notificationModalClose: $('#notifications-modal-close'),
+  notificationsNav: $('.notifications-nav'),
   profileModal: $('#profile-modal'),
   profileModalClose: $('#profile-modal-close'),
   profileModalContent: $('#profile-modal-content'),
@@ -1098,6 +1101,32 @@ elements.notificationList.addEventListener('click', async (event) => {
     showToast(error.message || 'Não foi possível responder à solicitação.', true);
     button.disabled = false;
   }
+});
+
+function openNotificationsModal() {
+  elements.notificationModal.hidden = false;
+  elements.notificationsNav.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('modal-open');
+  elements.notificationModalClose.focus();
+}
+
+function closeNotificationsModal() {
+  elements.notificationModal.hidden = true;
+  elements.notificationsNav.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('modal-open');
+  elements.notificationsNav.focus();
+}
+
+elements.notificationsNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openNotificationsModal();
+});
+elements.notificationModalClose.addEventListener('click', closeNotificationsModal);
+elements.notificationModal.addEventListener('click', (event) => {
+  if (event.target === elements.notificationModal) closeNotificationsModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
 });
 
 elements.profileModalClose.addEventListener('click', closeProfileModal);
