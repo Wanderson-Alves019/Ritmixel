@@ -59,6 +59,7 @@ export const AVATARS = [
   { id: 'roxo', url: DEFAULT_AVATAR },
   { id: 'verde', url: './assets/avatars/maguinho_verde.png' },
   { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
+  { id: 'natal1', url: './assets/avatars/maguinho_natal.png' },
 ];
 
 export function getCurrentUser() { return auth.currentUser; }
