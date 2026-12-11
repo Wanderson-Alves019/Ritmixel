@@ -120,6 +120,8 @@ let artistVisualTimer;
 let ownedPlaylists = [];
 let savedPlaylists = [];
 let selectedRitmixelPlaylistId = 'favorites';
+let favoriteItemKeys = new Set();
+let favoriteItemsLoaded = false;
 
 loadMusicArtCatalog().then((catalog) => {
   musicArtCatalog = catalog;
@@ -455,9 +457,26 @@ function renderQueue() {
 function renderFavoriteButton() {
   if (!elements.favoriteCurrentButton) return;
   const entry = activeEntry();
+  const key = entry ? youtubeItemKey(entry.source) : '';
+  const isFavorited = Boolean(key && favoriteItemsLoaded && favoriteItemKeys.has(key));
   elements.favoriteCurrentButton.disabled = !signedInUser || !profile || !entry;
-  elements.favoriteCurrentButton.title = !signedInUser ? 'Entre com Google para usar Favoritos' : entry ? 'Adicionar aos Favoritos' : 'Nenhuma faixa ativa';
-  elements.favoriteCurrentButton.setAttribute('aria-pressed', 'false');
+  elements.favoriteCurrentButton.classList.toggle('is-favorited', isFavorited);
+  elements.favoriteCurrentButton.textContent = isFavorited ? '♥ Favoritado' : '♡ Favoritar';
+  elements.favoriteCurrentButton.title = !signedInUser ? 'Entre com Google para usar Favoritos' : !entry ? 'Nenhuma faixa ativa' : isFavorited ? 'Este link já está nos seus Favoritos' : 'Adicionar aos Favoritos';
+  elements.favoriteCurrentButton.setAttribute('aria-pressed', String(isFavorited));
+}
+
+function youtubeItemKey(value) {
+  const parsed = parseYouTubeLink(value || '');
+  if (!parsed) return '';
+  return parsed.kind === 'playlist' ? `playlist:${parsed.playlistId}` : `video:${parsed.videoId}`;
+}
+
+function syncFavoriteKeys(playlists) {
+  const favorites = playlists.find((playlist) => playlist.playlistId === 'favorites');
+  favoriteItemKeys = new Set((favorites?.items || []).map((item) => youtubeItemKey(item.source)).filter(Boolean));
+  favoriteItemsLoaded = true;
+  renderFavoriteButton();
 }
 
 function selectedPlaylist() {
@@ -490,6 +509,7 @@ async function openPlaylistManager() {
   elements.playlistManagerStatus.textContent = 'Carregando suas playlists…';
   try {
     [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
+    syncFavoriteKeys(ownedPlaylists);
     renderPlaylistManager();
     elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
   } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível carregar as playlists.'; }
@@ -502,6 +522,7 @@ function closePlaylistManager() {
 
 async function reloadPlaylists() {
   [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
+  syncFavoriteKeys(ownedPlaylists);
   renderPlaylistManager();
   elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
 }
@@ -1050,9 +1071,17 @@ elements.profileModalContent.addEventListener('click', async (event) => {
 elements.favoriteCurrentButton.addEventListener('click', async () => {
   const entry = activeEntry();
   if (!entry || !profile || !signedInUser) { showToast('Entre com Google e inicie uma faixa para favoritar.', true); return; }
+  const itemKey = youtubeItemKey(entry.source);
+  if (itemKey && favoriteItemsLoaded && favoriteItemKeys.has(itemKey)) {
+    showToast('Este link já está na playlist Favoritos.');
+    return;
+  }
   elements.favoriteCurrentButton.disabled = true;
   try {
     await addRitmixelPlaylistItem('favorites', entry.source);
+    if (itemKey) favoriteItemKeys.add(itemKey);
+    favoriteItemsLoaded = true;
+    renderFavoriteButton();
     showToast('Adicionado aos Favoritos.');
   } catch (error) { showToast(error.message || 'Não foi possível adicionar aos Favoritos.', true); }
   finally { renderFavoriteButton(); }
@@ -1089,6 +1118,10 @@ watchAuth(async (user) => {
   signedInUser = user;
   profile = null;
   profileLoadError = false;
+  ownedPlaylists = [];
+  savedPlaylists = [];
+  favoriteItemKeys = new Set();
+  favoriteItemsLoaded = false;
   elements.friendList.innerHTML = '';
   elements.notificationCount.hidden = true;
   elements.favoriteGenreStatus.textContent = '';
@@ -1103,6 +1136,11 @@ watchAuth(async (user) => {
         profile = loadedProfile;
         void renderFriendProfiles();
         void renderNotifications();
+        void loadRitmixelPlaylists(loadedProfile.ritmixelId).then((playlists) => {
+          if (getCurrentUser()?.uid !== user.uid || profile?.ritmixelId !== loadedProfile.ritmixelId) return;
+          ownedPlaylists = playlists;
+          syncFavoriteKeys(playlists);
+        }).catch((error) => console.warn('Não foi possível carregar os Favoritos.', error));
         elements.favoriteGenreStatus.textContent = '';
         renderAuth();
         renderProfile();
