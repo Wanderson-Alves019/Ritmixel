@@ -1,5 +1,6 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, removeRitmixelPlaylistItem, savePublicPlaylistToMyProfile, removeSavedRitmixelPlaylist } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, savePublicPlaylistToMyProfile, removeSavedRitmixelPlaylist } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
+import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
@@ -456,18 +457,18 @@ function renderQueue() {
 
   const rows = queue.map((entry, index) => {
     const active = entry.queueId === currentQueueId;
-    const title = entry.kind === 'playlist' ? (entry.title || 'Playlist do YouTube') : (entry.title || 'Faixa do YouTube');
-    const subtitle = entry.kind === 'playlist' ? 'Playlist do YouTube' : (entry.artist || 'Link do YouTube');
+    const title = entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
+    const subtitle = entry.kind === 'playlist' ? `Playlist externa${entry.artist ? ` · ${entry.artist}` : ''}` : (entry.artist || 'Buscando canal…');
     const thumbnail = entry.thumbnail
       ? `<img src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy" />`
       : '<span aria-hidden="true">♫</span>';
     return `<div class="queue-item${active ? ' is-current' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
       <span class="queue-position">${String(index + 1).padStart(2, '0')}</span>
       <span class="queue-thumb">${thumbnail}</span>
-      <button class="queue-track" type="button" data-action="play-entry" aria-label="Tocar ${escapeHtml(title)}">
+      <button class="queue-track" type="button" data-action="play-entry" aria-current="${active ? 'true' : 'false'}" aria-label="${active ? 'Tocando agora: ' : 'Tocar '}${escapeHtml(title)}">
         <strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small>
       </button>
-      ${active ? '<span class="queue-now">TOCANDO</span>' : '<span></span>'}
+      ${active ? '<span class="queue-now">TOCANDO</span>' : '<span class="queue-spacer" aria-hidden="true"></span>'}
       <button class="queue-remove" type="button" data-action="remove-entry" aria-label="Remover ${escapeHtml(title)} da fila">×</button>
     </div>`;
   }).join('');
@@ -476,6 +477,53 @@ function renderQueue() {
   if (rows) elements.queue.insertAdjacentHTML('beforeend', rows);
   renderProfile();
   renderFavoriteButton();
+}
+
+async function enrichQueueVideo(entry) {
+  if (!entry || entry.kind !== 'video' || (entry.title && entry.artist && entry.thumbnail)) return;
+  const metadata = await fetchYouTubeMetadata(entry.source);
+  if (!metadata || !queue.some((item) => item.queueId === entry.queueId)) return;
+  let changed = false;
+  if (!entry.title && metadata.title) { entry.title = metadata.title; changed = true; }
+  if (!entry.artist && metadata.artist) { entry.artist = metadata.artist; changed = true; }
+  if (metadata.thumbnail && entry.thumbnail !== metadata.thumbnail) { entry.thumbnail = metadata.thumbnail; changed = true; }
+  if (changed) {
+    persistQueue();
+    renderQueue();
+    if (entry.queueId === currentQueueId) {
+      elements.title.textContent = entry.title || 'Buscando título…';
+      elements.trackArtist.textContent = entry.artist || 'Buscando canal…';
+    }
+  }
+}
+
+async function hydratePlaylistVideoMetadata(playlistId) {
+  const playlist = ownedPlaylists.find((item) => item.playlistId === playlistId);
+  const candidates = playlist?.items.filter((item) => item.kind === 'video' && (!item.title || !item.artist || !item.thumbnail)) || [];
+  if (!candidates.length) return;
+  elements.playlistManagerStatus.textContent = 'Buscando títulos e capas das faixas…';
+  const pending = [...candidates];
+  const updates = [];
+  const workers = Array.from({ length: Math.min(4, pending.length) }, async () => {
+    while (pending.length) {
+      const item = pending.shift();
+      const metadata = await fetchYouTubeMetadata(item.source);
+      if (!metadata) continue;
+      if (!item.title && metadata.title) item.title = metadata.title;
+      if (!item.artist && metadata.artist) item.artist = metadata.artist;
+      if (!item.thumbnail || item.thumbnail.includes('/hqdefault.jpg')) item.thumbnail = metadata.thumbnail || item.thumbnail;
+      updates.push({ trackId: item.trackId, title: item.title, artist: item.artist, thumbnail: item.thumbnail });
+      if (selectedRitmixelPlaylistId === playlistId && !elements.playlistModal.hidden) renderPlaylistManager();
+    }
+  });
+  await Promise.all(workers);
+  if (updates.length && profile && signedInUser) {
+    try { await updateRitmixelPlaylistItemsMetadata(playlistId, updates); }
+    catch { /* Metadados ainda aparecem na sessão; falha de rede não bloqueia a playlist. */ }
+  }
+  if (selectedRitmixelPlaylistId === playlistId && !elements.playlistModal.hidden) {
+    elements.playlistManagerStatus.textContent = updates.length ? 'Títulos e capas atualizados.' : 'Alguns vídeos não forneceram metadados.';
+  }
 }
 
 function renderFavoriteButton() {
@@ -522,7 +570,14 @@ function renderPlaylistManager() {
   elements.playlistAddItemForm.hidden = !playlist;
   elements.playlistItemHint.textContent = isFavorites ? 'Favoritos aceita vídeos e playlists do YouTube (até 150 itens).' : 'Playlists Ritmixel aceitam vídeos do YouTube (até 50 faixas), não playlists do YouTube.';
   elements.playlistItemLink.placeholder = isFavorites ? 'Link de vídeo ou playlist do YouTube' : 'Link de vídeo do YouTube';
-  elements.playlistItemList.innerHTML = playlist?.items.map((item, index) => `<li class="ritmixel-playlist-track"><span>${index + 1}.</span><span>${escapeHtml(item.title || (item.kind === 'playlist' ? 'Playlist do YouTube' : 'Vídeo do YouTube'))}</span><button type="button" data-remove-playlist-track="${escapeHtml(item.trackId)}" aria-label="Remover item">×</button></li>`).join('') || '<li class="playlist-empty">Esta playlist ainda não tem faixas.</li>';
+  elements.playlistItemList.innerHTML = playlist?.items.map((item, index) => {
+    const title = item.title || (item.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
+    const subtitle = item.artist || (item.kind === 'playlist' ? 'Playlist externa' : 'Canal do YouTube');
+    const cover = item.thumbnail
+      ? `<img src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" />`
+      : '<span aria-hidden="true">♫</span>';
+    return `<li class="ritmixel-playlist-track"><span class="ritmixel-playlist-position">${index + 1}</span><span class="ritmixel-playlist-thumb">${cover}</span><span class="ritmixel-playlist-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small></span><button type="button" data-remove-playlist-track="${escapeHtml(item.trackId)}" aria-label="Remover ${escapeHtml(title)} da playlist">×</button></li>`;
+  }).join('') || '<li class="playlist-empty">Esta playlist ainda não tem faixas.</li>';
   elements.playlistManagerStatus.textContent = '';
 }
 
@@ -535,6 +590,7 @@ async function openPlaylistManager() {
     [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
     syncFavoriteKeys(ownedPlaylists);
     renderPlaylistManager();
+    void hydratePlaylistVideoMetadata(selectedRitmixelPlaylistId);
     elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
   } catch (error) { elements.playlistManagerStatus.textContent = error.message || 'Não foi possível carregar as playlists.'; }
 }
@@ -610,7 +666,7 @@ function setArtistVisual(searchableValues, detectedArtist = '', animate = false)
 
 function updateNowPlaying(entry, videoData = {}) {
   if (!entry) return;
-  const title = videoData.title || entry.title || (entry.kind === 'playlist' ? 'Playlist do YouTube' : 'Faixa do YouTube');
+  const title = videoData.title || entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
   const author = videoData.author || entry.artist || '';
   let queueChanged = false;
   if (entry.kind === 'video' && videoData.title && entry.title !== videoData.title) {
@@ -621,10 +677,25 @@ function updateNowPlaying(entry, videoData = {}) {
     entry.artist = videoData.author;
     queueChanged = true;
   }
-  if (videoData.video_id && entry.kind === 'video') entry.thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
+  if (entry.kind === 'playlist' && videoData.title && entry.title !== videoData.title) {
+    entry.title = videoData.title;
+    queueChanged = true;
+  }
+  if (entry.kind === 'playlist' && videoData.author && entry.artist !== videoData.author) {
+    entry.artist = videoData.author;
+    queueChanged = true;
+  }
+  if (videoData.video_id && entry.kind === 'video') {
+    const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
+    if (entry.thumbnail !== thumbnail) { entry.thumbnail = thumbnail; queueChanged = true; }
+  }
+  if (videoData.video_id && entry.kind === 'playlist') {
+    const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
+    if (entry.thumbnail !== thumbnail) { entry.thumbnail = thumbnail; queueChanged = true; }
+  }
   if (queueChanged) persistQueue();
   elements.title.textContent = title;
-  elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist pública do YouTube' : 'Reprodução pelo YouTube');
+  elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist externa' : 'Buscando canal…');
   const metadataValues = [
     ...Object.values(entry.metadata || {}).filter((value) => typeof value === 'string'),
     ...Object.values(videoData).filter((value) => typeof value === 'string'),
@@ -740,7 +811,7 @@ function addLink(rawValue) {
     kind: parsed.kind,
     videoId: parsed.videoId,
     playlistId: parsed.playlistId,
-    title: parsed.kind === 'playlist' ? 'Playlist do YouTube' : '',
+    title: '',
     artist: '',
     source: rawValue.trim(),
     thumbnail: parsed.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg` : '',
@@ -750,6 +821,7 @@ function addLink(rawValue) {
   elements.queueLoginNotice.hidden = true;
   persistQueue();
   renderQueue();
+  void enrichQueueVideo(entry);
   announce(`${parsed.kind === 'playlist' ? 'Playlist' : 'Faixa'} adicionada. A fila agora tem ${queue.length} ${queue.length === 1 ? 'item' : 'itens'}.`);
   elements.linkInput.value = '';
   showToast(parsed.kind === 'playlist' ? 'Playlist adicionada à fila.' : 'Faixa adicionada à fila.');
@@ -835,6 +907,11 @@ function removeEntry(queueId) {
 
 function renderInitialQueue() {
   renderQueue();
+  const pending = queue.filter((entry) => entry.kind === 'video' && (!entry.title || !entry.artist || !entry.thumbnail));
+  const workers = Array.from({ length: Math.min(4, pending.length) }, async () => {
+    while (pending.length) await enrichQueueVideo(pending.shift());
+  });
+  void Promise.all(workers);
   if (queue.length) showToast('Sua fila anterior está salva neste navegador. Escolha uma faixa para retomar.');
 }
 
@@ -851,6 +928,14 @@ elements.queue.addEventListener('click', (event) => {
   if (button.dataset.action === 'play-entry') void playQueueEntry(row.dataset.queueId);
   if (button.dataset.action === 'remove-entry') removeEntry(row.dataset.queueId);
 });
+
+function showThumbnailFallback(event) {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.parentElement?.matches('.queue-thumb, .ritmixel-playlist-thumb')) return;
+  image.parentElement.innerHTML = '<span aria-hidden="true">♫</span>';
+}
+elements.queue.addEventListener('error', showThumbnailFallback, true);
+elements.playlistItemList.addEventListener('error', showThumbnailFallback, true);
 
 elements.repeatQueueButton.addEventListener('click', () => {
   repeatQueueEnabled = !repeatQueueEnabled;
@@ -1037,6 +1122,7 @@ elements.playlistCreateForm.addEventListener('submit', async (event) => {
 elements.playlistManagerSelect.addEventListener('change', () => {
   selectedRitmixelPlaylistId = elements.playlistManagerSelect.value;
   renderPlaylistManager();
+  void hydratePlaylistVideoMetadata(selectedRitmixelPlaylistId);
 });
 elements.playlistMetadataForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1068,7 +1154,10 @@ elements.playlistAddItemForm.addEventListener('submit', async (event) => {
   const playlist = selectedPlaylist();
   if (!playlist) return;
   try {
-    await addRitmixelPlaylistItem(playlist.playlistId, elements.playlistItemLink.value);
+    const source = elements.playlistItemLink.value;
+    elements.playlistManagerStatus.textContent = 'Buscando título e capa…';
+    const metadata = await fetchYouTubeMetadata(source);
+    await addRitmixelPlaylistItem(playlist.playlistId, source, metadata || {});
     elements.playlistItemLink.value = '';
     await reloadPlaylists();
     elements.playlistManagerStatus.textContent = 'Item adicionado à playlist.';
@@ -1123,7 +1212,8 @@ elements.favoriteCurrentButton.addEventListener('click', async () => {
   }
   elements.favoriteCurrentButton.disabled = true;
   try {
-    await addRitmixelPlaylistItem('favorites', entry.source);
+    const metadata = entry.kind === 'video' ? { title: entry.title, artist: entry.artist, thumbnail: entry.thumbnail } : {};
+    await addRitmixelPlaylistItem('favorites', entry.source, metadata);
     if (itemKey) favoriteItemKeys.add(itemKey);
     favoriteItemsLoaded = true;
     renderFavoriteButton();
