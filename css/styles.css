@@ -734,3 +734,5 @@ body.modal-open { overflow: hidden; }
 .ritmixel-playlist-track span:nth-child(2) { overflow: hidden; color: #e8e3fa; text-overflow: ellipsis; white-space: nowrap; }
 .ritmixel-playlist-track button { width: 34px; height: 34px; border: 1px solid rgba(255,142,165,.25); border-radius: 9px; background: rgba(120,39,67,.22); color: #ffc0cc; font-size: 18px; cursor: pointer; }
 .playlist-empty { color: #8f96b0; font-size: 11px; }
+.favorite-current-button.is-favorited { border-color: rgba(255,116,177,.65); background: linear-gradient(135deg, rgba(205,64,127,.42), rgba(139,68,196,.35)); color: #ffe2f0; box-shadow: 0 0 16px rgba(224,83,157,.2); }
+.favorite-current-button.is-favorited:hover:not(:disabled) { border-color: rgba(255,160,205,.88); background: linear-gradient(135deg, rgba(225,76,145,.55), rgba(157,86,219,.48)); }
