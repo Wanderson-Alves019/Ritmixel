@@ -28,7 +28,7 @@
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
           <a class="nav-link" href="#profile-section">Perfil</a>
-          <a class="nav-link notifications-nav" href="#notifications-section">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
+          <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
         </nav>
 
         <span id="auth-action-home" hidden></span>
@@ -231,17 +231,18 @@
           </form>
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
-
-
-        <section class="notifications-section panel" id="notifications-section" aria-labelledby="notifications-title">
-          <div class="profile-heading">
-            <div><span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span><h2 id="notifications-title">Notificações</h2><p>Solicitações de amizade e respostas aparecem aqui.</p></div>
-          </div>
-          <div class="notification-list" id="notification-list"><p class="notification-empty">Entre com Google para ver suas notificações.</p></div>
-        </section>
-
-        <footer class="site-footer"><a class="footer-brand" href="./index.html">ritmixel<span>•</span></a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
+        <footer class="site-footer"><a class="footer-brand" href="./index.html" aria-label="Ritmixel, início">ritmi<span>x</span>el</a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
       </main>
+    </div>
+
+    <div class="profile-modal-backdrop" id="notifications-modal" hidden>
+      <section class="notification-modal panel" id="notifications-section" role="dialog" aria-modal="true" aria-labelledby="notifications-title" aria-describedby="notifications-description">
+        <button class="profile-modal-close" id="notifications-modal-close" type="button" aria-label="Fechar notificações">×</button>
+        <span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span>
+        <h2 id="notifications-title">Notificações</h2>
+        <p id="notifications-description">Solicitações de amizade e respostas aparecem aqui.</p>
+        <div class="notification-list" id="notification-list"><p class="notification-empty">Entre com Google para ver suas notificações.</p></div>
+      </section>
     </div>
 
     <div class="profile-modal-backdrop" id="playlist-modal" hidden>
