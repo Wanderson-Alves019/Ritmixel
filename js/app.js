@@ -85,6 +85,7 @@ const elements = {
   playlistItemList: $('#playlist-item-list'),
   savedPlaylistsList: $('#saved-playlists-list'),
   profileBadges: $('#profile-badges'),
+  listeningCard: $('#listening-card'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
   listeningYears: $('#listening-years'),
@@ -406,6 +407,7 @@ function renderProfile() {
   elements.profilePhoto.src = shownPhoto;
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
   elements.profileTools.hidden = !isLoggedIn;
+  elements.listeningCard.hidden = !isLoggedIn;
   elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
     elements.profileBadges.innerHTML = profile
