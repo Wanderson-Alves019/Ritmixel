@@ -587,7 +587,6 @@ body.modal-open { overflow: hidden; }
 .home-promise { display: flex; align-items: center; gap: 8px; margin-top: 24px; color: #7c849e; font-size: 10px; }
 .home-hero-art { position: relative; display: grid; min-height: 425px; place-items: center; isolation: isolate; }
 .home-art-glow { position: absolute; z-index: -2; width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(144, 110, 255, .25), rgba(75, 58, 160, .12) 45%, transparent 72%); filter: blur(3px); }
-.home-mascot { position: relative; z-index: 0; display: block; width: min(100%, 430px); max-height: 420px; object-fit: contain; filter: drop-shadow(0 28px 44px rgba(0, 0, 0, .4)); animation: mascot-float 5s ease-in-out infinite; }
 .home-orbit { position: absolute; z-index: -1; border: 1px solid rgba(193, 177, 255, .16); border-radius: 50%; transform: rotate(-19deg); }
 .orbit-one { width: 390px; height: 180px; }
 .orbit-two { width: 310px; height: 440px; transform: rotate(27deg); border-color: rgba(135, 200, 234, .12); }
@@ -630,7 +629,6 @@ body.modal-open { overflow: hidden; }
   .home-shell { width: min(100% - 42px, 760px); }
   .home-hero { grid-template-columns: minmax(0, 1.05fr) minmax(250px, .8fr); gap: 12px; min-height: 490px; padding-inline: 14px; }
   .home-hero-art { min-height: 360px; }
-  .home-mascot { max-height: 355px; }
   .orbit-one { width: 300px; height: 150px; }
   .orbit-two { width: 245px; height: 355px; }
 }
@@ -643,7 +641,6 @@ body.modal-open { overflow: hidden; }
   .home-hero-copy h1 { margin-top: 17px; font-size: clamp(46px, 13vw, 67px); }
   .home-hero-copy > p { font-size: 14px; }
   .home-hero-art { min-height: 320px; margin-top: 6px; }
-  .home-mascot { width: min(88%, 320px); max-height: 310px; }
   .orbit-one { width: min(90%, 300px); height: 138px; }
   .orbit-two { width: min(70%, 230px); height: 320px; }
   .home-art-caption { right: 1%; bottom: 14px; min-width: 0; padding: 10px 12px; }
@@ -660,7 +657,7 @@ body.modal-open { overflow: hidden; }
   .queue-empty-copy small { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-mascot, .home-equalizer i { animation: none !important; }
+  .home-equalizer i { animation: none !important; }
 }
 
 @media (max-width: 700px) {
@@ -764,7 +761,6 @@ body.modal-open { overflow: hidden; }
 .home-frequency-bars i { width: 3px; height: 9px; border-radius: 4px; background: #b49cff; animation: equalize .72s ease-in-out infinite alternate; }
 .home-frequency-bars i:nth-child(2n) { height: 16px; animation-delay: .2s; }
 .home-frequency-bars i:nth-child(3n) { height: 21px; animation-delay: .38s; }
-.home-mascot { position: absolute; z-index: 2; right: -15px; bottom: 42px; width: 116px; max-height: 116px; border: 1px solid rgba(208,191,255,.2); border-radius: 26px; background: rgba(14,17,37,.78); padding: 7px; animation: mascot-float 5s ease-in-out infinite; }
 .home-art-caption { z-index: 3; right: -8px; bottom: 0; }
 .home-orbit { pointer-events: none; }
 .home-feature-strip { gap: 16px; padding-top: 24px; }
@@ -780,7 +776,6 @@ body.modal-open { overflow: hidden; }
   .home-shell { width: min(100% - 42px, 820px); }
   .home-hero { min-height: 550px; grid-template-columns: minmax(0,1fr) minmax(290px,.88fr); }
   .home-frequency-card { width: min(100%,320px); }
-  .home-mascot { right: -4px; width: 92px; max-height: 92px; }
 }
 @media (max-width: 700px) {
   .home-shell { width: min(100% - 30px, 540px); }
@@ -797,7 +792,6 @@ body.modal-open { overflow: hidden; }
   .home-frequency-card { width: min(78%,300px); padding: 10px; border-radius: 19px; }
   .home-frequency-art-wrap { aspect-ratio: 4 / 4.35; }
   .home-frequency-caption strong { font-size: 13px; }
-  .home-mascot { right: 1%; bottom: 32px; width: 80px; max-height: 80px; border-radius: 20px; }
   .home-art-caption { right: 0; bottom: 0; min-width: 0; padding: 10px 12px; }
   .home-art-caption strong { font-size: 7px; }
   .home-art-caption small { font-size: 7px; }
@@ -818,7 +812,6 @@ body.modal-open { overflow: hidden; }
   .home-secondary-cta { font-size: 11px; }
   .home-hero-art { min-height: 340px; }
   .home-frequency-card { width: min(82%,270px); }
-  .home-mascot { width: 66px; max-height: 66px; padding: 5px; }
   .home-art-caption { right: -2px; bottom: -3px; gap: 7px; padding: 8px 9px; }
   .home-art-caption strong { font-size: 6px; }
   .home-art-caption small { font-size: 6px; }
