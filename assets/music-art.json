@@ -25,6 +25,14 @@
       "alt": "GIF de Marshmello",
       "label": "MARSHMELLO · VISUALIZADOR",
       "description": "Visual de Marshmello para a faixa em reprodução."
-        }  
+        },
+      {
+      "name": "MC Jvila",
+      "aliases": ["mc jvila", "Jvila"],
+      "image": "./assets/mcjvila.gif",
+      "alt": "GIF de MC Jvila",
+      "label": "JVILA · VISUALIZADOR",
+      "description": "Visual de Mc Jvila para a faixa em reprodução."
+    },
   ]
 }
