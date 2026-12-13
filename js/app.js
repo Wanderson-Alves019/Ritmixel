@@ -383,6 +383,11 @@ async function renderNotifications() {
     elements.notificationCount.hidden = true;
     return;
   }
+  if (!profile) {
+    elements.notificationList.innerHTML = '<p class="notification-empty">Preparando seu perfil…</p>';
+    elements.notificationCount.hidden = true;
+    return;
+  }
   elements.notificationList.innerHTML = '<p class="notification-empty">Carregando notificações…</p>';
   try {
     const items = await loadNotifications();
@@ -406,7 +411,8 @@ function renderProfile() {
 
   elements.profilePhoto.src = shownPhoto;
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
-  elements.profileTools.hidden = !isLoggedIn;
+  // O índice authUserIndex e o perfil precisam existir antes das ações Firestore.
+  elements.profileTools.hidden = !profileLoaded;
   elements.listeningCard.hidden = !isLoggedIn;
   elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
@@ -1294,7 +1300,8 @@ watchAuth(async (user) => {
   if (user) elements.queueLoginNotice.hidden = true;
   renderAuth();
   renderProfile();
-  void renderNotifications();
+  if (!user) void renderNotifications();
+  else elements.notificationList.innerHTML = '<p class="notification-empty">Preparando seu perfil…</p>';
   if (user) {
     try {
       const loadedProfile = await loadOrCreateProfile(user);
@@ -1314,6 +1321,7 @@ watchAuth(async (user) => {
     } catch (error) {
       if (getCurrentUser()?.uid === user.uid) {
         profileLoadError = true;
+        elements.notificationList.innerHTML = '<p class="notification-empty">Não foi possível carregar o perfil. Confira as regras e o índice de autenticação do Firestore.</p>';
         elements.favoriteGenreStatus.textContent = error.code === 'permission-denied'
           ? 'O Firestore recusou o perfil. As regras Firestore locais precisam ser publicadas.'
           : 'Não foi possível carregar seu perfil do Firestore.';
@@ -1360,4 +1368,4 @@ window.setInterval(() => {
   }
 }, 600);
 
-window.setInterval(() => { if (signedInUser) void renderNotifications(); }, 30000);
+window.setInterval(() => { if (signedInUser && profile) void renderNotifications(); }, 30000);
