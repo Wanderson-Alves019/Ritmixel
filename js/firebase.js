@@ -59,7 +59,6 @@ export const AVATARS = [
   { id: 'roxo', url: DEFAULT_AVATAR },
   { id: 'verde', url: './assets/avatars/maguinho_verde.png' },
   { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
-//  { id: 'natal1', url: './assets/avatars/maguinho_natal.png' },
 ];
 
 export function getCurrentUser() { return auth.currentUser; }
@@ -234,10 +233,14 @@ export async function saveFavoriteGenre(value) {
 export async function saveAvatar(url) {
   const user = getCurrentUser();
   if (!user) throw new Error('Entre com Google para mudar seu avatar.');
-  if (!AVATARS.some((avatar) => avatar.url === url)) throw new Error('Avatar inválido.');
+  const avatar = AVATARS.find((item) => item.url === url);
+  if (!avatar) throw new Error('Avatar inválido.');
   const ritmixelId = await getMyRitmixelId(user);
-  const avatarId = AVATARS.find((avatar) => avatar.url === url).id;
-  await updateDoc(userDoc(ritmixelId), { photoURL: url, avatarId, updatedAt: serverTimestamp() });
+  await updateDoc(userDoc(ritmixelId), {
+    photoURL: url,
+    avatarId: avatar.id,
+    updatedAt: serverTimestamp(),
+  });
   return url;
 }
 
@@ -375,10 +378,12 @@ export async function loadFriendProfiles() {
 export async function saveListeningSeconds(seconds, year = new Date().getFullYear()) {
   const user = getCurrentUser();
   const amount = Math.floor(Number(seconds));
-  if (!user || !Number.isFinite(amount) || amount <= 0) return;
+  const listenYear = Number(year);
+  if (!user || !Number.isSafeInteger(amount) || amount <= 0) return;
+  if (!Number.isInteger(listenYear)) throw new Error('Ano inválido para acumular tempo tocado.');
   const ritmixelId = await getMyRitmixelId(user);
   await updateDoc(userDoc(ritmixelId), {
-    [`listenSecondsByYear.${String(year)}`]: increment(amount),
+    [`listenSecondsByYear.${String(listenYear)}`]: increment(amount),
     listenTotalSeconds: increment(amount),
     updatedAt: serverTimestamp(),
   });
