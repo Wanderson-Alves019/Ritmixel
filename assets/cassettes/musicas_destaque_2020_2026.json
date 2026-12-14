@@ -1,0 +1,1406 @@
+{
+  "titulo": "Seleção de músicas de destaque lançadas entre 2010 e 2026",
+  "idioma": "pt-BR",
+  "criterio": "Seleção editorial de faixas brasileiras e internacionais de destaque. A seção 2010-2019 reúne faixas lançadas nessa década e cada item informa seu ano original; os grupos de 2020 em diante indicam o ano de lançamento original, não o ano de viralização ou pico em rankings. A lista não é exaustiva.",
+  "periodo": {
+    "inicio": 2010,
+    "fim": 2026,
+    "observacao": "A seleção inclui agora faixas adicionais dos artistas solicitados, incluindo “Ouvi Dizer”, de Melim (2018; sem dia/mês devido a divergência de catálogo). A seção 2010-2019 reúne lançamentos da década e mantém o ano exato em ano_lancamento; as entradas dos anos posteriores ficam em grupos individuais. 2026 considera dados disponíveis até dezembro de 2026. As seis faixas do GTA VI: The Album estão confirmadas na tracklist oficial da Rockstar Games. O nome oficial da faixa de Pedro Sampaio é BATE COXA."
+  },
+  "fontes": [
+    {
+      "nome": "Spotify Wrapped 2025 — músicas globais",
+      "url": "https://newsroom.spotify.com/2025-12-03/wrapped-top-artists-songs-albums-podcasts-audiobooks/"
+    },
+    {
+      "nome": "Spotify Wrapped 2024 — músicas globais",
+      "url": "https://newsroom.spotify.com/2024-12-04/top-songs-artists-podcasts-audiobooks-albums-trends-2024/"
+    },
+    {
+      "nome": "Spotify Wrapped 2026 — músicas globais",
+      "url": "https://newsroom.spotify.com/2026-12-02/2026-wrapped-top-artists-songs-albums-podcasts-audiobooks/"
+    },
+    {
+      "nome": "Spotify Brasil 2025 — 10 músicas mais ouvidas, publicado pela Rolling Stone Brasil",
+      "url": "https://rollingstone.com.br/musica/as-10-musicas-mais-ouvidas-no-brasil-em-2025-no-spotify/"
+    },
+    {
+      "nome": "Retrospectiva Spotify Brasil 2026, publicado pela CNN Brasil",
+      "url": "https://www.cnnbrasil.com.br/pop/musica/spotify-wrapped-app-divulga-lista-de-musicas-e-artistas-mais-ouvidos/"
+    },
+    {
+      "nome": "Billboard Year-End Hot 100",
+      "url": "https://www.billboard.com/charts/year-end/hot-100-songs/"
+    },
+    {
+      "nome": "Playlist retrospectiva de hits brasileiros 2020 no Spotify",
+      "url": "https://open.spotify.com/playlist/51SroMK3NF66pixPwPy5tY"
+    },
+    {
+      "nome": "Rockstar Games — Grand Theft Auto VI: The Album, anúncio oficial e data de lançamento (20 nov. 2026)",
+      "url": "https://www.rockstargames.com/newswire/article/k4a8955a93o747/grand-theft-auto-vi-the-album-now-available"
+    },
+    {
+      "nome": "Rockstar Games — página oficial de música e tracklist de GTA VI",
+      "url": "https://www.rockstargames.com/VI/music"
+    },
+    {
+      "nome": "Spotify — Posso Até Não Te Dar Flores, lançamento em 11 set. 2025",
+      "url": "https://open.spotify.com/track/4G7bbgD2DHORU4frrWoCXp"
+    },
+    {
+      "nome": "Apple Music — Dengo, João Gomes, lançamento em 5 mai. 2022",
+      "url": "https://music.apple.com/gr/song/dengo/1620942974"
+    },
+    {
+      "nome": "Shazam — Apaga Apaga Apaga (Ao Vivo), Danilo e Davi, 2024",
+      "url": "https://www.shazam.com/song/1759670687/apaga-apaga-apaga-ao-vivo"
+    },
+    {
+      "nome": "Official Charts — lançamento de WAP em 7 ago. 2020",
+      "url": "https://www.officialcharts.com/chart-news/cardi-b-and-megan-thee-stallion-announce-forthcoming-collaboration-wap__30678/"
+    },
+    {
+      "nome": "Universal Music Canada — Rain On Me, 22 mai. 2020",
+      "url": "https://www.universalmusic.ca/2020/05/22/lady-gaga-and-ariana-grande-release-rain-on-me/"
+    },
+    {
+      "nome": "iHeart — lançamento de Me Gusta em 18 set. 2020",
+      "url": "https://www.iheart.com/content/2020-09-18-watch-anitta-cardi-b-myke-towers-link-up-for-bilingual-bop-me-gusta/"
+    },
+    {
+      "nome": "Apple Music — Digo Ou Não Digo, incluindo Dengo, 5 mai. 2022",
+      "url": "https://music.apple.com/il/album/digo-ou-n%C3%A3o-digo/1620942632"
+    },
+    {
+      "nome": "Spotify — Eu Te Seguro (Ao Vivo), lançamento original em 18 set. 2025",
+      "url": "https://open.spotify.com/intl-pt/track/587Lf3LyhC8smoFnNIQtn3"
+    },
+    {
+      "nome": "Shazam — data de lançamento de Eu Te Seguro (Ao Vivo), Panda, 18 set. 2025",
+      "url": "https://www.shazam.com/song/6825823689/eu-te-seguro-ao-vivo"
+    },
+    {
+      "nome": "Dai Dai — fonte da data de lançamento",
+      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/shakira-and-burna-boy-dai-dai-the-official-song"
+    },
+    {
+      "nome": "I Had Some Help — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/i-had-some-help-feat-morgan-wallen-single/1744439045"
+    },
+    {
+      "nome": "LIFETIMES — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/song/lifetimes/1784833705"
+    },
+    {
+      "nome": "I Ain’t Worried — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/song/1621817894"
+    },
+    {
+      "nome": "Light Switch — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/song/1633318329"
+    },
+    {
+      "nome": "die first — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/die-first-single/1625179103"
+    },
+    {
+      "nome": "Toxic — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/toxic-single/1592538954"
+    },
+    {
+      "nome": "Amarelo, azul e branco — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/song/amarelo-azul-e-branco/1544370088"
+    },
+    {
+      "nome": "Todo Seu (Ao Vivo) — fonte da data de lançamento",
+      "url": "https://music.apple.com/br/album/todo-seu-ao-vivo-single/1620247332"
+    },
+    {
+      "nome": "Despedida de Casal — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/despedida-de-casal-single/1540853692"
+    },
+    {
+      "nome": "Amores e Flores — fonte da data de lançamento",
+      "url": "https://www.youtube.com/watch?v=GxQHvoEacRk"
+    },
+    {
+      "nome": "Amor e Fé — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/cheiro-do-mato-ac%C3%BAstico-ep/1526849095"
+    },
+    {
+      "nome": "Pra Melhorar — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/song/pra-melhorar/1813019788"
+    },
+    {
+      "nome": "BATE COXA — fonte da data de lançamento",
+      "url": "https://music.apple.com/us/album/bate-coxa-single/6835719422"
+    },
+    {
+      "nome": "FIFA — Dai Dai, música oficial da Copa do Mundo de 2026, publicado em 15 mai. 2026",
+      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/shakira-and-burna-boy-dai-dai-the-official-song"
+    },
+    {
+      "nome": "Apple Music — Pra Melhorar, Marisa Monte, Seu Jorge e Flor, página de faixa datada em 1 jul. 2021",
+      "url": "https://music.apple.com/us/song/pra-melhorar/1813019788"
+    },
+    {
+      "nome": "Apple Music — BATE COXA - Single, créditos e data 26 nov. 2026",
+      "url": "https://music.apple.com/us/album/bate-coxa-single/6835719422"
+    }
+  ],
+  "musicas_por_ano": {
+    "2020": [
+      {
+        "titulo": "Savage",
+        "artistas": [
+          "Megan Thee Stallion"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=eJEKHdvntPI"
+      },
+      {
+        "titulo": "Dynamite",
+        "artistas": [
+          "BTS"
+        ],
+        "origem": "Coreia do Sul",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=gdZLi9oWNZg"
+      },
+      {
+        "titulo": "Desce pro Play (pa pa pa)",
+        "artistas": [
+          "MC Zaac",
+          "Anitta",
+          "Tyga"
+        ],
+        "origem": "Brasil / Estados Unidos",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=QRRQwVzMSnI"
+      },
+      {
+        "titulo": "Graveto (Ao Vivo)",
+        "artistas": [
+          "Marília Mendonça"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=CKtHg1jBREY"
+      },
+      {
+        "titulo": "Levitating",
+        "artistas": [
+          "Dua Lipa"
+        ],
+        "origem": "Reino Unido",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=TUVcZfQe-Kw"
+      },
+      {
+        "titulo": "Recairei (Ao Vivo)",
+        "artistas": [
+          "Os Barões da Pisadinha"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=bKnB-0fSwDA"
+      },
+      {
+        "titulo": "WAP",
+        "artistas": [
+          "Cardi B",
+          "Megan Thee Stallion"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=Wc5IbN4xw70"
+      },
+      {
+        "titulo": "Rain On Me",
+        "artistas": [
+          "Lady Gaga",
+          "Ariana Grande"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=AoAm4om0wTs"
+      },
+      {
+        "titulo": "Me Gusta",
+        "artistas": [
+          "Anitta",
+          "Cardi B",
+          "Myke Towers"
+        ],
+        "origem": "Brasil / Estados Unidos / Porto Rico",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=kIbjHtE4fd8"
+      },
+      {
+        "titulo": "cardigan",
+        "artistas": [
+          "Taylor Swift"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=K-a8s8OLBSE"
+      },
+      {
+        "titulo": "Mood",
+        "artistas": [
+          "24kGoldn",
+          "iann dior"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=GrAchTdepsU"
+      },
+      {
+        "titulo": "Despedida de Casal",
+        "artistas": [
+          "Gustavo Mioto"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=ey-8Q92nIVs",
+        "data_lancamento": "2020-11-19",
+        "fonte_data": "https://music.apple.com/us/album/despedida-de-casal-single/1540853692"
+      },
+      {
+        "titulo": "Amores e Flores",
+        "artistas": [
+          "Melim"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=GxQHvoEacRk",
+        "data_lancamento": "2020-10-23",
+        "fonte_data": "https://www.youtube.com/watch?v=GxQHvoEacRk"
+      },
+      {
+        "titulo": "Amor e Fé",
+        "artistas": [
+          "Hungria"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=iZq0u3quAqo",
+        "data_lancamento": "2020-08-21",
+        "fonte_data": "https://music.apple.com/us/album/cheiro-do-mato-ac%C3%BAstico-ep/1526849095"
+      }
+    ],
+    "2021": [
+      {
+        "titulo": "drivers license",
+        "artistas": [
+          "Olivia Rodrigo"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=_Bjf-iExroI"
+      },
+      {
+        "titulo": "Stay",
+        "artistas": [
+          "The Kid LAROI",
+          "Justin Bieber"
+        ],
+        "origem": "Austrália / Canadá",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=kTJczUoc26U"
+      },
+      {
+        "titulo": "good 4 u",
+        "artistas": [
+          "Olivia Rodrigo"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=o6Tf-xcVB_o"
+      },
+      {
+        "titulo": "MONTERO (Call Me By Your Name)",
+        "artistas": [
+          "Lil Nas X"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=NIlz3g3DgCU"
+      },
+      {
+        "titulo": "Batom de Cereja (Ao Vivo)",
+        "artistas": [
+          "Israel & Rodolffo"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=ceDbVYpG6ug"
+      },
+      {
+        "titulo": "Baby Me Atende",
+        "artistas": [
+          "Matheus Fernandes",
+          "Dilsinho"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=WoWEBwgeeuo"
+      },
+      {
+        "titulo": "Ficha Limpa (Ao Vivo)",
+        "artistas": [
+          "Gusttavo Lima"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Yj_afeym4EM"
+      },
+      {
+        "titulo": "Morena",
+        "artistas": [
+          "Luan Santana"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=ZIiQ1jMqhVM"
+      },
+      {
+        "titulo": "Toxic",
+        "artistas": [
+          "BoyWithUke"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=Mvaosumc4hU",
+        "data_lancamento": "2021-10-29",
+        "fonte_data": "https://music.apple.com/us/album/toxic-single/1592538954"
+      },
+      {
+        "titulo": "Amarelo, azul e branco",
+        "artistas": [
+          "ANAVITÓRIA",
+          "Rita Lee"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=GtvS897PiyQ",
+        "data_lancamento": "2021-01-01",
+        "fonte_data": "https://music.apple.com/us/song/amarelo-azul-e-branco/1544370088"
+      },
+      {
+        "titulo": "Pra Melhorar",
+        "artistas": [
+          "Marisa Monte",
+          "Seu Jorge",
+          "Flor"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=G3SHN7pmDHE",
+        "data_lancamento": "2021-07-01",
+        "fonte_data": "https://music.apple.com/us/song/pra-melhorar/1813019788",
+        "observacao": "A faixa aparece no catálogo em 2021; o lançamento como single/impulso promocional posterior pode mostrar outra data. Classificada pela primeira publicação."
+      },
+      {
+        "titulo": "deja vu",
+        "artistas": [
+          "Olivia Rodrigo"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=cii6ruuycQA",
+        "ano_lancamento": 2021,
+        "fonte_data": "https://music.apple.com/us/song/1560735548",
+        "data_lancamento": "2021-04-01"
+      },
+      {
+        "titulo": "Butter",
+        "artistas": [
+          "BTS"
+        ],
+        "origem": "Coreia do Sul",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=WMweEpGlu_U",
+        "ano_lancamento": 2021,
+        "fonte_data": "https://music.apple.com/us/song/butter/1598666350",
+        "data_lancamento": "2021-05-21"
+      },
+      {
+        "titulo": "Meu Pedaço de Pecado",
+        "artistas": [
+          "João Gomes"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=H1DEczvTjgE",
+        "ano_lancamento": 2021,
+        "fonte_data": "https://music.apple.com/bm/album/meu-peda%C3%A7o-de-pecado-single/1669766682",
+        "data_lancamento": "2021-05-28"
+      },
+      {
+        "titulo": "la di die (feat. Jaden Hossler)",
+        "artistas": [
+          "Nessa Barrett",
+          "Jaden Hossler"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=e0MuToADnt8",
+        "ano_lancamento": 2021,
+        "fonte_data": "https://music.apple.com/us/album/la-di-die-feat-jaden-hossler-single/1551375713",
+        "data_lancamento": "2021-02-19"
+      },
+      {
+        "titulo": "Lisboa",
+        "artistas": [
+          "ANAVITÓRIA",
+          "Lenine"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=o3-lzz60iTQ",
+        "ano_lancamento": 2021,
+        "data_lancamento": "2021-01-01",
+        "fonte_data": "https://www.youtube.com/watch?v=C-tx27kNNC8",
+        "observacao": "Faixa do álbum COR; o registro do lançamento via Virgin Music Group informa 2021-01-01."
+      }
+    ],
+    "2022": [
+      {
+        "titulo": "As It Was",
+        "artistas": [
+          "Harry Styles"
+        ],
+        "origem": "Reino Unido",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=CjIUVRei27g"
+      },
+      {
+        "titulo": "About Damn Time",
+        "artistas": [
+          "Lizzo"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=JsOVJ1PAC6s"
+      },
+      {
+        "titulo": "Unholy",
+        "artistas": [
+          "Sam Smith",
+          "Kim Petras"
+        ],
+        "origem": "Reino Unido / Alemanha",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=7QXDnWRy6MI"
+      },
+      {
+        "titulo": "Me Porto Bonito",
+        "artistas": [
+          "Bad Bunny",
+          "Chencho Corleone"
+        ],
+        "origem": "Porto Rico",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=BeihlMOalMI"
+      },
+      {
+        "titulo": "I'm Good (Blue)",
+        "artistas": [
+          "David Guetta",
+          "Bebe Rexha"
+        ],
+        "origem": "França / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=n3PDEYtPsuY"
+      },
+      {
+        "titulo": "Dançarina",
+        "artistas": [
+          "Pedro Sampaio",
+          "MC Pedrinho"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=I_gwjhvXxzM"
+      },
+      {
+        "titulo": "Malvadão 3",
+        "artistas": [
+          "Xamã",
+          "Gustah",
+          "Neo Beats"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=i9NOkjmBszo"
+      },
+      {
+        "titulo": "Pipoco",
+        "artistas": [
+          "Ana Castela",
+          "Melody",
+          "DJ Chris no Beat"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=-ATuHExsYMQ"
+      },
+      {
+        "titulo": "Acorda Pedrinho",
+        "artistas": [
+          "Jovem Dionisio"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=_11H0unpm9Q"
+      },
+      {
+        "titulo": "Dengo",
+        "artistas": [
+          "João Gomes"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=mqYjyQG11GQ"
+      },
+      {
+        "titulo": "Kill Bill",
+        "artistas": [
+          "SZA"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=SQnc1QibapQ"
+      },
+      {
+        "titulo": "Calm Down",
+        "artistas": [
+          "Rema",
+          "Selena Gomez"
+        ],
+        "origem": "Nigéria / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=WcIcVapfqXw"
+      },
+      {
+        "titulo": "I Ain’t Worried",
+        "artistas": [
+          "OneRepublic"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=mNEUkkoUoIA",
+        "data_lancamento": "2022-05-13",
+        "fonte_data": "https://music.apple.com/us/song/1621817894"
+      },
+      {
+        "titulo": "Light Switch",
+        "artistas": [
+          "Charlie Puth"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=WFsAon_TWPQ",
+        "data_lancamento": "2022-01-20",
+        "fonte_data": "https://music.apple.com/us/song/1633318329"
+      },
+      {
+        "titulo": "die first",
+        "artistas": [
+          "Nessa Barrett"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=Bgm2naUtoJo",
+        "data_lancamento": "2022-06-24",
+        "fonte_data": "https://music.apple.com/us/album/die-first-single/1625179103"
+      },
+      {
+        "titulo": "Todo Seu (Ao Vivo)",
+        "artistas": [
+          "Jorge & Mateus"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=lyHNzNMSZyw",
+        "data_lancamento": "2022-05-05",
+        "fonte_data": "https://music.apple.com/br/album/todo-seu-ao-vivo-single/1620247332"
+      },
+      {
+        "titulo": "Understand",
+        "artistas": [
+          "BoyWithUke"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=T2fjQrsKbAM",
+        "ano_lancamento": 2022,
+        "fonte_data": "https://music.apple.com/us/song/1614745610",
+        "data_lancamento": "2022-05-06"
+      },
+      {
+        "titulo": "IDGAF",
+        "artistas": [
+          "BoyWithUke",
+          "blackbear"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=Q1QcLbkYFaM",
+        "ano_lancamento": 2022,
+        "data_lancamento": "2022-03-18",
+        "fonte_data": "https://www.universalmusic.ca/2022/03/18/boywithuke-teams-up-with-blackbear-on-new-single-idgaf-accompanied-by-official-video/",
+        "observacao": "A gravadora Universal Music Canada anunciou o single em 18 mar. 2022; uma ficha Apple Music consultada exibia uma data posterior, então prevaleceu o comunicado contemporâneo da gravadora."
+      }
+    ],
+    "2023": [
+      {
+        "titulo": "Flowers",
+        "artistas": [
+          "Miley Cyrus"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=G7KNmW9a75Y"
+      },
+      {
+        "titulo": "Seven (feat. Latto)",
+        "artistas": [
+          "Jung Kook",
+          "Latto"
+        ],
+        "origem": "Coreia do Sul / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=QU9c0053UAU"
+      },
+      {
+        "titulo": "Cupid",
+        "artistas": [
+          "FIFTY FIFTY"
+        ],
+        "origem": "Coreia do Sul",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=Qc7_zRjH808"
+      },
+      {
+        "titulo": "Nosso Quadro",
+        "artistas": [
+          "Ana Castela"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=jh00qOGBj8s"
+      },
+      {
+        "titulo": "Leão (Decretos Reais)",
+        "artistas": [
+          "Marília Mendonça"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=xF2y-hTGhOw"
+      },
+      {
+        "titulo": "Erro Gostoso (Ao Vivo)",
+        "artistas": [
+          "Simone Mendes"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=shlFgg6jKZA"
+      },
+      {
+        "titulo": "Tá OK",
+        "artistas": [
+          "DENNIS",
+          "MC Kevin o Chris"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Ttrt3F-rmhA"
+      },
+      {
+        "titulo": "Zona de Perigo",
+        "artistas": [
+          "Léo Santana"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=mfVFZoJ_TcE"
+      },
+      {
+        "titulo": "vampire",
+        "artistas": [
+          "Olivia Rodrigo"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=RlPNh_PBZb4",
+        "ano_lancamento": 2023,
+        "fonte_data": "https://music.apple.com/us/song/1694386830",
+        "data_lancamento": "2023-06-30"
+      }
+    ],
+    "2024": [
+      {
+        "titulo": "Espresso",
+        "artistas": [
+          "Sabrina Carpenter"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=eVli-tstM5E"
+      },
+      {
+        "titulo": "Beautiful Things",
+        "artistas": [
+          "Benson Boone"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=PAl0KhPsUNw"
+      },
+      {
+        "titulo": "BIRDS OF A FEATHER",
+        "artistas": [
+          "Billie Eilish"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=ZFUANtR97L0"
+      },
+      {
+        "titulo": "Gata Only",
+        "artistas": [
+          "FloyyMenor",
+          "Cris Mj"
+        ],
+        "origem": "Chile",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=OCax_oKVzco"
+      },
+      {
+        "titulo": "APT.",
+        "artistas": [
+          "ROSÉ",
+          "Bruno Mars"
+        ],
+        "origem": "Coreia do Sul / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=i_SsnRdgitA"
+      },
+      {
+        "titulo": "Gosta de Rua",
+        "artistas": [
+          "Felipe & Rodrigo"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=ZsN_0_6yEXk"
+      },
+      {
+        "titulo": "Macetando",
+        "artistas": [
+          "Ivete Sangalo",
+          "Ludmilla"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=A__lNe6s7eI"
+      },
+      {
+        "titulo": "Escrito nas Estrelas (Ao Vivo)",
+        "artistas": [
+          "Lauana Prado"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Jy62vqvcDFI"
+      },
+      {
+        "titulo": "Coração Partido (Corazón Partío) (Ao Vivo)",
+        "artistas": [
+          "Grupo Menos é Mais"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=F597qf-fZIo"
+      },
+      {
+        "titulo": "Die With A Smile",
+        "artistas": [
+          "Lady Gaga",
+          "Bruno Mars"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=2Py-vVdF0is"
+      },
+      {
+        "titulo": "luther",
+        "artistas": [
+          "Kendrick Lamar",
+          "SZA"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=l0wJqJT3gh8"
+      },
+      {
+        "titulo": "back to friends",
+        "artistas": [
+          "sombr"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=fOQ_-gZsnYQ"
+      },
+      {
+        "titulo": "Apaga Apaga Apaga (Ao Vivo)",
+        "artistas": [
+          "Danilo e Davi"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=WLhMxtuZr70"
+      },
+      {
+        "titulo": "I Had Some Help",
+        "artistas": [
+          "Post Malone",
+          "Morgan Wallen"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=4QIZE708gJ4",
+        "data_lancamento": "2024-05-10",
+        "fonte_data": "https://music.apple.com/us/album/i-had-some-help-feat-morgan-wallen-single/1744439045"
+      },
+      {
+        "titulo": "LIFETIMES",
+        "artistas": [
+          "Katy Perry"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=vRkSjkGkhbE",
+        "data_lancamento": "2024-08-08",
+        "fonte_data": "https://music.apple.com/us/song/lifetimes/1784833705"
+      }
+    ],
+    "2025": [
+      {
+        "titulo": "Ordinary",
+        "artistas": [
+          "Alex Warren"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=u2ah9tWTkmk"
+      },
+      {
+        "titulo": "DtMF",
+        "artistas": [
+          "Bad Bunny"
+        ],
+        "origem": "Porto Rico",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=v9T_MGfzq7I"
+      },
+      {
+        "titulo": "Golden",
+        "artistas": [
+          "HUNTR/X",
+          "EJAE",
+          "AUDREY NUNA",
+          "REI AMI"
+        ],
+        "origem": "Coreia do Sul / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=aDkTdnOomcs"
+      },
+      {
+        "titulo": "Tubarões (Ao Vivo)",
+        "artistas": [
+          "Diego & Victor Hugo"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=10XarNSkw0s"
+      },
+      {
+        "titulo": "P do Pecado (Ao Vivo)",
+        "artistas": [
+          "Grupo Menos é Mais",
+          "Simone Mendes"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=XC5LRrEV414"
+      },
+      {
+        "titulo": "Fui Mlk",
+        "artistas": [
+          "Nilo",
+          "MC Paiva ZS",
+          "DJ Di Marques",
+          "Tropa da W&S"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=qmHlAD3qOUU"
+      },
+      {
+        "titulo": "Cópia Proibida",
+        "artistas": [
+          "Léo Foguete"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=KgOHOREvPdk"
+      },
+      {
+        "titulo": "Posso Até Não Te Dar Flores",
+        "artistas": [
+          "DJ Japa NK",
+          "MC Meno K",
+          "MC Ryan SP",
+          "MC Jacaré",
+          "DJ DAVI DOGDOG"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=bKJW7RReQwA"
+      },
+      {
+        "titulo": "Diário de um Cafajeste",
+        "artistas": [
+          "DJ Oreia",
+          "MC Lele JP",
+          "MC Meno K",
+          "MC Ryan SP"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=rnNV-IUhPEQ"
+      },
+      {
+        "titulo": "Eu Te Seguro (Ao Vivo)",
+        "artistas": [
+          "Panda"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=0sLdkuTkBQo"
+      }
+    ],
+    "2026": [
+      {
+        "titulo": "Relíquia do 2T",
+        "artistas": [
+          "DJ Gu",
+          "MC Vine7",
+          "MC Tuto",
+          "MC Joãozinho VT"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=J0HkF9E0KPA"
+      },
+      {
+        "titulo": "Carnívoro",
+        "artistas": [
+          "MC Jacaré",
+          "MC Lele JP",
+          "MC Negão Original",
+          "DJ Japa NK"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=hToGSAFPwds"
+      },
+      {
+        "titulo": "Touch & Go",
+        "artistas": [
+          "Anitta"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=7wPjv8wWdpA"
+      },
+      {
+        "titulo": "Go Easy",
+        "artistas": [
+          "Dua Lipa"
+        ],
+        "origem": "Reino Unido",
+        "mercado_destaque": "internacional",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=JFqqToGJ5q8"
+      },
+      {
+        "titulo": "Starting from Zero (feat. Michael McDonald)",
+        "artistas": [
+          "Justice",
+          "Michael McDonald"
+        ],
+        "origem": "França / Estados Unidos",
+        "mercado_destaque": "internacional",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=hYvK824FQK8"
+      },
+      {
+        "titulo": "Crazy for You",
+        "artistas": [
+          "Lana Del Rey"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "internacional",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=52PUF6bqAxA"
+      },
+      {
+        "titulo": "Flower in a Hurricane (feat. Tame Impala, SZA, King Gizzard & The Lizard Wizard)",
+        "artistas": [
+          "Justice",
+          "Tame Impala",
+          "SZA",
+          "King Gizzard & The Lizard Wizard"
+        ],
+        "origem": "França / Austrália / Estados Unidos",
+        "mercado_destaque": "internacional",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=D91NbRl07OY"
+      },
+      {
+        "titulo": "RHYNO",
+        "artistas": [
+          "Travis Scott"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "internacional",
+        "album_origem": "Grand Theft Auto VI: The Album (2026)",
+        "youtube_link": "https://www.youtube.com/watch?v=3Ev1PQEm7ns"
+      },
+      {
+        "titulo": "Dai Dai",
+        "artistas": [
+          "Shakira",
+          "Burna Boy"
+        ],
+        "origem": "Colômbia / Nigéria",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=fcnDmrtj6Sk",
+        "data_lancamento": "2026-05-15",
+        "fonte_data": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/shakira-and-burna-boy-dai-dai-the-official-song",
+        "observacao": "Anunciada pela FIFA como canção oficial da Copa do Mundo FIFA 2026."
+      },
+      {
+        "titulo": "BATE COXA",
+        "artistas": [
+          "PEDRO SAMPAIO",
+          "Mc Iguinho Ct",
+          "Gordinho Bolado",
+          "MC Marsha"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=JwY-gRQ57ys",
+        "data_lancamento": "2026-11-26",
+        "fonte_data": "https://music.apple.com/us/album/bate-coxa-single/6835719422",
+        "titulo_solicitado": "Batendo Coxa",
+        "observacao": "Título oficial do single é “BATE COXA” (sem “ndo”); data e créditos conforme Apple Music. Popularidade como hit não foi confirmada por chart independente."
+      }
+    ],
+    "2010-2019": [
+      {
+        "titulo": "Waka Waka (This Time for Africa) [The Official 2010 FIFA World Cup Song]",
+        "artistas": [
+          "Shakira",
+          "Freshlyground"
+        ],
+        "origem": "Colômbia / África do Sul",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=pRpeEdMmmQ0",
+        "ano_lancamento": 2010,
+        "fonte_data": "https://music.apple.com/us/song/waka-waka-this-time-for-africa-the-official-2010-fifa/371784883",
+        "data_lancamento": "2010-05-07"
+      },
+      {
+        "titulo": "Can't Remember to Forget You",
+        "artistas": [
+          "Shakira",
+          "Rihanna"
+        ],
+        "origem": "Colômbia / Barbados",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=o3mP3mJDL2k",
+        "ano_lancamento": 2014,
+        "fonte_data": "https://music.apple.com/us/song/cant-remember-to-forget-you-feat-rihanna/1771099087",
+        "data_lancamento": "2014-01-13"
+      },
+      {
+        "titulo": "What Do You Mean?",
+        "artistas": [
+          "Justin Bieber"
+        ],
+        "origem": "Canadá",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=DK_0jXPuIr0",
+        "ano_lancamento": 2015,
+        "fonte_data": "https://music.apple.com/us/song/what-do-you-mean/1049603176",
+        "data_lancamento": "2015-08-28"
+      },
+      {
+        "titulo": "Love Yourself",
+        "artistas": [
+          "Justin Bieber"
+        ],
+        "origem": "Canadá",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=oyEuk8j8imI",
+        "ano_lancamento": 2015,
+        "fonte_data": "https://music.apple.com/us/song/love-yourself/1440829613",
+        "data_lancamento": "2015-11-09"
+      },
+      {
+        "titulo": "Boy With Luv",
+        "artistas": [
+          "BTS",
+          "Halsey"
+        ],
+        "origem": "Coreia do Sul / Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=XsX3ATc3FbA",
+        "ano_lancamento": 2019,
+        "fonte_data": "https://music.apple.com/us/album/map-of-the-soul-persona/1599171924",
+        "data_lancamento": "2019-04-12"
+      },
+      {
+        "titulo": "Circles",
+        "artistas": [
+          "Post Malone"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=wXhTHyIgQ_U",
+        "ano_lancamento": 2019,
+        "fonte_data": "https://music.apple.com/us/song/1477880561",
+        "data_lancamento": "2019-08-30"
+      },
+      {
+        "titulo": "Just the Way You Are",
+        "artistas": [
+          "Bruno Mars"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=LjhCEhWiKXk",
+        "ano_lancamento": 2010,
+        "fonte_data": "https://music.apple.com/qa/album/just-the-way-you-are-single/401562020",
+        "data_lancamento": "2010-11-12"
+      },
+      {
+        "titulo": "Sosseguei",
+        "artistas": [
+          "Jorge & Mateus"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=vZcjAmfkemk",
+        "ano_lancamento": 2015,
+        "fonte_data": "https://music.apple.com/py/album/sosseguei-single/1051125561",
+        "data_lancamento": "2015-10-23"
+      },
+      {
+        "titulo": "Impressionando os Anjos (Ao Vivo)",
+        "artistas": [
+          "Gustavo Mioto"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=TK_j5NhE7Jg",
+        "ano_lancamento": 2016,
+        "fonte_data": "https://music.apple.com/br/song/impressionando-os-anjos-ao-vivo/1559802225",
+        "data_lancamento": "2016-10-20"
+      },
+      {
+        "titulo": "Infiel (Ao Vivo)",
+        "artistas": [
+          "Marília Mendonça"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=eCyMh-mZ1B0",
+        "ano_lancamento": 2015,
+        "fonte_data": "https://music.apple.com/us/music-video/infiel-ao-vivo/1831133845",
+        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento."
+      },
+      {
+        "titulo": "Firework",
+        "artistas": [
+          "Katy Perry"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=QGJuMBdaqIw",
+        "ano_lancamento": 2010,
+        "fonte_data": "https://music.apple.com/us/song/1571198902",
+        "data_lancamento": "2010-08-24"
+      },
+      {
+        "titulo": "Counting Stars",
+        "artistas": [
+          "OneRepublic"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=hT_nvWreIhg",
+        "ano_lancamento": 2013,
+        "fonte_data": "https://music.apple.com/us/song/1440854619",
+        "data_lancamento": "2013-06-14"
+      },
+      {
+        "titulo": "Love Runs Out",
+        "artistas": [
+          "OneRepublic"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=0OWj0CiM8WU",
+        "ano_lancamento": 2014,
+        "fonte_data": "https://music.apple.com/id/song/1440854367",
+        "data_lancamento": "2014-04-14"
+      },
+      {
+        "titulo": "Titanium (feat. Sia)",
+        "artistas": [
+          "David Guetta",
+          "Sia"
+        ],
+        "origem": "França / Austrália",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=JRfuAukYTKg",
+        "ano_lancamento": 2011,
+        "fonte_data": "https://music.apple.com/us/song/693226464",
+        "data_lancamento": "2011-08-08"
+      },
+      {
+        "titulo": "Attention",
+        "artistas": [
+          "Charlie Puth"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=nfs8NYg7yQM",
+        "ano_lancamento": 2017,
+        "fonte_data": "https://music.apple.com/us/song/attention/1293229677",
+        "data_lancamento": "2017-04-21"
+      },
+      {
+        "titulo": "We Don't Talk Anymore (feat. Selena Gomez)",
+        "artistas": [
+          "Charlie Puth",
+          "Selena Gomez"
+        ],
+        "origem": "Estados Unidos",
+        "mercado_destaque": "global",
+        "youtube_link": "https://www.youtube.com/watch?v=3AtDnEC4zak",
+        "ano_lancamento": 2016,
+        "fonte_data": "https://music.apple.com/us/song/we-dont-talk-anymore-feat-selena-gomez/1031416185",
+        "data_lancamento": "2016-01-29"
+      },
+      {
+        "titulo": "Lembranças",
+        "artistas": [
+          "Hungria"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Q7Sg5K8y8nI",
+        "ano_lancamento": 2016,
+        "fonte_data": "https://music.apple.com/us/song/lembran%C3%A7as/1142965520",
+        "data_lancamento": "2016-09-02"
+      },
+      {
+        "titulo": "Coração de Aço",
+        "artistas": [
+          "Hungria"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=pdFLuRQd0wQ",
+        "ano_lancamento": 2017,
+        "fonte_data": "https://music.apple.com/us/album/cora%C3%A7%C3%A3o-de-a%C3%A7o-single/1261035256",
+        "data_lancamento": "2017-07-20"
+      },
+      {
+        "titulo": "Fica (feat. Matheus & Kauan)",
+        "artistas": [
+          "ANAVITÓRIA",
+          "Matheus & Kauan"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=-QdZ2VtOkhc",
+        "ano_lancamento": 2017,
+        "fonte_data": "https://music.apple.com/us/album/fica-feat-matheus-kauan-single/1445037567",
+        "data_lancamento": "2017-04-18"
+      },
+      {
+        "titulo": "Ainda Bem",
+        "artistas": [
+          "Marisa Monte"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=t7M89YJAPhM",
+        "ano_lancamento": 2011,
+        "fonte_data": "https://music.apple.com/us/song/ainda-bem/1511643599",
+        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento."
+      },
+      {
+        "titulo": "SENTADÃO",
+        "artistas": [
+          "PEDRO SAMPAIO",
+          "Felipe Original",
+          "JS o Mão de Ouro"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=xHhQ9nVKra0",
+        "ano_lancamento": 2019,
+        "fonte_data": "https://music.apple.com/pl/album/sentad%C3%A3o-single/1485751754",
+        "data_lancamento": "2019-11-22"
+      },
+      {
+        "titulo": "Ouvi Dizer",
+        "artistas": [
+          "Melim"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=vaXCSYva2FM",
+        "ano_lancamento": 2018,
+        "fonte_data": "https://open.spotify.com/intl-pt/track/1qCLx3nX25NuhfPjM5E1qV",
+        "observacao": "Ano 2018 confirmado pelo catálogo Spotify e pelo vídeo oficial da Universal Music; sem dia/mês por divergência entre páginas de catálogo."
+      },
+      {
+        "titulo": "31/12",
+        "artistas": [
+          "Jorge & Mateus"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Uv7oK2r-yyE",
+        "ano_lancamento": 2015,
+        "data_lancamento": "2015-03-16",
+        "fonte_data": "https://music.apple.com/gr/song/31-12/971393830"
+      }
+    ]
+  }
+}
