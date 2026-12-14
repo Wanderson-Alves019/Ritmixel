@@ -300,6 +300,26 @@
         <div id="profile-modal-content"></div>
       </section>
     </div>
+    <div class="profile-modal-backdrop cassettes-backdrop" id="cassettes-modal" hidden>
+      <section class="profile-modal cassettes-modal" role="dialog" aria-modal="true" aria-labelledby="cassettes-modal-title" aria-describedby="cassettes-description">
+        <button class="profile-modal-close" id="cassettes-modal-close" type="button" aria-label="Fechar fitas cassetes">×</button>
+        <span class="section-kicker">REBOBINE A MEMÓRIA</span>
+        <h2 id="cassettes-modal-title">Fitas cassetes</h2>
+        <p class="cassettes-description" id="cassettes-description">Escolha um ano para ver as músicas. Favoritos são salvos no seu perfil Ritmixel.</p>
+        <div class="cassettes-year-picker" id="cassettes-year-picker" role="group" aria-label="Selecionar ano das fitas"></div>
+        <section class="cassettes-feature" aria-label="Grupo selecionado">
+          <img id="cassettes-cover" src="./assets/cassettes/2026.png" alt="" />
+          <div class="cassettes-feature-copy">
+            <h3 id="cassettes-year-title">Fitas de 2026</h3>
+            <p id="cassettes-year-summary">Carregando músicas…</p>
+            <button class="cassettes-play-year" id="cassettes-play-year" type="button" data-cassette-play-year="" disabled>▶ Reproduzir ano</button>
+          </div>
+        </section>
+        <p class="cassettes-status" id="cassettes-status" role="status" aria-live="polite">Carregando as músicas das fitas…</p>
+        <div class="cassette-track-list" id="cassettes-track-list"></div>
+      </section>
+    </div>
+    <button class="cassettes-open-button" id="cassettes-open-button" type="button" aria-haspopup="dialog" aria-controls="cassettes-modal" aria-expanded="false"><span class="cassettes-open-icon" aria-hidden="true">▣</span><span>Fitas cassetes</span></button>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
     <script type="module" src="./js/app.js"></script>
