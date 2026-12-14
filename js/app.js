@@ -1276,7 +1276,7 @@ elements.favoriteGenreForm.addEventListener('submit', async (event) => {
     }
   } catch (error) {
     const message = error.code === 'permission-denied'
-      ? 'Não foi possível salvar: as regras Firestore locais precisam ser publicadas para permitir essa gravação.'
+      ? `O Firestore recusou a alteração. Confira se authUserIndex/${userId} aponta para ${profile?.ritmixelId} e se users/${profile?.ritmixelId} contém esse mesmo ritmixelId. Se os dois valores coincidirem, confira se as regras atualizadas estão publicadas no projeto cavaleiro-1812e.`
       : error.message || 'Não foi possível salvar sua preferência agora.';
     elements.favoriteGenreStatus.textContent = message;
     showToast(message, true);
