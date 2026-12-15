@@ -557,7 +557,7 @@ function renderQueue() {
     const thumbnail = entry.thumbnail
       ? `<img src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy" />`
       : '<span aria-hidden="true">♫</span>';
-    return `<div class="queue-item${active ? ' is-current' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
+    return `<div class="queue-item${active ? ' is-current' : ''}${isFavorited ? ' is-favorited' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
       <span class="queue-position">${String(index + 1).padStart(2, '0')}</span>
       <span class="queue-thumb">${thumbnail}</span>
       <button class="queue-track" type="button" data-action="play-entry" aria-current="${active ? 'true' : 'false'}" aria-label="${active ? 'Tocando agora: ' : 'Tocar '}${escapeHtml(title)}${isFavorited ? ' — está nos Favoritos' : ''}">
