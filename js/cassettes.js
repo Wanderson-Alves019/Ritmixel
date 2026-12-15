@@ -29,6 +29,11 @@ export function getCassetteYears(catalog = {}) {
     .sort((left, right) => yearSortValue(right) - yearSortValue(left) || left.localeCompare(right, 'pt-BR'));
 }
 
+export function getCassetteComingYear(date = new Date()) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime()) || date.getMonth() !== 11) return '';
+  return String(date.getFullYear() + 1);
+}
+
 export function buildCassetteQueue(tracks = [], { createId, now = Date.now } = {}) {
   if (!Array.isArray(tracks)) return [];
   const makeId = createId || (() => globalThis.crypto?.randomUUID?.() || `${now()}-${Math.random().toString(36).slice(2, 9)}`);
@@ -53,4 +58,4 @@ export function buildCassetteQueue(tracks = [], { createId, now = Date.now } = {
       addedAt: now(),
     }];
   });
-      }
+}
