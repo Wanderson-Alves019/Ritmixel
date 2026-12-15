@@ -70,6 +70,13 @@ const elements = {
   searchUserId: $('#search-user-id'),
   friendList: $('#friend-list'),
   socialStatus: $('#social-status'),
+  friendsNav: $('.friends-nav'),
+  friendsModal: $('#friends-modal'),
+  friendsModalClose: $('#friends-modal-close'),
+  friendsLoginNotice: $('#friends-login-notice'),
+  friendsLoginMessage: $('#friends-login-message'),
+  friendsLoginAction: $('#friends-login-action'),
+  friendsSocialContent: $('#friends-social-content'),
   notificationList: $('#notification-list'),
   notificationCount: $('#notification-count'),
   notificationModal: $('#notifications-modal'),
@@ -420,7 +427,7 @@ function closeProfileModal() {
   document.body.classList.remove('modal-open');
 }
 
-async function showProfileByShortId(shortId) {
+async function showProfileByShortId(shortId, beforeOpen = null) {
   const found = await getPublicProfile(shortId);
   if (!found) throw new Error('Não encontramos um perfil com esse ID.');
   let playlists = [];
@@ -433,6 +440,7 @@ async function showProfileByShortId(shortId) {
       playlists = [...ownPublic.filter((playlist) => playlist.visibility === 'public'), ...savedPublic];
     } catch (error) { console.warn('Não foi possível carregar playlists públicas.', error); }
   }
+  beforeOpen?.();
   openProfileModal(found, playlists);
 }
 
@@ -480,6 +488,14 @@ function renderProfile() {
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
   // O índice authUserIndex e o perfil precisam existir antes das ações Firestore.
   elements.profileTools.hidden = !profileLoaded;
+  elements.friendsSocialContent.hidden = !profileLoaded;
+  elements.friendsLoginNotice.hidden = profileLoaded;
+  elements.friendsLoginMessage.textContent = !isLoggedIn
+    ? 'Entre com Google para adicionar amigos e consultar perfis.'
+    : profileLoadError
+      ? 'Não foi possível carregar seu perfil para abrir os recursos sociais.'
+      : 'Carregando seu perfil para liberar os recursos sociais…';
+  elements.friendsLoginAction.hidden = isLoggedIn;
   elements.listeningCard.hidden = !isLoggedIn;
   elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
@@ -1299,6 +1315,7 @@ elements.authAction.addEventListener('click', async () => {
 
 elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
 elements.profileLogin.addEventListener('click', () => elements.authAction.click());
+elements.friendsLoginAction.addEventListener('click', () => elements.authAction.click());
 
 elements.avatarPicker.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-avatar]');
@@ -1338,7 +1355,7 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
   const shortId = elements.searchUserId.value.trim().toUpperCase();
   elements.socialStatus.textContent = 'Buscando perfil…';
   try {
-    await showProfileByShortId(shortId);
+    await showProfileByShortId(shortId, closeFriendsModal);
     elements.socialStatus.textContent = '';
   } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
 });
@@ -1346,7 +1363,7 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
 elements.friendList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-view-profile]');
   if (!button || !button.dataset.viewProfile) return;
-  void showProfileByShortId(button.dataset.viewProfile).catch((error) => showToast(error.message, true));
+  void showProfileByShortId(button.dataset.viewProfile, closeFriendsModal).catch((error) => showToast(error.message, true));
 });
 
 elements.notificationList.addEventListener('click', async (event) => {
@@ -1383,16 +1400,41 @@ function closeNotificationsModal() {
   elements.notificationsNav.focus();
 }
 
+function openFriendsModal() {
+  elements.friendsModal.hidden = false;
+  elements.friendsNav.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('modal-open');
+  elements.friendsModalClose.focus();
+}
+
+function closeFriendsModal() {
+  elements.friendsModal.hidden = true;
+  elements.friendsNav.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('modal-open');
+  elements.friendsNav.focus();
+}
+
 elements.notificationsNav.addEventListener('click', (event) => {
   event.preventDefault();
   openNotificationsModal();
+});
+elements.friendsNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openFriendsModal();
 });
 elements.notificationModalClose.addEventListener('click', closeNotificationsModal);
 elements.notificationModal.addEventListener('click', (event) => {
   if (event.target === elements.notificationModal) closeNotificationsModal();
 });
+elements.friendsModalClose.addEventListener('click', closeFriendsModal);
+elements.friendsModal.addEventListener('click', (event) => {
+  if (event.target === elements.friendsModal) closeFriendsModal();
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 
 elements.profileModalClose.addEventListener('click', closeProfileModal);
