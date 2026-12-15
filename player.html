@@ -29,6 +29,7 @@
           <a class="nav-link" href="#queue-section">Sua fila</a>
           <a class="nav-link" href="#profile-section">Perfil</a>
           <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
+          <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
         </nav>
 
         <span id="auth-action-home" hidden></span>
@@ -197,19 +198,6 @@
               <div class="avatar-picker" id="avatar-picker" role="group" aria-label="Escolher avatar"></div>
               <p class="tool-status" id="avatar-status" role="status" aria-live="polite"></p>
             </section>
-            <section class="profile-tool-card" aria-labelledby="friends-title">
-              <h3 id="friends-title">Amigos e perfis</h3>
-              <form class="id-search-form" id="friend-form">
-                <label for="friend-id">Enviar solicitação de amizade</label>
-                <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Ex.: RIT-ABC234" maxlength="10" /><button type="submit">Solicitar</button></div>
-              </form>
-              <form class="id-search-form" id="profile-search-form">
-                <label for="search-user-id">Ver perfil por ID</label>
-                <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
-              </form>
-              <div class="friend-list" id="friend-list"></div>
-              <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
-            </section>
           </div>
 
           <form class="favorite-genre-form" id="favorite-genre-form" hidden>
@@ -247,6 +235,31 @@
         <h2 id="notifications-title">Notificações</h2>
         <p id="notifications-description">Solicitações de amizade e respostas aparecem aqui.</p>
         <div class="notification-list" id="notification-list"><p class="notification-empty">Entre com Google para ver suas notificações.</p></div>
+      </section>
+    </div>
+
+    <div class="profile-modal-backdrop" id="friends-modal" hidden>
+      <section class="notification-modal friends-modal panel" id="friends-section" role="dialog" aria-modal="true" aria-labelledby="friends-modal-title" aria-describedby="friends-modal-description">
+        <button class="profile-modal-close" id="friends-modal-close" type="button" aria-label="Fechar Amigos e perfis">×</button>
+        <span class="section-kicker">CONECTE SUA FREQUÊNCIA</span>
+        <h2 id="friends-modal-title">Amigos e perfis</h2>
+        <p id="friends-modal-description">Encontre pessoas pelo ID Ritmixel, envie solicitações e visite perfis.</p>
+        <div class="friends-login-notice" id="friends-login-notice">
+          <p id="friends-login-message">Entre com Google para adicionar amigos e consultar perfis.</p>
+          <button class="friends-login-action" id="friends-login-action" type="button">Entrar com Google</button>
+        </div>
+        <section class="profile-tool-card friends-social-content" id="friends-social-content" hidden aria-label="Buscar perfis e amigos">
+          <form class="id-search-form" id="friend-form">
+            <label for="friend-id">Enviar solicitação de amizade</label>
+            <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Ex.: RIT-ABC234" maxlength="10" /><button type="submit">Solicitar</button></div>
+          </form>
+          <form class="id-search-form" id="profile-search-form">
+            <label for="search-user-id">Ver perfil por ID</label>
+            <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
+          </form>
+          <div class="friend-list" id="friend-list"></div>
+          <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
+        </section>
       </section>
     </div>
 
