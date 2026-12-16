@@ -1156,3 +1156,25 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 700px) {
   .notifications-nav { margin-right: 12px; }
 }
+
+@media (min-width: 951px) {
+  .artist-column { position: relative; display: block; min-height: 0; padding: 0; }
+  .artist-panel { position: absolute; inset: 243px 0 100px; display: block; width: auto; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
+  .artist-panel-top { position: absolute; z-index: 2; top: 20px; right: 22px; left: 22px; margin: 0; color: #fff; text-shadow: 0 1px 9px rgba(0,0,0,.8); }
+  .artist-panel-top .section-kicker, .artist-sparkle { color: #fff; text-shadow: 0 1px 9px rgba(0,0,0,.8); }
+  .artist-panel .artist-frame { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; background: #11152b; }
+  .artist-panel .artist-frame img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center 68%; }
+  .artist-panel .artist-frame-shade { background: linear-gradient(180deg,rgba(8,9,24,.48) 0%,rgba(8,9,24,.08) 28%,rgba(8,9,24,.12) 53%,rgba(8,9,24,.82) 100%); }
+  .artist-info { position: absolute; z-index: 2; right: 22px; bottom: 64px; left: 22px; padding: 0; color: #fff; text-shadow: 0 1px 9px rgba(0,0,0,.78); }
+  .artist-info .artist-indicator { color: rgba(255,255,255,.88); }
+  .artist-info h2 { margin: 8px 0 5px; color: #fff; font-size: clamp(17px,1.45vw,22px); line-height: 1.2; overflow-wrap: anywhere; }
+  .artist-info p { color: rgba(255,255,255,.82); font-size: clamp(11px,.85vw,13px); line-height: 1.5; }
+  .artist-panel .artist-bottom { position: absolute; z-index: 2; bottom: 18px; left: 22px; display: flex; gap: 8px; margin: 0; padding: 0; border: 0; color: rgba(255,255,255,.78); text-shadow: 0 1px 7px rgba(0,0,0,.85); }
+  .artist-panel .gif-label { z-index: 2; right: 22px; bottom: 18px; left: auto; width: auto; font-size: 7px; }
+}
+
+@media (min-width: 951px) and (max-width: 1199px) {
+  .artist-panel { top: 237px; bottom: 95px; }
+  .artist-panel .artist-bottom { display: none; }
+  .artist-info { bottom: 44px; }
+}
