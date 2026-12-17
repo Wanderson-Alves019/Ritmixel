@@ -1160,7 +1160,7 @@ body.modal-open { overflow: hidden; }
 
 @media (min-width: 951px) {
   .artist-column { position: relative; display: block; min-height: 0; padding: 0; }
-  .artist-panel { position: absolute; inset: 243px 0 0; display: block; width: auto; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
+  .artist-panel { position: absolute; inset: 171px 0 0; display: block; width: auto; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
   .artist-panel-top { position: absolute; z-index: 2; top: 20px; right: 22px; left: 22px; margin: 0; color: #fff; text-shadow: 0 1px 9px rgba(0,0,0,.8); }
   .artist-panel-top .section-kicker, .artist-sparkle { color: #fff; text-shadow: 0 1px 9px rgba(0,0,0,.8); }
   .artist-panel-heading { display: grid; justify-items: start; gap: 10px; }
@@ -1181,7 +1181,7 @@ body.modal-open { overflow: hidden; }
 }
 
 @media (min-width: 951px) and (max-width: 1199px) {
-  .artist-panel { top: 237px; bottom: 0; }
+  .artist-panel { top: 164px; bottom: 0; }
   .artist-panel .artist-bottom { display: none; }
   .artist-info { bottom: 44px; }
 }
