@@ -106,14 +106,19 @@
           </article>
 
           <aside class="artist-column" aria-label="Visual da estação">
-            <article class="artist-panel panel">
-              <div class="artist-panel-top">
-                <div class="artist-panel-heading">
-                  <span class="artist-listening-summary" id="artist-listening-summary" hidden><span class="artist-listening-icon" aria-hidden="true">◷</span><span class="artist-listening-copy"><small>MINUTOS TOCADOS</small><strong id="artist-listening-total">0 min</strong></span></span>
-                  <span class="section-kicker">NA SUA FREQUÊNCIA</span>
-                </div>
-                <span class="artist-sparkle" aria-hidden="true">✳</span>
+            <section class="listening-card" id="listening-card" aria-labelledby="listening-title" hidden>
+              <div class="listening-card-heading">
+                <div class="listening-title-group"><span class="listening-icon" aria-hidden="true">◷</span><div><span class="section-kicker">SEU TEMPO NO RITMIXEL</span><h3 id="listening-title">Minutos tocados</h3></div></div>
+                <span class="listening-live-indicator"><span class="listening-dot" id="listening-dot"></span>Ao vivo</span>
               </div>
+              <div class="listening-summary">
+                <div class="listening-stat"><span>Reprodução atual</span><strong id="listening-current">0 min</strong></div>
+                <div class="listening-stat listening-stat-total"><span>Total acumulado</span><strong id="listening-total">0 min</strong></div>
+              </div>
+              <div class="listening-years-block"><h4>Por ano</h4><div class="listening-years" id="listening-years"><p>Nenhum minuto acumulado ainda.</p></div></div>
+            </section>
+            <article class="artist-panel panel">
+              <div class="artist-panel-top"><span class="section-kicker">NA SUA FREQUÊNCIA</span><span class="artist-sparkle" aria-hidden="true">✳</span></div>
               <div class="artist-frame" id="artist-frame">
                 <img id="artist-gif" src="./assets/padrao.gif" alt="Animação padrão do Ritmixel" />
                 <div class="artist-frame-shade"></div>
@@ -144,17 +149,6 @@
           <div class="queue-list" id="queue-list" aria-live="off">
             <div class="queue-empty" id="queue-empty"><img class="queue-empty-art" id="queue-empty-art" src="./assets/cade-a-musica.webp" alt="Arte Cadê a música?" loading="lazy" /><span class="queue-empty-copy"><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e comece sua próxima sequência.</small></span></div>
           </div>
-          <section class="listening-card" id="listening-card" aria-labelledby="listening-title" hidden>
-            <div class="listening-card-heading">
-              <div class="listening-title-group"><span class="listening-icon" aria-hidden="true">◷</span><div><span class="section-kicker">SEU TEMPO NO RITMIXEL</span><h3 id="listening-title">Minutos tocados</h3></div></div>
-              <span class="listening-live-indicator"><span class="listening-dot" id="listening-dot"></span>Ao vivo</span>
-            </div>
-            <div class="listening-summary">
-              <div class="listening-stat"><span>Reprodução atual</span><strong id="listening-current">0 min</strong></div>
-              <div class="listening-stat listening-stat-total"><span>Total acumulado</span><strong id="listening-total">0 min</strong></div>
-            </div>
-            <div class="listening-years-block"><h4>Por ano</h4><div class="listening-years" id="listening-years"><p>Nenhum minuto acumulado ainda.</p></div></div>
-          </section>
           <div class="queue-footer"><span><span class="secure-dot"></span> Sua fila fica salva neste navegador</span><span id="queue-storage">0 faixas adicionadas</span></div>
         </section>
 
