@@ -107,7 +107,6 @@ const elements = {
   listeningCard: $('#listening-card'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
-  listeningYears: $('#listening-years'),
   listeningDot: $('#listening-dot'),
   profileName: $('#profile-name'),
   profileEmail: $('#profile-email'),
@@ -347,10 +346,6 @@ function renderListeningStats() {
   const unsyncedActiveSeconds = listeningStartedAt ? Math.floor((Date.now() - listeningLastSyncAt) / 1000) : 0;
   elements.listeningTotal.textContent = formatMinutes(savedTotal + listeningSavedPending + unsyncedActiveSeconds);
   elements.listeningDot.classList.toggle('is-active', Boolean(listeningStartedAt));
-  const byYear = { ...(profile?.listenSecondsByYear || {}) };
-  if (unsyncedActiveSeconds) byYear[String(listeningYear)] = (Number(byYear[String(listeningYear)]) || 0) + unsyncedActiveSeconds;
-  const years = Object.keys(byYear).sort((a, b) => Number(b) - Number(a));
-  elements.listeningYears.innerHTML = years.length ? years.map((year) => `<span class="listening-year"><strong>${escapeHtml(year)}</strong> · ${formatMinutes(Number(byYear[year]) || 0)}</span>`).join('') : '<p>Nenhum minuto acumulado ainda.</p>';
 }
 
 async function flushListeningSeconds() {
