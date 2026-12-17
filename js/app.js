@@ -107,8 +107,6 @@ const elements = {
   listeningCard: $('#listening-card'),
   listeningCurrent: $('#listening-current'),
   listeningTotal: $('#listening-total'),
-  artistListeningSummary: $('#artist-listening-summary'),
-  artistListeningTotal: $('#artist-listening-total'),
   listeningYears: $('#listening-years'),
   listeningDot: $('#listening-dot'),
   profileName: $('#profile-name'),
@@ -347,10 +345,7 @@ function renderListeningStats() {
   const savedTotal = Number(profile?.listenTotalSeconds) || 0;
   elements.listeningCurrent.textContent = formatMinutes(activeSeconds);
   const unsyncedActiveSeconds = listeningStartedAt ? Math.floor((Date.now() - listeningLastSyncAt) / 1000) : 0;
-  const totalSeconds = savedTotal + listeningSavedPending + unsyncedActiveSeconds;
-  const totalMinutes = formatMinutes(totalSeconds);
-  elements.listeningTotal.textContent = totalMinutes;
-  if (elements.artistListeningTotal) elements.artistListeningTotal.textContent = totalMinutes;
+  elements.listeningTotal.textContent = formatMinutes(savedTotal + listeningSavedPending + unsyncedActiveSeconds);
   elements.listeningDot.classList.toggle('is-active', Boolean(listeningStartedAt));
   const byYear = { ...(profile?.listenSecondsByYear || {}) };
   if (unsyncedActiveSeconds) byYear[String(listeningYear)] = (Number(byYear[String(listeningYear)]) || 0) + unsyncedActiveSeconds;
@@ -502,7 +497,6 @@ function renderProfile() {
       : 'Carregando seu perfil para liberar os recursos sociais…';
   elements.friendsLoginAction.hidden = isLoggedIn;
   elements.listeningCard.hidden = !isLoggedIn;
-  if (elements.artistListeningSummary) elements.artistListeningSummary.hidden = !isLoggedIn;
   elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
     elements.profileBadges.innerHTML = profile
