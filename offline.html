@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090d1c" />
+    <title>Sem conexão · Ritmixel</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #f2f0ff; background: #090d1c; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+      * { box-sizing: border-box; }
+      body { display: grid; min-width: 320px; min-height: 100vh; min-height: 100dvh; place-items: center; margin: 0; padding: 24px; background: radial-gradient(ellipse at 50% 0%, #1b2143, #090d1c 68%); }
+      main { width: min(100%, 510px); padding: clamp(26px, 7vw, 46px); border: 1px solid rgba(193,177,255,.17); border-radius: 24px; background: rgba(18,23,43,.88); box-shadow: 0 28px 90px rgba(0,0,0,.4); text-align: center; }
+      .brand { display: inline-flex; align-items: center; gap: 11px; margin-bottom: 32px; color: #f2f0ff; font-size: 22px; font-weight: 800; letter-spacing: -.06em; }
+      .mark { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(193,177,255,.35); border-radius: 14px; background: linear-gradient(145deg,#9b7aff,#5942b9); color: white; font-size: 23px; box-shadow: 0 0 28px rgba(139,108,255,.24); }
+      .eyebrow { margin: 0 0 11px; color: #c8b5ff; font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+      h1 { margin: 0; font-size: clamp(28px,7vw,38px); line-height: 1.12; letter-spacing: -.055em; }
+      .description { margin: 14px 0 0; color: #aab0c8; font-size: 14px; line-height: 1.65; }
+      .status { min-height: 24px; margin: 20px 0 0; color: #c9baff; font-size: 12px; line-height: 1.5; }
+      .actions { display: grid; gap: 10px; margin-top: 22px; }
+      button, .secondary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+      button { border: 1px solid rgba(216,200,255,.25); background: linear-gradient(135deg,#9a7bff,#7552e7); color: white; }
+      button:hover { filter: brightness(1.08); }
+      .secondary { border: 1px solid rgba(193,177,255,.18); color: #c8b5ff; }
+      button:focus-visible, a:focus-visible { outline: 2px solid #c8b5ff; outline-offset: 3px; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="./index.html" aria-label="Ritmixel, início"><span class="mark" aria-hidden="true">R</span><span>ritmixel</span></a>
+      <p class="eyebrow">SUA SALA MUSICAL</p>
+      <h1>Você está sem conexão.</h1>
+      <p class="description">O Ritmixel não conseguiu carregar esta página porque parece que a internet caiu. Quando a conexão voltar, tente novamente.</p>
+      <p class="status" id="offline-status" role="status" aria-live="polite">Verifique sua conexão Wi-Fi ou de dados móveis.</p>
+      <div class="actions">
+        <button id="offline-retry" type="button">Tentar novamente</button>
+        <a class="secondary" href="./player.html">Voltar ao player</a>
+      </div>
+    </main>
+    <script>
+      const status = document.querySelector('#offline-status');
+      const retry = document.querySelector('#offline-retry');
+      retry.addEventListener('click', () => {
+        if (navigator.onLine) {
+          status.textContent = 'Conexão detectada. Abrindo o Ritmixel…';
+          location.replace('./player.html');
+        } else {
+          status.textContent = 'Ainda sem conexão. Confira o Wi-Fi ou os dados móveis e tente novamente.';
+        }
+      });
+      window.addEventListener('online', () => {
+        status.textContent = 'Conexão restabelecida. Toque em “Tentar novamente” para continuar.';
+      });
+    </script>
+  </body>
+</html>
