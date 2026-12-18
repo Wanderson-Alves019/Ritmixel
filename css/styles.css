@@ -1304,3 +1304,23 @@ body.modal-open { overflow: hidden; }
   .top-nav .notification-badge { margin-left: auto; }
   body.mobile-sidebar-open { overflow: hidden; }
 }
+
+
+/* O cabeçalho fixo mantém o acesso à navegação disponível até o fim da página no celular. */
+@media (max-width: 700px) {
+  .topbar {
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    padding-inline: max(12px, calc((100vw - min(100vw - 30px, 520px)) / 2 + 6px));
+  }
+  .app-shell > main { padding-top: 72px; }
+}
+
+@media (max-width: 390px) {
+  .topbar { padding-inline: 13px; }
+}
