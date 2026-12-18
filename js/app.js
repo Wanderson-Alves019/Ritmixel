@@ -51,6 +51,7 @@ const elements = {
   duration: $('#duration-time'),
   volume: $('#volume-range'),
   youtubeFrame: $('#youtube-frame'),
+  playerBackdropLayers: [...document.querySelectorAll('.player-backdrop-layer')],
   authAction: $('#auth-action'),
   authLabel: $('#auth-label'),
   authActionHome: $('#auth-action-home'),
@@ -148,6 +149,8 @@ let badgeCatalog = [];
 let idleArtworkVisible = true;
 let lastArtistTrackKey = '';
 let artistVisualTimer;
+let playerBackdropVideoId = '';
+let playerBackdropRequest = 0;
 let ownedPlaylists = [];
 let savedPlaylists = [];
 let selectedRitmixelPlaylistId = 'favorites';
@@ -946,10 +949,87 @@ function setArtistVisual(searchableValues, detectedArtist = '', animate = false)
   }, 600);
 }
 
+function sampleThumbnailPalette(image) {
+  const defaults = ['139, 108, 255', '82, 132, 213'];
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 10;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return defaults;
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const regions = Array.from({ length: 2 }, () => ({ red: 0, green: 0, blue: 0, weight: 0 }));
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        const index = (y * canvas.width + x) * 4;
+        if (pixels[index + 3] < 80) continue;
+        const red = pixels[index];
+        const green = pixels[index + 1];
+        const blue = pixels[index + 2];
+        const highest = Math.max(red, green, blue);
+        const lowest = Math.min(red, green, blue);
+        const saturation = highest ? (highest - lowest) / highest : 0;
+        const weight = 0.35 + saturation;
+        const region = regions[x < canvas.width / 2 ? 0 : 1];
+        region.red += red * weight;
+        region.green += green * weight;
+        region.blue += blue * weight;
+        region.weight += weight;
+      }
+    }
+    return regions.map((region, index) => region.weight
+      ? [region.red, region.green, region.blue].map((value) => Math.round(value / region.weight)).join(', ')
+      : defaults[index]);
+  } catch {
+    return defaults;
+  }
+}
+
+function setPlayerBackdrop(videoId = '') {
+  const layers = elements.playerBackdropLayers;
+  if (!layers.length) return;
+  const safeVideoId = typeof videoId === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(videoId) ? videoId : '';
+  if (safeVideoId === playerBackdropVideoId) return;
+  playerBackdropVideoId = safeVideoId;
+  const requestId = ++playerBackdropRequest;
+  if (!safeVideoId) {
+    layers.forEach((layer) => {
+      layer.classList.remove('is-visible');
+      layer.style.backgroundImage = '';
+    });
+    return;
+  }
+
+  const thumbnailUrl = `https://i.ytimg.com/vi/${safeVideoId}/hqdefault.jpg`;
+  const currentLayer = layers.find((layer) => layer.classList.contains('is-visible'));
+  const nextLayer = layers.find((layer) => layer !== currentLayer) || layers[0];
+  const thumbnail = new Image();
+  thumbnail.crossOrigin = 'anonymous';
+  thumbnail.onload = () => {
+    if (requestId !== playerBackdropRequest) return;
+    const [firstColor, secondColor] = sampleThumbnailPalette(thumbnail);
+    nextLayer.style.backgroundImage = `radial-gradient(ellipse at 17% 18%, rgba(${firstColor}, .48), transparent 54%), radial-gradient(ellipse at 83% 62%, rgba(${secondColor}, .38), transparent 48%)`;
+    window.requestAnimationFrame(() => {
+      if (requestId !== playerBackdropRequest) return;
+      nextLayer.classList.add('is-visible');
+      currentLayer?.classList.remove('is-visible');
+    });
+  };
+  thumbnail.onerror = () => {
+    if (requestId !== playerBackdropRequest) return;
+    nextLayer.style.backgroundImage = 'radial-gradient(ellipse at 17% 18%, rgba(139, 108, 255, .42), transparent 54%), radial-gradient(ellipse at 83% 62%, rgba(82, 132, 213, .32), transparent 48%)';
+    nextLayer.classList.add('is-visible');
+    currentLayer?.classList.remove('is-visible');
+  };
+  thumbnail.src = thumbnailUrl;
+}
+
 function updateNowPlaying(entry, videoData = {}) {
   if (!entry) return;
   const title = videoData.title || entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
   const author = videoData.author || entry.artist || '';
+  setPlayerBackdrop(videoData.video_id || (entry.kind === 'video' ? entry.videoId : ''));
   let queueChanged = false;
   if (entry.kind === 'video' && videoData.title && entry.title !== videoData.title) {
     entry.title = videoData.title;
@@ -1031,6 +1111,7 @@ async function ensurePlayer() {
       };
       showToast(messages[code] || 'O YouTube não conseguiu reproduzir este conteúdo.', true);
       setPlayerStatus('NÃO FOI POSSÍVEL REPRODUZIR');
+      setPlayerBackdrop('');
       setIdleArtworkVisible(true);
     },
   });
@@ -1181,6 +1262,7 @@ function removeEntry(queueId) {
       elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
       elements.seek.value = '0';
       setIdleArtworkVisible(true);
+      setPlayerBackdrop('');
       setArtistVisual([], '');
       setPlayerStatus('PRONTO PARA SINTONIZAR');
     }
@@ -1241,6 +1323,7 @@ elements.clearQueue.addEventListener('click', () => {
   elements.currentTime.textContent = '0:00';
   elements.duration.textContent = '0:00';
   setIdleArtworkVisible(true);
+  setPlayerBackdrop('');
   setArtistVisual([], '');
   setPlayerStatus('PRONTO PARA SINTONIZAR');
   renderQueue();
