@@ -1308,7 +1308,7 @@ body.modal-open { overflow: hidden; }
 
 /* O cabeçalho fixo mantém o acesso à navegação disponível até o fim da página no celular. */
 @media (max-width: 700px) {
-  .topbar {
+  .app-shell > .topbar {
     position: fixed;
     z-index: 30;
     top: 0;
@@ -1322,5 +1322,49 @@ body.modal-open { overflow: hidden; }
 }
 
 @media (max-width: 390px) {
-  .topbar { padding-inline: 13px; }
+  .app-shell > .topbar { padding-inline: 13px; }
+}
+
+
+/* Aviso de conectividade compartilhado por todas as páginas do Ritmixel. */
+.connection-banner {
+  position: fixed;
+  z-index: 45;
+  top: calc(98px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  display: flex;
+  width: min(calc(100vw - 32px), 600px);
+  min-height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border: 1px solid rgba(255, 182, 116, .35);
+  border-radius: 14px;
+  background: rgba(34, 25, 34, .97);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .38);
+  color: #fff0dc;
+  font-size: 12px;
+  line-height: 1.5;
+  transform: translateX(-50%);
+  backdrop-filter: blur(18px);
+}
+.connection-banner[hidden] { display: none; }
+.connection-banner-icon {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  place-items: center;
+  border: 1px solid rgba(255, 196, 123, .35);
+  border-radius: 50%;
+  background: rgba(255, 171, 86, .14);
+  color: #ffc47b;
+  font-size: 15px;
+  font-weight: 800;
+}
+.connection-banner.is-online { border-color: rgba(140, 230, 192, .34); background: rgba(15, 37, 37, .97); color: #dcfff0; }
+.connection-banner.is-online .connection-banner-icon { border-color: rgba(140, 230, 192, .35); background: rgba(86, 199, 151, .14); color: #8ce6c0; }
+.connection-banner-message { min-width: 0; }
+@media (max-width: 700px) {
+  .connection-banner { top: calc(80px + env(safe-area-inset-top, 0px)); width: min(calc(100vw - 24px), 560px); padding: 11px 13px; font-size: 11px; }
 }
