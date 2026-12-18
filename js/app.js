@@ -71,6 +71,10 @@ const elements = {
   friendList: $('#friend-list'),
   socialStatus: $('#social-status'),
   friendsNav: $('.friends-nav'),
+  topNav: $('#top-nav'),
+  mobileMenuToggle: $('#mobile-menu-toggle'),
+  mobileMenuClose: $('#mobile-menu-close'),
+  mobileSidebarBackdrop: $('#mobile-sidebar-backdrop'),
   friendsModal: $('#friends-modal'),
   friendsModalClose: $('#friends-modal-close'),
   friendsLoginNotice: $('#friends-login-notice'),
@@ -1392,7 +1396,12 @@ function closeNotificationsModal() {
   elements.notificationModal.hidden = true;
   elements.notificationsNav.setAttribute('aria-expanded', 'false');
   document.body.classList.remove('modal-open');
-  elements.notificationsNav.focus();
+  restoreNavigationFocus(elements.notificationsNav);
+}
+
+function restoreNavigationFocus(navLink) {
+  if (window.matchMedia('(max-width: 700px)').matches) elements.mobileMenuToggle.focus();
+  else navLink.focus();
 }
 
 function openFriendsModal() {
@@ -1406,8 +1415,50 @@ function closeFriendsModal() {
   elements.friendsModal.hidden = true;
   elements.friendsNav.setAttribute('aria-expanded', 'false');
   document.body.classList.remove('modal-open');
-  elements.friendsNav.focus();
+  restoreNavigationFocus(elements.friendsNav);
 }
+
+function setMobileMenuOpen(isOpen, restoreFocus = false) {
+  const wasOpen = elements.mobileMenuToggle.getAttribute('aria-expanded') === 'true';
+  if (wasOpen === isOpen) return;
+  elements.mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+  elements.topNav.classList.toggle('is-open', isOpen);
+  elements.mobileSidebarBackdrop.hidden = !isOpen;
+  document.body.classList.toggle('mobile-sidebar-open', isOpen);
+  if (isOpen) elements.mobileMenuClose.focus({ preventScroll: true });
+  else if (restoreFocus) elements.mobileMenuToggle.focus({ preventScroll: true });
+}
+
+elements.mobileMenuToggle.addEventListener('click', () => {
+  setMobileMenuOpen(elements.mobileMenuToggle.getAttribute('aria-expanded') !== 'true');
+});
+elements.mobileMenuClose.addEventListener('click', () => setMobileMenuOpen(false, true));
+elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen(false, true));
+elements.topNav.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href]');
+  if (!link) return;
+  const opensDialog = link.matches('.notifications-nav, .friends-nav');
+  setMobileMenuOpen(false, !opensDialog);
+});
+elements.topNav.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab' || elements.mobileMenuToggle.getAttribute('aria-expanded') !== 'true') return;
+  const focusable = [...elements.topNav.querySelectorAll('button:not([disabled]), a[href]')];
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setMobileMenuOpen(false, true);
+});
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 700) setMobileMenuOpen(false);
+});
 
 elements.notificationsNav.addEventListener('click', (event) => {
   event.preventDefault();
