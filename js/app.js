@@ -951,7 +951,7 @@ function setArtistVisual(searchableValues, detectedArtist = '', animate = false)
 }
 
 function sampleThumbnailPalette(image) {
-  const defaults = ['139, 108, 255', '82, 132, 213'];
+  const defaults = ['219, 0, 201', '120, 0, 178'];
   try {
     const canvas = document.createElement('canvas');
     canvas.width = 16;
@@ -1019,7 +1019,7 @@ function setPlayerBackdrop(videoId = '') {
   };
   thumbnail.onerror = () => {
     if (requestId !== playerBackdropRequest) return;
-    nextLayer.style.backgroundImage = 'radial-gradient(ellipse at 17% 18%, rgba(139, 108, 255, .42), transparent 54%), radial-gradient(ellipse at 83% 62%, rgba(82, 132, 213, .32), transparent 48%)';
+    nextLayer.style.backgroundImage = 'radial-gradient(ellipse at 17% 18%, rgba(219, 0, 201, .42), transparent 54%), radial-gradient(ellipse at 83% 62%, rgba(120, 0, 178, .32), transparent 48%)';
     nextLayer.classList.add('is-visible');
     currentLayer?.classList.remove('is-visible');
   };
@@ -1348,7 +1348,7 @@ elements.seek.addEventListener('input', () => {
   const duration = player?.getDuration?.() || 0;
   const seconds = duration * Number(elements.seek.value) / 1000;
   elements.currentTime.textContent = formatTime(seconds);
-  if (duration) elements.seek.style.background = `linear-gradient(90deg, #8b6cff ${elements.seek.value / 10}%, #595376 ${elements.seek.value / 10}%)`;
+  if (duration) elements.seek.style.background = `linear-gradient(90deg, #db00c9 ${elements.seek.value / 10}%, #595376 ${elements.seek.value / 10}%)`;
 });
 elements.seek.addEventListener('change', () => {
   const player = getPlayer();
@@ -1836,7 +1836,7 @@ window.setInterval(() => {
     if (!isSeeking && duration > 0) {
       const position = Math.min(1000, Math.max(0, Math.round((current / duration) * 1000)));
       elements.seek.value = String(position);
-      elements.seek.style.background = `linear-gradient(90deg, #8b6cff ${position / 10}%, #595376 ${position / 10}%)`;
+      elements.seek.style.background = `linear-gradient(90deg, #db00c9 ${position / 10}%, #595376 ${position / 10}%)`;
     }
     elements.currentTime.textContent = formatTime(current);
     elements.duration.textContent = formatTime(duration);
