@@ -1,5 +1,5 @@
 import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, DEFAULT_AVATAR } from './firebase.js';
-import { loadMusicArtCatalog } from './music-art.js';
+import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -75,6 +75,7 @@ function showArtistArt(index) {
 
 async function startArtistRotation() {
   const catalog = await loadMusicArtCatalog();
+  applyBrandLogo(catalog);
   artistArts = (catalog.artists || []).filter((artist) => artist.image && artist.name);
   if (!artistArts.length) {
     frequencyCard.hidden = true;
