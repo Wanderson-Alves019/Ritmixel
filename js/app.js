@@ -2,7 +2,7 @@ import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, get
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
-import { DEFAULT_MUSIC_ARTWORK, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
+import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
@@ -164,6 +164,7 @@ const pendingCassetteFavoriteKeys = new Set();
 
 loadMusicArtCatalog().then((catalog) => {
   musicArtCatalog = catalog;
+  applyBrandLogo(catalog);
   if (elements.queueArtwork) elements.queueArtwork.src = catalog.queueArtwork;
   if (!idleArtworkVisible && activeEntry()) updateNowPlaying(activeEntry());
   return catalog;
