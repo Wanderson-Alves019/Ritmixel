@@ -1386,3 +1386,33 @@ body.modal-open { overflow: hidden; }
 .retrospective-canvas-wrap canvas { display:block; width:100%; height:auto; }
 .retrospective-note { margin:0; font-size:10px; }
 @media(max-width:700px){.retrospective-section{padding:17px}.retrospective-heading{align-items:start;flex-direction:column}.retrospective-actions{width:100%}.retrospective-actions select{flex:1}}
+
+/* Atalho flutuante para a retrospectiva anual. */
+.retrospective-float { position:fixed; z-index:25; right:24px; bottom:84px; display:inline-flex; align-items:center; gap:9px; min-height:48px; padding:0 16px; border:1px solid rgba(255,208,249,.38); border-radius:15px; background:linear-gradient(135deg,#34205b,#171329); color:#fff; font-size:12px; font-weight:800; box-shadow:0 12px 32px rgba(0,0,0,.38),0 0 24px rgba(219,0,201,.2); transition:transform .2s ease,border-color .2s ease,filter .2s ease; }
+.retrospective-float:hover { transform:translateY(-2px); filter:brightness(1.12); border-color:rgba(255,131,228,.75); }
+.retrospective-float-icon { display:grid; width:24px; height:24px; place-items:center; border-radius:8px; background:rgba(255,114,221,.18); color:#ff9be9; font-size:15px; }
+.retrospective-section { scroll-margin-top:108px; }
+.retrospective-heading { align-items:center; }
+.retrospective-actions select { min-width:90px; }
+.retrospective-download { min-height:44px; padding-inline:16px; }
+.retrospective-canvas-wrap { width:min(100%,450px); }
+@media (max-width:700px) {
+  .retrospective-float { right:14px; bottom:calc(70px + env(safe-area-inset-bottom,0px)); min-height:46px; padding-inline:12px; border-radius:14px; font-size:11px; }
+  .retrospective-section { scroll-margin-top:78px; padding:18px 14px; border-radius:16px; }
+  .retrospective-heading { align-items:stretch; gap:13px; }
+  .retrospective-heading h2 { font-size:22px; }
+  .retrospective-heading p { margin-bottom:0; font-size:11px; line-height:1.5; }
+  .retrospective-actions { display:grid; grid-template-columns:auto minmax(78px,1fr); gap:8px; }
+  .retrospective-actions label { align-self:center; }
+  .retrospective-actions select { width:100%; min-height:44px; }
+  .retrospective-download { grid-column:1 / -1; width:100%; min-height:46px; }
+  .retrospective-status { font-size:11px; line-height:1.45; }
+  .retrospective-canvas-wrap { margin:14px auto; border-radius:12px; }
+  .retrospective-note { font-size:9px; line-height:1.5; }
+}
+@media (max-width:380px) {
+  .retrospective-float { right:10px; min-height:44px; bottom:calc(66px + env(safe-area-inset-bottom,0px)); gap:7px; padding-inline:10px; font-size:10px; }
+  .retrospective-section { padding:15px 11px; }
+  .retrospective-heading h2 { font-size:20px; }
+}
+@media (prefers-reduced-motion:reduce) { .retrospective-float { transition:none; } }
