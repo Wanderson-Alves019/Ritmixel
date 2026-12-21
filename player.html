@@ -6,20 +6,24 @@
     <meta name="theme-color" content="#090d1c" />
     <meta name="description" content="Ritmixel Player — organize suas faixas e playlists públicas do YouTube." />
     <title>Ritmixel Player — entre no seu ritmo</title>
-    <link rel="icon" type="image/webp" href="./assets/ritmixel-logo.webp" />
+    <link rel="icon" type="image/webp" href="./assets/ritmixel-logo.webp" data-brand-logo />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body>
+    <div class="player-backdrop" aria-hidden="true">
+      <div class="player-backdrop-layer"></div>
+      <div class="player-backdrop-layer"></div>
+    </div>
     <div class="ambient ambient-one" aria-hidden="true"></div>
     <div class="ambient ambient-two" aria-hidden="true"></div>
 
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="./index.html" aria-label="Ritmixel, início">
-          <span class="brand-mark"><img src="./assets/ritmixel-logo.webp" alt="" decoding="async" /></span>
+          <span class="brand-mark"><img src="./assets/ritmixel-logo.webp" data-brand-logo alt="" decoding="async" /></span>
           <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
         </a>
 
@@ -30,7 +34,7 @@
         <nav class="top-nav" id="top-nav" aria-label="Navegação principal">
           <div class="mobile-sidebar-header">
             <a class="mobile-sidebar-brand" href="./index.html" aria-label="Ritmixel, início">
-              <span class="brand-mark"><img src="./assets/ritmixel-logo.webp" alt="" decoding="async" /></span>
+              <span class="brand-mark"><img src="./assets/ritmixel-logo.webp" data-brand-logo alt="" decoding="async" /></span>
               <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
             </a>
             <button class="mobile-sidebar-close" id="mobile-menu-close" type="button" aria-label="Fechar menu">×</button>
@@ -173,7 +177,7 @@
             <div class="profile-heading-actions">
               <button class="manage-playlists-button" id="manage-playlists-button" type="button" hidden>Minhas playlists</button>
               <div class="profile-account-slot" id="profile-account-slot"></div>
-              <img class="profile-brand" src="./assets/ritmixel-logo.webp" alt="Logo Ritmixel" loading="lazy" decoding="async" />
+              <img class="profile-brand" src="./assets/ritmixel-logo.webp" data-brand-logo alt="Logo Ritmixel" loading="lazy" decoding="async" />
             </div>
           </div>
 
