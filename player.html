@@ -43,7 +43,6 @@
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
           <a class="nav-link" href="#profile-section">Perfil</a>
-          <a class="nav-link" id="retrospective-nav" href="#retrospective-section">Retrospectiva</a>
           <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
           <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
         </nav>
@@ -241,10 +240,10 @@
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
         <section class="retrospective-section panel" id="retrospective-section" aria-labelledby="retrospective-title">
-          <div class="retrospective-heading"><div><span class="section-kicker">UM ANO NA SUA FREQUÊNCIA</span><h2 id="retrospective-title">Sua retrospectiva</h2><p>Minutos realmente ouvidos, vídeos reproduzidos e faixas que mais tocaram.</p></div>
+          <div class="retrospective-heading"><div><span class="section-kicker">UM ANO NA SUA FREQUÊNCIA</span><h2 id="retrospective-title">Sua retrospectiva</h2><p>Seu tempo de escuta, sua jornada no Ritmixel e as faixas que marcaram o ano.</p></div>
             <div class="retrospective-actions"><label for="retrospective-year">Ano</label><select id="retrospective-year" aria-label="Ano da retrospectiva"></select><button class="retrospective-download" id="retrospective-download" type="button">Salvar imagem PNG</button></div></div>
           <p class="retrospective-status" id="retrospective-status" role="status" aria-live="polite">Entre com Google para ver seus dados pessoais.</p>
-          <div class="retrospective-canvas-wrap"><canvas id="retrospective-canvas" width="900" height="1200" aria-label="Imagem da retrospectiva anual do Ritmixel"></canvas></div>
+          <div class="retrospective-canvas-wrap"><canvas id="retrospective-canvas" width="900" height="1400" aria-label="Imagem da retrospectiva anual do Ritmixel"></canvas></div>
           <p class="retrospective-note">As contagens e o ranking de vídeos são privados; minutos anuais seguem a visibilidade das estatísticas do perfil. Playlists não entram na contagem de vídeos.</p>
         </section>
         <footer class="site-footer"><a class="footer-brand" href="./index.html" aria-label="Ritmixel, início">ritmi<span>x</span>el</a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
@@ -356,6 +355,7 @@
         <div class="cassette-track-list" id="cassettes-track-list"></div>
       </section>
     </div>
+    <a class="retrospective-float" id="retrospective-nav" href="#retrospective-section" aria-label="Abrir sua retrospectiva anual"><span class="retrospective-float-icon" aria-hidden="true">✦</span><span>Minha retrospectiva</span></a>
     <button class="cassettes-open-button" id="cassettes-open-button" type="button" aria-haspopup="dialog" aria-controls="cassettes-modal" aria-expanded="false"><span class="cassettes-open-icon" aria-hidden="true">▣</span><span>Fitas cassetes</span></button>
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
