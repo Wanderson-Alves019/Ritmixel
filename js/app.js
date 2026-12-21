@@ -370,7 +370,7 @@ async function flushListeningSeconds() {
       await saveListeningSeconds(seconds, listeningYear);
       profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
       profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(listeningYear)]: (Number(profile.listenSecondsByYear?.[String(listeningYear)]) || 0) + seconds };
-      drawRetrospective({ year: listeningYear, minutes: Math.floor(profile.listenSecondsByYear[String(listeningYear)] / 60), ...retrospectiveStats });
+      drawRetrospective({ year: listeningYear, minutes: Math.floor(profile.listenSecondsByYear[String(listeningYear)] / 60), totalMinutes: Math.floor((Number(profile.listenTotalSeconds) || 0) / 60), ...retrospectiveStats });
     } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
   }
 }
@@ -395,7 +395,7 @@ async function stopListening() {
       await saveListeningSeconds(seconds, year);
       profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
       profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(year)]: (Number(profile.listenSecondsByYear?.[String(year)]) || 0) + seconds };
-      drawRetrospective({ year, minutes: Math.floor(profile.listenSecondsByYear[String(year)] / 60), ...retrospectiveStats });
+      drawRetrospective({ year, minutes: Math.floor(profile.listenSecondsByYear[String(year)] / 60), totalMinutes: Math.floor((Number(profile.listenTotalSeconds) || 0) / 60), ...retrospectiveStats });
       renderListeningStats();
     } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
   }
@@ -1769,7 +1769,10 @@ async function refreshRetrospective(year = Number(document.querySelector('#retro
   try {
     retrospectiveStats = await loadAnnualListeningStats(year);
     const minutes = Math.floor((Number(profile.listenSecondsByYear?.[String(year)]) || 0) / 60);
-    drawRetrospective({ year, minutes, ...retrospectiveStats });
+    const created = profileDate(profile.createdAt);
+    const memberDays = created ? Math.max(0, Math.floor((Date.now() - created.getTime()) / 86400000)) : 0;
+    const totalMinutes = Math.floor((Number(profile.listenTotalSeconds) || 0) / 60);
+    drawRetrospective({ year, minutes, totalMinutes, memberDays, displayName: profile.displayName || '', ...retrospectiveStats });
     if (status) status.textContent = `Retrospectiva de ${year} atualizada.`;
   } catch (error) { if (status) status.textContent = 'Não foi possível carregar os dados. Confira as regras Firestore.'; console.warn(error); }
 }
