@@ -376,6 +376,38 @@ export async function loadFriendProfiles() {
   return friends.filter(Boolean);
 }
 
+const listeningStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'listeningStats', String(year));
+
+export async function recordVideoPlayback(year, track) {
+  const user = getCurrentUser();
+  const listenYear = Number(year);
+  const videoId = String(track?.videoId || '');
+  if (!user) return;
+  if (!Number.isInteger(listenYear) || !/^[\w-]{6,20}$/.test(videoId)) throw new Error('Dados de reprodução inválidos.');
+  const ownerId = await getMyRitmixelId(user);
+  const ref = listeningStatsDoc(ownerId, listenYear);
+  await setDoc(ref, {
+    videoPlays: increment(1),
+    trackCounts: { [videoId]: increment(1) },
+    trackInfo: { [videoId]: { title: String(track.title || 'Vídeo do YouTube').slice(0, 160), artist: String(track.artist || '').slice(0, 120), url: `https://www.youtube.com/watch?v=${videoId}` } },
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function loadAnnualListeningStats(year = new Date().getFullYear()) {
+  const user = getCurrentUser();
+  if (!user) return { videoPlays: 0, tracks: [] };
+  const listenYear = Number(year);
+  if (!Number.isInteger(listenYear)) throw new Error('Ano inválido.');
+  const ownerId = await getMyRitmixelId(user);
+  const snapshot = await getDoc(listeningStatsDoc(ownerId, listenYear));
+  if (!snapshot.exists()) return { videoPlays: 0, tracks: [] };
+  const data = snapshot.data();
+  const tracks = Object.entries(data.trackCounts || {}).map(([videoId, count]) => ({ videoId, count: Number(count) || 0, ...(data.trackInfo?.[videoId] || {}) }))
+    .sort((a, b) => b.count - a.count).slice(0, 5);
+  return { videoPlays: Number(data.videoPlays) || 0, tracks };
+}
+
 export async function saveListeningSeconds(seconds, year = new Date().getFullYear()) {
   const user = getCurrentUser();
   const amount = Math.floor(Number(seconds));
