@@ -1,4 +1,5 @@
 {
+  "logo": "./assets/ritmixel-logo.webp",
   "queueArtwork": "./assets/cade-a-musica.webp",
   "defaultArtwork": "./assets/padrao.gif",
   "artists": [
