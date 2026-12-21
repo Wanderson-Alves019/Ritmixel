@@ -1,4 +1,5 @@
 const FALLBACK_CATALOG = Object.freeze({
+  logo: './assets/ritmixel-logo.webp',
   queueArtwork: './assets/cade-a-musica.webp',
   defaultArtwork: './assets/padrao.gif',
   artists: [],
@@ -41,10 +42,19 @@ export function validateMusicArtCatalog(input) {
   }).filter(Boolean) : [];
 
   return {
+    logo: isLocalImagePath(source.logo) ? source.logo : FALLBACK_CATALOG.logo,
     queueArtwork: isLocalImagePath(source.queueArtwork) ? source.queueArtwork : FALLBACK_CATALOG.queueArtwork,
     defaultArtwork: isLocalImagePath(source.defaultArtwork) ? source.defaultArtwork : FALLBACK_CATALOG.defaultArtwork,
     artists,
   };
+}
+
+export function applyBrandLogo(catalog, root = document) {
+  const logo = isLocalImagePath(catalog?.logo) ? catalog.logo : FALLBACK_CATALOG.logo;
+  root.querySelectorAll('[data-brand-logo]').forEach((element) => {
+    if (element.tagName === 'LINK') element.href = logo;
+    else element.src = logo;
+  });
 }
 
 export async function loadMusicArtCatalog() {
