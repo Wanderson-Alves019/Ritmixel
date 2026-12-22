@@ -1528,8 +1528,8 @@ function closeNotificationsModal() {
 }
 
 function restoreNavigationFocus(navLink) {
-  if (window.matchMedia('(max-width: 700px)').matches) elements.mobileMenuToggle.focus();
-  else navLink.focus();
+  if (window.matchMedia('(max-width: 700px)').matches) elements.mobileMenuToggle.focus({ preventScroll: true });
+  else navLink.focus({ preventScroll: true });
 }
 
 function openFriendsModal() {
@@ -1546,9 +1546,32 @@ function closeFriendsModal() {
   restoreNavigationFocus(elements.friendsNav);
 }
 
+let modalBodyScrollY = 0;
 function syncModalOpenState() {
+  const body = document.body;
   const hasOpenModal = [...document.querySelectorAll('.profile-modal-backdrop')].some((modal) => !modal.hidden);
-  document.body.classList.toggle('modal-open', hasOpenModal);
+  const isLocked = body.classList.contains('modal-open');
+  if (hasOpenModal && !isLocked) {
+    modalBodyScrollY = window.scrollY;
+    body.style.position = 'fixed';
+    body.style.top = `-${modalBodyScrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.classList.add('modal-open');
+    return;
+  }
+  if (!hasOpenModal && isLocked) {
+    body.style.position = '';
+    body.style.top = '';
+    body.style.left = '';
+    body.style.right = '';
+    body.style.width = '';
+    body.classList.remove('modal-open');
+    window.scrollTo(0, modalBodyScrollY);
+    return;
+  }
+  body.classList.toggle('modal-open', hasOpenModal);
 }
 
 function openProfilePanel() {
