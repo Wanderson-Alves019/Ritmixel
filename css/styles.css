@@ -236,7 +236,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .intro-note { display: none; }
   .listen-layout { grid-template-columns: 1fr; }
   .player-panel { padding: 17px 14px 13px; }
-  .youtube-frame, .player-placeholder { aspect-ratio: 1 / 1; }
+  .youtube-frame, .player-placeholder { aspect-ratio: 16 / 9; }
   .panel-topline { gap: 8px; }
   .live-label, .youtube-label { font-size: 7px; }
   .current-track { min-height: 81px; }
@@ -246,7 +246,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .link-input-row input { font-size: 10px; }
   .link-input-row input::placeholder { color: #666d87; }
   .add-button { min-width: 88px; font-size: 9px; }
-  .youtube-frame { min-height: 200px; }
+  .youtube-frame { min-height: 0; }
   .transport-controls { grid-template-columns: 30px 39px 30px minmax(72px, 1fr); gap: 6px; padding-top: 10px; }
   .seek-control { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 31px 1fr 31px; padding: 5px 2px; }
   .volume-control { grid-column: 4; grid-row: 1; width: 75px; margin-top: 0; }
@@ -967,13 +967,15 @@ body.modal-open { overflow: hidden; }
   .intro-copy .eyebrow, .intro-copy > p { display: none; }
   .intro-copy h1 { margin: 0; font-size: clamp(25px, 7vw, 32px); line-height: 1.12; letter-spacing: -.04em; }
   .intro-copy h1 br { display: none; }
+  .intro-copy h1 span { display: block; }
   .youtube-label, .player-footnote, .track-copy > .section-kicker { display: none; }
   .current-track { min-height: 0; padding: 10px 0; gap: 8px; }
-  .track-copy h2 { font-size: 18px; line-height: 1.3; }
-  .track-copy p { font-size: 14px; line-height: 1.4; }
+  .track-copy { min-width: 0; }
+  .track-copy h2 { display: -webkit-box; overflow: hidden; font-size: 18px; line-height: 1.3; text-overflow: ellipsis; white-space: normal; -webkit-box-orient: vertical; line-clamp: 2; -webkit-line-clamp: 2; }
+  .track-copy p { display: -webkit-box; overflow: hidden; font-size: 14px; line-height: 1.4; text-overflow: ellipsis; white-space: normal; -webkit-box-orient: vertical; line-clamp: 2; -webkit-line-clamp: 2; }
   .track-wave { display: none; }
   .track-actions { flex-wrap: wrap; justify-content: flex-end; }
-  .video-shell .youtube-frame, .player-placeholder { width: 100%; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; }
+  .video-shell .youtube-frame, .player-placeholder { width: 100%; min-width: 0; min-height: 0; aspect-ratio: 16 / 9; }
   .field-hint { color: #abb2ca; font-size: 13px; line-height: 1.5; }
   .artist-column { display: none; }
   .transport-controls { grid-template-columns: 44px 48px 44px minmax(60px, 1fr); gap: 7px; }
@@ -1485,4 +1487,107 @@ body.modal-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-panel-dialog, .retrospective-dialog { animation: none; }
+}
+
+
+/* Navegação de volta e subaba de playlists dentro do painel Perfil. */
+.profile-public-back, .profile-subview-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(222,111,255,.26);
+  border-radius: 11px;
+  background: rgba(219,0,201,.1);
+  color: #e6dcff;
+  font: 700 12px var(--font-body);
+  cursor: pointer;
+}
+.profile-public-back { margin-bottom: 12px; }
+.profile-public-back:hover, .profile-subview-back:hover { border-color: rgba(255,131,228,.7); background: rgba(219,0,201,.18); }
+.profile-playlists-view { width: 100%; min-width: 0; animation: profile-subpage-enter .28s cubic-bezier(.2,.8,.2,1) both; }
+.profile-playlists-view .playlist-manager-modal { width: 100%; padding: 0; }
+.profile-playlists-view .playlist-manager-modal > h2 { margin: 8px 0 4px; }
+@keyframes profile-subpage-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* No celular, os atalhos ficam depois do player; nunca cobrem seus controles. */
+.mobile-player-shortcuts { display: contents; }
+@media (max-width: 700px) {
+  .mobile-player-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 12px 0 18px; }
+  .mobile-player-shortcuts .retrospective-float,
+  .mobile-player-shortcuts .cassettes-open-button {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    justify-content: center;
+    border-radius: 12px;
+    font-size: 10px;
+    transform: none;
+  }
+  .video-shell .youtube-frame, .player-placeholder { min-height: 0; aspect-ratio: 16 / 9; }
+}
+@media (max-width: 360px) {
+  .mobile-player-shortcuts { grid-template-columns: 1fr; }
+}
+
+/* Entrada expressiva da retrospectiva: impacto, brilho e conteúdo em cascata. */
+.retrospective-dialog {
+  isolation: isolate;
+  transform-origin: 50% 8%;
+  animation: retrospective-dialog-enter .82s cubic-bezier(.18,.95,.28,1) both;
+}
+.retrospective-dialog::after {
+  position: absolute;
+  z-index: 5;
+  top: -18%;
+  bottom: -18%;
+  left: -42%;
+  width: 34%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), rgba(255,98,219,.24), transparent);
+  filter: blur(8px);
+  opacity: 0;
+  transform: translateX(-180%) rotate(18deg);
+  animation: retrospective-light-sweep 1s .08s ease-out both;
+  content: '';
+  pointer-events: none;
+}
+.retrospective-dialog .retrospective-heading,
+.retrospective-dialog .retrospective-status,
+.retrospective-dialog .retrospective-canvas-wrap,
+.retrospective-dialog .retrospective-note {
+  animation: retrospective-content-enter .58s cubic-bezier(.2,.8,.2,1) both;
+}
+.retrospective-dialog .retrospective-heading { animation-delay: .10s; }
+.retrospective-dialog .retrospective-status { animation-delay: .18s; }
+.retrospective-dialog .retrospective-canvas-wrap { animation-delay: .26s; }
+.retrospective-dialog .retrospective-note { animation-delay: .34s; }
+@keyframes retrospective-dialog-enter {
+  0% { opacity: 0; filter: blur(12px); transform: translateY(38px) scale(.87) rotateX(5deg); box-shadow: 0 0 0 rgba(219,0,201,0); }
+  68% { opacity: 1; filter: blur(0); transform: translateY(-4px) scale(1.012) rotateX(0); box-shadow: 0 24px 90px rgba(0,0,0,.48), 0 0 68px rgba(219,0,201,.3); }
+  100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1) rotateX(0); }
+}
+@keyframes retrospective-content-enter {
+  from { opacity: 0; filter: blur(5px); transform: translateY(16px) scale(.985); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+@keyframes retrospective-light-sweep {
+  0% { opacity: 0; transform: translateX(-180%) rotate(18deg); }
+  18% { opacity: .8; }
+  100% { opacity: 0; transform: translateX(560%) rotate(18deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-playlists-view,
+  .retrospective-dialog,
+  .retrospective-dialog .retrospective-heading,
+  .retrospective-dialog .retrospective-status,
+  .retrospective-dialog .retrospective-canvas-wrap,
+  .retrospective-dialog .retrospective-note { animation: none !important; }
+  .retrospective-dialog::after { display: none; }
 }
