@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningSeconds, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -73,6 +73,7 @@ const elements = {
   friendList: $('#friend-list'),
   socialStatus: $('#social-status'),
   friendsNav: $('.friends-nav'),
+  profileNav: $('.profile-nav'),
   topNav: $('#top-nav'),
   mobileMenuToggle: $('#mobile-menu-toggle'),
   mobileMenuClose: $('#mobile-menu-close'),
@@ -91,6 +92,11 @@ const elements = {
   profileModal: $('#profile-modal'),
   profileModalClose: $('#profile-modal-close'),
   profileModalContent: $('#profile-modal-content'),
+  profilePanelModal: $('#profile-panel-modal'),
+  profilePanelClose: $('#profile-panel-close'),
+  retrospectiveModal: $('#retrospective-modal'),
+  retrospectiveModalClose: $('#retrospective-modal-close'),
+  retrospectiveNav: $('#retrospective-nav'),
   managePlaylistsButton: $('#manage-playlists-button'),
   playlistModal: $('#playlist-modal'),
   playlistModalClose: $('#playlist-modal-close'),
@@ -141,10 +147,10 @@ let isSavingFavoriteGenre = false;
 let failedProfilePhotoUrl = '';
 let listeningStartedAt = 0;
 let listeningLastSyncAt = 0;
-let listeningYear = new Date().getFullYear();
 let listeningSavedPending = 0;
 let countedPlaybackKey = '';
-let retrospectiveStats = { videoPlays: 0, tracks: [] };
+let retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+let retrospectiveRequestId = 0;
 let toastTimeout;
 let playerCreation;
 let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
@@ -364,13 +370,12 @@ async function flushListeningSeconds() {
   const now = Date.now();
   const seconds = Math.floor((now - listeningLastSyncAt) / 1000);
   if (seconds <= 0) return;
-  listeningLastSyncAt += seconds * 1000;
+  const intervalStart = listeningLastSyncAt;
+  const intervalEnd = intervalStart + seconds * 1000;
+  listeningLastSyncAt = intervalEnd;
   if (signedInUser && profile) {
     try {
-      await saveListeningSeconds(seconds, listeningYear);
-      profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
-      profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(listeningYear)]: (Number(profile.listenSecondsByYear?.[String(listeningYear)]) || 0) + seconds };
-      drawRetrospective({ year: listeningYear, minutes: Math.floor(profile.listenSecondsByYear[String(listeningYear)] / 60), totalMinutes: Math.floor((Number(profile.listenTotalSeconds) || 0) / 60), ...retrospectiveStats });
+      applySavedListeningInterval(await saveListeningInterval(intervalStart, intervalEnd));
     } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
   }
 }
@@ -379,24 +384,35 @@ function startListening() {
   if (listeningStartedAt) return;
   listeningStartedAt = Date.now();
   listeningLastSyncAt = listeningStartedAt;
-  listeningYear = new Date(listeningStartedAt).getFullYear();
   renderListeningStats();
+}
+
+function applySavedListeningInterval(interval) {
+  if (!profile || !interval?.seconds) return;
+  profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + interval.seconds;
+  profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}) };
+  Object.entries(interval.byYear || {}).forEach(([year, seconds]) => {
+    profile.listenSecondsByYear[year] = (Number(profile.listenSecondsByYear[year]) || 0) + seconds;
+  });
+  setRetrospectiveYearOptions(Object.keys(profile.listenSecondsByYear));
+  renderListeningStats();
+  if (elements.retrospectiveModal && !elements.retrospectiveModal.hidden) {
+    void refreshRetrospective(Number($('#retrospective-year')?.value) || new Date().getFullYear());
+  }
 }
 
 async function stopListening() {
   if (!listeningStartedAt) return;
-  const seconds = Math.floor((Date.now() - listeningLastSyncAt) / 1000);
-  const year = listeningYear;
+  const now = Date.now();
+  const seconds = Math.floor((now - listeningLastSyncAt) / 1000);
+  const intervalStart = listeningLastSyncAt;
+  const intervalEnd = intervalStart + Math.max(0, seconds) * 1000;
   listeningStartedAt = 0;
   listeningLastSyncAt = 0;
   renderListeningStats();
   if (seconds > 0 && signedInUser && profile) {
     try {
-      await saveListeningSeconds(seconds, year);
-      profile.listenTotalSeconds = (Number(profile.listenTotalSeconds) || 0) + seconds;
-      profile.listenSecondsByYear = { ...(profile.listenSecondsByYear || {}), [String(year)]: (Number(profile.listenSecondsByYear?.[String(year)]) || 0) + seconds };
-      drawRetrospective({ year, minutes: Math.floor(profile.listenSecondsByYear[String(year)] / 60), totalMinutes: Math.floor((Number(profile.listenTotalSeconds) || 0) / 60), ...retrospectiveStats });
-      renderListeningStats();
+      applySavedListeningInterval(await saveListeningInterval(intervalStart, intervalEnd));
     } catch (error) { console.warn('Não foi possível salvar os minutos ouvidos.', error); }
   }
 }
@@ -426,13 +442,13 @@ function openProfileModal(publicProfile, playlists = []) {
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
     <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>`;
   elements.profileModal.hidden = false;
-  document.body.classList.add('modal-open');
+  syncModalOpenState();
   elements.profileModalClose.focus();
 }
 
 function closeProfileModal() {
   elements.profileModal.hidden = true;
-  document.body.classList.remove('modal-open');
+  syncModalOpenState();
 }
 
 async function showProfileByShortId(shortId, beforeOpen = null) {
@@ -828,7 +844,7 @@ async function playCassetteYear(year) {
 async function openCassettesModal() {
   elements.cassettesModal.hidden = false;
   elements.cassettesOpenButton.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('modal-open');
+  syncModalOpenState();
   elements.cassettesModalClose.focus();
   await cassetteCatalogPromise;
   renderCassetteModal();
@@ -837,7 +853,7 @@ async function openCassettesModal() {
 function closeCassettesModal() {
   elements.cassettesModal.hidden = true;
   elements.cassettesOpenButton.setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('modal-open');
+  syncModalOpenState();
   elements.cassettesOpenButton.focus();
 }
 
@@ -875,7 +891,7 @@ function renderPlaylistManager() {
 async function openPlaylistManager() {
   if (!profile || !signedInUser) { showToast('Entre com Google para gerenciar suas playlists.', true); return; }
   elements.playlistModal.hidden = false;
-  document.body.classList.add('modal-open');
+  syncModalOpenState();
   elements.playlistManagerStatus.textContent = 'Carregando suas playlists…';
   try {
     [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
@@ -888,7 +904,7 @@ async function openPlaylistManager() {
 
 function closePlaylistManager() {
   elements.playlistModal.hidden = true;
-  document.body.classList.remove('modal-open');
+  syncModalOpenState();
 }
 
 async function reloadPlaylists() {
@@ -1108,7 +1124,7 @@ async function ensurePlayer() {
       }
       else {
         if (state === YT_STATE.ENDED || state === YT_STATE.CUED) countedPlaybackKey = '';
-        if (state === YT_STATE.PAUSED || state === YT_STATE.ENDED || state === YT_STATE.CUED) void stopListening();
+        if (state === YT_STATE.PAUSED || state === YT_STATE.ENDED || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) void stopListening();
       }
       if (playing) setIdleArtworkVisible(false);
       elements.playIcon.textContent = playing ? 'Ⅱ' : '▶';
@@ -1492,14 +1508,14 @@ elements.notificationList.addEventListener('click', async (event) => {
 function openNotificationsModal() {
   elements.notificationModal.hidden = false;
   elements.notificationsNav.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('modal-open');
+  syncModalOpenState();
   elements.notificationModalClose.focus();
 }
 
 function closeNotificationsModal() {
   elements.notificationModal.hidden = true;
   elements.notificationsNav.setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('modal-open');
+  syncModalOpenState();
   restoreNavigationFocus(elements.notificationsNav);
 }
 
@@ -1511,15 +1527,49 @@ function restoreNavigationFocus(navLink) {
 function openFriendsModal() {
   elements.friendsModal.hidden = false;
   elements.friendsNav.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('modal-open');
+  syncModalOpenState();
   elements.friendsModalClose.focus();
 }
 
 function closeFriendsModal() {
   elements.friendsModal.hidden = true;
   elements.friendsNav.setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('modal-open');
+  syncModalOpenState();
   restoreNavigationFocus(elements.friendsNav);
+}
+
+function syncModalOpenState() {
+  const hasOpenModal = [...document.querySelectorAll('.profile-modal-backdrop')].some((modal) => !modal.hidden);
+  document.body.classList.toggle('modal-open', hasOpenModal);
+}
+
+function openProfilePanel() {
+  elements.profilePanelModal.hidden = false;
+  elements.profileNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.profilePanelClose.focus();
+}
+
+function closeProfilePanel() {
+  elements.profilePanelModal.hidden = true;
+  elements.profileNav.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  restoreNavigationFocus(elements.profileNav);
+}
+
+function openRetrospectiveModal() {
+  elements.retrospectiveModal.hidden = false;
+  elements.retrospectiveNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.retrospectiveModalClose.focus();
+  void refreshRetrospective(Number($('#retrospective-year')?.value) || new Date().getFullYear());
+}
+
+function closeRetrospectiveModal() {
+  elements.retrospectiveModal.hidden = true;
+  elements.retrospectiveNav.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  elements.retrospectiveNav.focus();
 }
 
 function setMobileMenuOpen(isOpen, restoreFocus = false) {
@@ -1541,7 +1591,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.notifications-nav, .friends-nav');
+  const opensDialog = link.matches('.profile-nav, .notifications-nav, .friends-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -1568,6 +1618,14 @@ elements.notificationsNav.addEventListener('click', (event) => {
   event.preventDefault();
   openNotificationsModal();
 });
+elements.profileNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openProfilePanel();
+});
+elements.retrospectiveNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openRetrospectiveModal();
+});
 elements.friendsNav.addEventListener('click', (event) => {
   event.preventDefault();
   openFriendsModal();
@@ -1580,11 +1638,42 @@ elements.friendsModalClose.addEventListener('click', closeFriendsModal);
 elements.friendsModal.addEventListener('click', (event) => {
   if (event.target === elements.friendsModal) closeFriendsModal();
 });
+elements.profilePanelClose.addEventListener('click', closeProfilePanel);
+elements.profilePanelModal.addEventListener('click', (event) => {
+  if (event.target === elements.profilePanelModal) closeProfilePanel();
+});
+elements.retrospectiveModalClose.addEventListener('click', closeRetrospectiveModal);
+elements.retrospectiveModal.addEventListener('click', (event) => {
+  if (event.target === elements.retrospectiveModal) closeRetrospectiveModal();
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();
+  if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const topmost = [...document.querySelectorAll('.profile-modal-backdrop')].reverse().find((modal) => !modal.hidden);
+  const dialog = topmost?.querySelector('[role="dialog"]');
+  if (!dialog) return;
+  const focusable = [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((item) => item.getClientRects().length > 0);
+  if (!focusable.length) { event.preventDefault(); dialog.focus(); return; }
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 elements.profileModalClose.addEventListener('click', closeProfileModal);
@@ -1763,25 +1852,40 @@ elements.favoriteGenreForm.addEventListener('submit', async (event) => {
 });
 
 async function refreshRetrospective(year = Number(document.querySelector('#retrospective-year')?.value) || new Date().getFullYear()) {
+  const requestId = ++retrospectiveRequestId;
   const status = document.querySelector('#retrospective-status');
-  if (!signedInUser || !profile) { if (status) status.textContent = 'Entre com Google para ver sua retrospectiva pessoal.'; drawRetrospective({ year, minutes: 0, videoPlays: 0, tracks: [] }); return; }
+  if (!signedInUser || !profile) {
+    retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+    if (status) status.textContent = 'Entre com Google para ver sua retrospectiva pessoal.';
+    drawRetrospective({ year, minutes: 0, totalMinutes: 0, memberDays: 0, displayName: '', videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null });
+    return;
+  }
+  const userId = signedInUser.uid;
+  const ritmixelId = profile.ritmixelId;
   if (status) status.textContent = 'Carregando seus dados…';
   try {
-    retrospectiveStats = await loadAnnualListeningStats(year);
+    const stats = await loadAnnualListeningStats(year);
+    if (requestId !== retrospectiveRequestId || signedInUser?.uid !== userId || profile?.ritmixelId !== ritmixelId) return;
+    retrospectiveStats = stats;
     const minutes = Math.floor((Number(profile.listenSecondsByYear?.[String(year)]) || 0) / 60);
     const created = profileDate(profile.createdAt);
     const memberDays = created ? Math.max(0, Math.floor((Date.now() - created.getTime()) / 86400000)) : 0;
     const totalMinutes = Math.floor((Number(profile.listenTotalSeconds) || 0) / 60);
     drawRetrospective({ year, minutes, totalMinutes, memberDays, displayName: profile.displayName || '', ...retrospectiveStats });
     if (status) status.textContent = `Retrospectiva de ${year} atualizada.`;
-  } catch (error) { if (status) status.textContent = 'Não foi possível carregar os dados. Confira as regras Firestore.'; console.warn(error); }
+  } catch (error) {
+    if (requestId !== retrospectiveRequestId || signedInUser?.uid !== userId || profile?.ritmixelId !== ritmixelId) return;
+    if (status) status.textContent = 'Não foi possível carregar os dados. Confira as regras Firestore.';
+    console.warn(error);
+  }
 }
 document.querySelector('#retrospective-year')?.addEventListener('change', (event) => void refreshRetrospective(Number(event.target.value)));
-document.querySelector('#retrospective-nav')?.addEventListener('click', () => { setTimeout(() => void refreshRetrospective(), 0); });
 
 watchAuth(async (user) => {
   signedInUser = user;
   profile = null;
+  retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+  void refreshRetrospective();
   profileLoadError = false;
   ownedPlaylists = [];
   savedPlaylists = [];
