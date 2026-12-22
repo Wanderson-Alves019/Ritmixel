@@ -7,7 +7,6 @@ import { loadBadgeCatalog, renderBadges } from './badges.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
-import { setProfileSubpage } from './profile-subpage.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -75,6 +74,7 @@ const elements = {
   socialStatus: $('#social-status'),
   friendsNav: $('.friends-nav'),
   profileNav: $('.profile-nav'),
+  playlistsNav: $('.playlists-nav'),
   topNav: $('#top-nav'),
   mobileMenuToggle: $('#mobile-menu-toggle'),
   mobileMenuClose: $('#mobile-menu-close'),
@@ -95,13 +95,12 @@ const elements = {
   profileModalContent: $('#profile-modal-content'),
   profilePanelModal: $('#profile-panel-modal'),
   profilePanelDialog: $('#profile-section'),
-  profilePanelView: $('#profile-panel-view'),
   profilePanelClose: $('#profile-panel-close'),
   retrospectiveModal: $('#retrospective-modal'),
   retrospectiveModalClose: $('#retrospective-modal-close'),
   retrospectiveNav: $('#retrospective-nav'),
-  managePlaylistsButton: $('#manage-playlists-button'),
   playlistModal: $('#playlist-modal'),
+  playlistSection: $('#playlist-section'),
   playlistModalClose: $('#playlist-modal-close'),
   playlistCreateForm: $('#playlist-create-form'),
   playlistNewTitle: $('#playlist-new-title'),
@@ -525,7 +524,6 @@ function renderProfile() {
       : 'Carregando seu perfil para liberar os recursos sociais…';
   elements.friendsLoginAction.hidden = isLoggedIn;
   elements.listeningCard.hidden = !isLoggedIn;
-  elements.managePlaylistsButton.hidden = !profileLoaded;
   if (elements.profileBadges) {
     elements.profileBadges.innerHTML = profile
       ? renderBadges(profile.badgeIds, badgeCatalog)
@@ -894,9 +892,10 @@ function renderPlaylistManager() {
 
 async function openPlaylistManager() {
   if (!profile || !signedInUser) { showToast('Entre com Google para gerenciar suas playlists.', true); return; }
-  if (elements.profilePanelModal.hidden) openProfilePanel();
-  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'playlists');
-  elements.profilePanelDialog.scrollTop = 0;
+  elements.playlistModal.hidden = false;
+  elements.playlistsNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.playlistSection.scrollTop = 0;
   elements.playlistModalClose.focus();
   elements.playlistManagerStatus.textContent = 'Carregando suas playlists…';
   try {
@@ -910,9 +909,10 @@ async function openPlaylistManager() {
 
 function closePlaylistManager() {
   if (elements.playlistModal.hidden) return;
-  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
-  elements.profilePanelDialog.scrollTop = 0;
-  elements.managePlaylistsButton.focus();
+  elements.playlistModal.hidden = true;
+  elements.playlistsNav.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  restoreNavigationFocus(elements.playlistsNav);
 }
 
 async function reloadPlaylists() {
@@ -1552,7 +1552,6 @@ function syncModalOpenState() {
 }
 
 function openProfilePanel() {
-  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
   elements.profilePanelModal.hidden = false;
   elements.profileNav.setAttribute('aria-expanded', 'true');
   syncModalOpenState();
@@ -1560,7 +1559,6 @@ function openProfilePanel() {
 }
 
 function closeProfilePanel() {
-  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
   elements.profilePanelModal.hidden = true;
   elements.profileNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
@@ -1601,7 +1599,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .notifications-nav, .friends-nav');
+  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -1632,6 +1630,10 @@ elements.profileNav.addEventListener('click', (event) => {
   event.preventDefault();
   openProfilePanel();
 });
+elements.playlistsNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  void openPlaylistManager();
+});
 elements.retrospectiveNav.addEventListener('click', (event) => {
   event.preventDefault();
   openRetrospectiveModal();
@@ -1652,6 +1654,10 @@ elements.profilePanelClose.addEventListener('click', closeProfilePanel);
 elements.profilePanelModal.addEventListener('click', (event) => {
   if (event.target === elements.profilePanelModal) closeProfilePanel();
 });
+elements.playlistModalClose.addEventListener('click', closePlaylistManager);
+elements.playlistModal.addEventListener('click', (event) => {
+  if (event.target === elements.playlistModal) closePlaylistManager();
+});
 elements.retrospectiveModalClose.addEventListener('click', closeRetrospectiveModal);
 elements.retrospectiveModal.addEventListener('click', (event) => {
   if (event.target === elements.retrospectiveModal) closeRetrospectiveModal();
@@ -1663,10 +1669,8 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !elements.profilePanelModal.hidden) {
-    if (!elements.playlistModal.hidden) closePlaylistManager();
-    else closeProfilePanel();
-  }
+  if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();
+  if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager();
   if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
 });
 
@@ -1727,8 +1731,6 @@ elements.cassettesTrackList.addEventListener('error', (event) => {
   }
 }, true);
 
-elements.managePlaylistsButton.addEventListener('click', () => void openPlaylistManager());
-elements.playlistModalClose.addEventListener('click', closePlaylistManager);
 elements.playlistCreateForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   elements.playlistManagerStatus.textContent = 'Criando playlist…';
