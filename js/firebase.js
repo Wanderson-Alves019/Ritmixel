@@ -25,6 +25,13 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { parseYouTubeLink } from './youtube-player.js';
 import { splitListeningInterval } from './listening-interval.js';
+import {
+  CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
+  MAX_CUSTOM_PLAYLISTS,
+  canAddPlaylistItem,
+  getNewCustomPlaylistSlot,
+  getPlaylistItemLimit,
+} from './playlist-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -453,16 +460,13 @@ export async function saveListeningInterval(startMs, endMs) {
 
 const PLAYLISTS_SUBCOLLECTION = 'ritmixelPlaylists';
 const SAVED_PLAYLISTS_SUBCOLLECTION = 'savedPlaylists';
-const CUSTOM_PLAYLIST_SLOTS = Array.from({ length: 9 }, (_, index) => `playlist-${index + 1}`);
-const PLAYLIST_ITEM_LIMIT = 50;
-const FAVORITE_ITEM_LIMIT = 150;
 const playlistCollection = (ownerId) => collection(db, 'users', ownerId, PLAYLISTS_SUBCOLLECTION);
 const playlistDoc = (ownerId, playlistId) => doc(db, 'users', ownerId, PLAYLISTS_SUBCOLLECTION, playlistId);
 const savedPlaylistCollection = (ownerId) => collection(db, 'users', ownerId, SAVED_PLAYLISTS_SUBCOLLECTION);
 const savedPlaylistDoc = (ownerId, saveId) => doc(db, 'users', ownerId, SAVED_PLAYLISTS_SUBCOLLECTION, saveId);
 
 function isPlaylistId(value) {
-  return value === 'favorites' || CUSTOM_PLAYLIST_SLOTS.includes(value);
+  return value === 'favorites' || ALL_CUSTOM_PLAYLIST_SLOTS.includes(value);
 }
 
 function createPlaylistItem(rawValue, allowYouTubePlaylist = false, knownData = {}) {
@@ -573,10 +577,10 @@ export async function createRitmixelPlaylist(title, visibility = 'private') {
   if (!['public', 'private'].includes(visibility)) throw new Error('Escolha uma visibilidade válida.');
   return runTransaction(db, async (transaction) => {
     const snapshots = [];
-    for (const slot of CUSTOM_PLAYLIST_SLOTS) snapshots.push(await transaction.get(playlistDoc(ownerId, slot)));
-    const freeIndex = snapshots.findIndex((snapshot) => !snapshot.exists());
-    if (freeIndex < 0) throw new Error('Você já tem 9 playlists Ritmixel. Apague uma para criar outra.');
-    const playlistId = CUSTOM_PLAYLIST_SLOTS[freeIndex];
+    for (const slot of ALL_CUSTOM_PLAYLIST_SLOTS) snapshots.push(await transaction.get(playlistDoc(ownerId, slot)));
+    const existingSlots = snapshots.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id);
+    const playlistId = getNewCustomPlaylistSlot(existingSlots);
+    if (!playlistId) throw new Error(`Limite de ${MAX_CUSTOM_PLAYLISTS} playlists criadas atingido. Apague uma para criar outra.`);
     transaction.set(playlistDoc(ownerId, playlistId), basePlaylistData(ownerId, playlistId, safeTitle, visibility));
     return { playlistId, ownerId, title: safeTitle, type: 'custom', visibility, items: [] };
   });
@@ -606,7 +610,7 @@ export async function updateRitmixelPlaylist(playlistId, updates) {
 export async function deleteRitmixelPlaylist(playlistId) {
   const user = getCurrentUser();
   if (!user) throw new Error('Entre com Google para apagar playlists.');
-  if (!CUSTOM_PLAYLIST_SLOTS.includes(playlistId)) throw new Error('A playlist Favoritos é fixa e não pode ser apagada.');
+  if (!ALL_CUSTOM_PLAYLIST_SLOTS.includes(playlistId)) throw new Error('A playlist Favoritos é fixa e não pode ser apagada.');
   const ownerId = await getMyRitmixelId(user);
   await deleteDoc(playlistDoc(ownerId, playlistId));
 }
@@ -629,8 +633,8 @@ export async function addRitmixelPlaylistItem(playlistId, rawLink, metadata = {}
     if (current.some((entry) => entry.kind === item.kind && (entry.kind === 'video' ? entry.videoId === item.videoId : entry.playlistId === item.playlistId))) {
       throw new Error('Esse link já está nessa playlist.');
     }
-    const limit = playlistId === 'favorites' ? FAVORITE_ITEM_LIMIT : PLAYLIST_ITEM_LIMIT;
-    if (current.length >= limit) throw new Error(`Essa playlist chegou ao limite de ${limit} itens.`);
+    const limit = getPlaylistItemLimit(playlistId);
+    if (!canAddPlaylistItem(playlistId, current.length)) throw new Error(`Essa playlist chegou ao limite de ${limit} links.`);
     transaction.update(ref, { items: [...current, item], updatedAt: serverTimestamp() });
   });
   return item;
