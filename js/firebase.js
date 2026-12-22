@@ -19,10 +19,12 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { parseYouTubeLink } from './youtube-player.js';
+import { splitListeningInterval } from './listening-interval.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -396,30 +398,56 @@ export async function recordVideoPlayback(year, track) {
 
 export async function loadAnnualListeningStats(year = new Date().getFullYear()) {
   const user = getCurrentUser();
-  if (!user) return { videoPlays: 0, tracks: [] };
+  if (!user) return { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
   const listenYear = Number(year);
   if (!Number.isInteger(listenYear)) throw new Error('Ano inválido.');
   const ownerId = await getMyRitmixelId(user);
   const snapshot = await getDoc(listeningStatsDoc(ownerId, listenYear));
-  if (!snapshot.exists()) return { videoPlays: 0, tracks: [] };
-  const data = snapshot.data();
-  const tracks = Object.entries(data.trackCounts || {}).map(([videoId, count]) => ({ videoId, count: Number(count) || 0, ...(data.trackInfo?.[videoId] || {}) }))
+  const data = snapshot.exists() ? snapshot.data() : {};
+  const counts = data.trackCounts || {};
+  const tracks = Object.entries(counts).map(([videoId, count]) => ({ videoId, count: Number(count) || 0, ...(data.trackInfo?.[videoId] || {}) }))
     .sort((a, b) => b.count - a.count).slice(0, 5);
-  return { videoPlays: Number(data.videoPlays) || 0, tracks };
+  const artistCounts = new Map();
+  for (const [videoId, rawCount] of Object.entries(counts)) {
+    const artist = String(data.trackInfo?.[videoId]?.artist || '').trim();
+    const count = Number(rawCount) || 0;
+    if (artist && count > 0) artistCounts.set(artist, (artistCounts.get(artist) || 0) + count);
+  }
+  const topArtist = [...artistCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+    .map(([name, count]) => ({ name, count }))[0] || null;
+  const monthSeconds = Array.from({ length: 12 }, (_, index) => {
+    const key = `${listenYear}-${String(index + 1).padStart(2, '0')}`;
+    return Number(data.listenSecondsByMonth?.[key]) || 0;
+  });
+  const peakValue = Math.max(...monthSeconds);
+  const peakMonth = peakValue > 0 ? { month: monthSeconds.indexOf(peakValue) + 1, seconds: peakValue } : null;
+  const distinctVideos = Object.values(counts).filter((count) => Number(count) > 0).length;
+  return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth };
 }
 
-export async function saveListeningSeconds(seconds, year = new Date().getFullYear()) {
+export async function saveListeningInterval(startMs, endMs) {
   const user = getCurrentUser();
-  const amount = Math.floor(Number(seconds));
-  const listenYear = Number(year);
-  if (!user || !Number.isSafeInteger(amount) || amount <= 0) return;
-  if (!Number.isInteger(listenYear)) throw new Error('Ano inválido para acumular tempo tocado.');
+  if (!user) return { seconds: 0, byYear: {}, byMonth: {} };
+  const interval = splitListeningInterval(Number(startMs), Number(endMs));
+  if (!interval.seconds) return interval;
   const ritmixelId = await getMyRitmixelId(user);
-  await updateDoc(userDoc(ritmixelId), {
-    [`listenSecondsByYear.${String(listenYear)}`]: increment(amount),
-    listenTotalSeconds: increment(amount),
-    updatedAt: serverTimestamp(),
-  });
+  const batch = writeBatch(db);
+  const profileUpdates = { listenTotalSeconds: increment(interval.seconds), updatedAt: serverTimestamp() };
+  for (const [year, seconds] of Object.entries(interval.byYear)) {
+    profileUpdates[`listenSecondsByYear.${year}`] = increment(seconds);
+  }
+  batch.update(userDoc(ritmixelId), profileUpdates);
+  for (const year of Object.keys(interval.byYear)) {
+    const listenSecondsByMonth = Object.fromEntries(Object.entries(interval.byMonth)
+      .filter(([monthKey]) => monthKey.startsWith(`${year}-`))
+      .map(([monthKey, seconds]) => [monthKey, increment(seconds)]));
+    batch.set(listeningStatsDoc(ritmixelId, Number(year)), {
+      listenSecondsByMonth,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  }
+  await batch.commit();
+  return interval;
 }
 
 
