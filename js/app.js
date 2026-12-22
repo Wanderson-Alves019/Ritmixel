@@ -7,6 +7,7 @@ import { loadBadgeCatalog, renderBadges } from './badges.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
+import { setProfileSubpage } from './profile-subpage.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -93,6 +94,8 @@ const elements = {
   profileModalClose: $('#profile-modal-close'),
   profileModalContent: $('#profile-modal-content'),
   profilePanelModal: $('#profile-panel-modal'),
+  profilePanelDialog: $('#profile-section'),
+  profilePanelView: $('#profile-panel-view'),
   profilePanelClose: $('#profile-panel-close'),
   retrospectiveModal: $('#retrospective-modal'),
   retrospectiveModalClose: $('#retrospective-modal-close'),
@@ -431,19 +434,20 @@ function profileDateLabel(value) {
   return date ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(date) : 'Não informado';
 }
 
-function openProfileModal(publicProfile, playlists = []) {
+function openProfileModal(publicProfile, playlists = [], { returnToFriends = false } = {}) {
   const years = publicProfile.listenSecondsByYear || {};
   const yearly = Object.keys(years).sort((a, b) => Number(b) - Number(a)).map((year) => `<div class="modal-year"><strong>${escapeHtml(year)}</strong><span>${formatMinutes(Number(years[year]) || 0)}</span></div>`).join('') || '<p>Ainda não há tempo registrado.</p>';
   const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
   const playlistCards = playlists.map((playlist) => `<article class="public-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>${playlist.items.length} ${playlist.items.length === 1 ? 'faixa' : 'faixas'} · ${playlist.saved ? 'Salva no perfil' : 'Playlist pública'}</small></div><button type="button" data-public-play-owner="${escapeHtml(playlist.ownerId)}" data-public-play-id="${escapeHtml(playlist.playlistId)}" ${playlist.items.length ? '' : 'disabled'}>Reproduzir</button></article>`).join('') || '<p class="playlist-empty">Este perfil não tem playlists públicas.</p>';
-  elements.profileModalContent.innerHTML = `<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
+  const returnButton = returnToFriends ? '<button class="profile-public-back" type="button" data-return-to-friends>← Voltar para Amigos e perfis</button>' : '';
+  elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
     <section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
     <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>`;
   elements.profileModal.hidden = false;
   syncModalOpenState();
-  elements.profileModalClose.focus();
+  (elements.profileModalContent.querySelector('[data-return-to-friends]') || elements.profileModalClose).focus();
 }
 
 function closeProfileModal() {
@@ -451,7 +455,7 @@ function closeProfileModal() {
   syncModalOpenState();
 }
 
-async function showProfileByShortId(shortId, beforeOpen = null) {
+async function showProfileByShortId(shortId, { returnToFriends = false } = {}) {
   const found = await getPublicProfile(shortId);
   if (!found) throw new Error('Não encontramos um perfil com esse ID.');
   let playlists = [];
@@ -464,8 +468,8 @@ async function showProfileByShortId(shortId, beforeOpen = null) {
       playlists = [...ownPublic.filter((playlist) => playlist.visibility === 'public'), ...savedPublic];
     } catch (error) { console.warn('Não foi possível carregar playlists públicas.', error); }
   }
-  beforeOpen?.();
-  openProfileModal(found, playlists);
+  if (returnToFriends) closeFriendsModal();
+  openProfileModal(found, playlists, { returnToFriends });
 }
 
 function notificationMessage(item) {
@@ -529,7 +533,7 @@ function renderProfile() {
   }
   renderAvatarPicker();
   renderListeningStats();
-  elements.profilePhoto.alt = shownPhoto === './assets/ritmixel-logo.webp' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
+  elements.profilePhoto.alt = shownPhoto === './assets/ritmixel_logo.png' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
   elements.profileName.textContent = displayName;
   elements.profileEmail.textContent = email || (isLoggedIn ? 'E-mail não disponível' : 'Entre com Google para ver seus dados.');
   elements.profileSync.textContent = !isLoggedIn
@@ -890,8 +894,10 @@ function renderPlaylistManager() {
 
 async function openPlaylistManager() {
   if (!profile || !signedInUser) { showToast('Entre com Google para gerenciar suas playlists.', true); return; }
-  elements.playlistModal.hidden = false;
-  syncModalOpenState();
+  if (elements.profilePanelModal.hidden) openProfilePanel();
+  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'playlists');
+  elements.profilePanelDialog.scrollTop = 0;
+  elements.playlistModalClose.focus();
   elements.playlistManagerStatus.textContent = 'Carregando suas playlists…';
   try {
     [ownedPlaylists, savedPlaylists] = await Promise.all([loadRitmixelPlaylists(profile.ritmixelId), loadSavedRitmixelPlaylists()]);
@@ -903,8 +909,10 @@ async function openPlaylistManager() {
 }
 
 function closePlaylistManager() {
-  elements.playlistModal.hidden = true;
-  syncModalOpenState();
+  if (elements.playlistModal.hidden) return;
+  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
+  elements.profilePanelDialog.scrollTop = 0;
+  elements.managePlaylistsButton.focus();
 }
 
 async function reloadPlaylists() {
@@ -1474,7 +1482,7 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
   const shortId = elements.searchUserId.value.trim().toUpperCase();
   elements.socialStatus.textContent = 'Buscando perfil…';
   try {
-    await showProfileByShortId(shortId, closeFriendsModal);
+    await showProfileByShortId(shortId, { returnToFriends: true });
     elements.socialStatus.textContent = '';
   } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
 });
@@ -1482,7 +1490,7 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
 elements.friendList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-view-profile]');
   if (!button || !button.dataset.viewProfile) return;
-  void showProfileByShortId(button.dataset.viewProfile, closeFriendsModal).catch((error) => showToast(error.message, true));
+  void showProfileByShortId(button.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
 });
 
 elements.notificationList.addEventListener('click', async (event) => {
@@ -1544,6 +1552,7 @@ function syncModalOpenState() {
 }
 
 function openProfilePanel() {
+  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
   elements.profilePanelModal.hidden = false;
   elements.profileNav.setAttribute('aria-expanded', 'true');
   syncModalOpenState();
@@ -1551,6 +1560,7 @@ function openProfilePanel() {
 }
 
 function closeProfilePanel() {
+  setProfileSubpage({ profileView: elements.profilePanelView, playlistsView: elements.playlistModal, dialog: elements.profilePanelDialog, playlistsButton: elements.managePlaylistsButton }, 'profile');
   elements.profilePanelModal.hidden = true;
   elements.profileNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
@@ -1653,7 +1663,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();
+  if (event.key === 'Escape' && !elements.profilePanelModal.hidden) {
+    if (!elements.playlistModal.hidden) closePlaylistManager();
+    else closeProfilePanel();
+  }
   if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
 });
 
@@ -1716,8 +1729,6 @@ elements.cassettesTrackList.addEventListener('error', (event) => {
 
 elements.managePlaylistsButton.addEventListener('click', () => void openPlaylistManager());
 elements.playlistModalClose.addEventListener('click', closePlaylistManager);
-elements.playlistModal.addEventListener('click', (event) => { if (event.target === elements.playlistModal) closePlaylistManager(); });
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager(); });
 elements.playlistCreateForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   elements.playlistManagerStatus.textContent = 'Criando playlist…';
@@ -1795,6 +1806,12 @@ elements.savedPlaylistsList.addEventListener('click', async (event) => {
   }
 });
 elements.profileModalContent.addEventListener('click', async (event) => {
+  const back = event.target.closest('[data-return-to-friends]');
+  if (back) {
+    closeProfileModal();
+    openFriendsModal();
+    return;
+  }
   const play = event.target.closest('[data-public-play-owner]');
   if (!play) return;
   try {
