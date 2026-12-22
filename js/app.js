@@ -7,6 +7,7 @@ import { loadBadgeCatalog, renderBadges } from './badges.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
+import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -864,11 +865,21 @@ function selectedPlaylist() {
 }
 
 function renderPlaylistManager() {
-  elements.playlistManagerSelect.innerHTML = ownedPlaylists.map((playlist) => `<option value="${escapeHtml(playlist.playlistId)}">${escapeHtml(playlist.title)} · ${playlist.items.length}</option>`).join('');
+  elements.playlistManagerSelect.innerHTML = ownedPlaylists.map((playlist) => {
+    const label = playlist.playlistId === 'favorites'
+      ? `♥ ${playlist.title} · ${playlist.items.length}/${FAVORITE_PLAYLIST_ITEM_LIMIT}`
+      : `${playlist.title} · ${playlist.items.length}/${CUSTOM_PLAYLIST_ITEM_LIMIT}`;
+    return `<option value="${escapeHtml(playlist.playlistId)}">${escapeHtml(label)}</option>`;
+  }).join('');
   if (!ownedPlaylists.some((playlist) => playlist.playlistId === selectedRitmixelPlaylistId)) selectedRitmixelPlaylistId = ownedPlaylists[0]?.playlistId || 'favorites';
   elements.playlistManagerSelect.value = selectedRitmixelPlaylistId;
   const playlist = selectedPlaylist();
   const isFavorites = playlist?.playlistId === 'favorites';
+  const customPlaylistCount = ownedPlaylists.filter((item) => item.playlistId !== 'favorites').length;
+  const reachedPlaylistLimit = customPlaylistCount >= MAX_CUSTOM_PLAYLISTS;
+  elements.playlistNewTitle.disabled = reachedPlaylistLimit;
+  elements.playlistNewVisibility.disabled = reachedPlaylistLimit;
+  elements.playlistCreateForm.querySelector('button[type="submit"]').disabled = reachedPlaylistLimit;
   elements.playlistEditTitle.value = playlist?.title || '';
   elements.playlistEditTitle.disabled = !playlist || isFavorites;
   syncClearButton(elements.playlistEditTitle);
@@ -877,7 +888,9 @@ function renderPlaylistManager() {
   elements.playlistDeleteButton.hidden = !playlist || isFavorites;
   elements.playlistPlayButton.disabled = !playlist?.items.length;
   elements.playlistAddItemForm.hidden = !playlist;
-  elements.playlistItemHint.textContent = isFavorites ? 'Favoritos aceita vídeos e playlists do YouTube (até 150 itens).' : 'Playlists Ritmixel aceitam vídeos do YouTube (até 50 faixas), não playlists do YouTube.';
+  elements.playlistItemHint.textContent = isFavorites
+    ? `Favoritos aceita vídeos e playlists do YouTube (até ${FAVORITE_PLAYLIST_ITEM_LIMIT} links).`
+    : `Cada playlist aceita até ${CUSTOM_PLAYLIST_ITEM_LIMIT} links de vídeo; playlists do YouTube não podem ser adicionadas.`;
   elements.playlistItemLink.placeholder = isFavorites ? 'Link de vídeo ou playlist do YouTube' : 'Link de vídeo do YouTube';
   elements.playlistItemList.innerHTML = playlist?.items.map((item, index) => {
     const title = item.title || (item.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
@@ -887,7 +900,9 @@ function renderPlaylistManager() {
       : '<span aria-hidden="true">♫</span>';
     return `<li class="ritmixel-playlist-track"><span class="ritmixel-playlist-position">${index + 1}</span><span class="ritmixel-playlist-thumb">${cover}</span><span class="ritmixel-playlist-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(subtitle)}</small></span><button type="button" data-remove-playlist-track="${escapeHtml(item.trackId)}" aria-label="Remover ${escapeHtml(title)} da playlist">×</button></li>`;
   }).join('') || '<li class="playlist-empty">Esta playlist ainda não tem faixas.</li>';
-  elements.playlistManagerStatus.textContent = '';
+  elements.playlistManagerStatus.textContent = reachedPlaylistLimit
+    ? `Você atingiu o limite de ${MAX_CUSTOM_PLAYLISTS} playlists criadas. Apague uma para criar outra.`
+    : '';
 }
 
 async function openPlaylistManager() {
