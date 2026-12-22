@@ -1479,6 +1479,7 @@ body.modal-open { overflow: hidden; }
   scrollbar-color: rgba(175,153,255,.42) rgba(8,12,27,.3);
   animation: panel-pop-in .18s ease-out both;
 }
+.retrospective-dialog > .profile-modal-close { z-index: 6; }
 .retrospective-dialog .retrospective-heading { padding-right: 48px; }
 .retrospective-dialog .retrospective-canvas-wrap { width: min(100%, 430px); }
 @keyframes panel-pop-in { from { opacity: .7; transform: translateY(9px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -1504,7 +1505,8 @@ body.modal-open { overflow: hidden; }
     padding: 22px 14px 17px;
     border-radius: 18px;
   }
-  .retrospective-dialog .retrospective-heading { padding-right: 40px; }
+  .retrospective-dialog > .profile-modal-close { top: 12px; right: 12px; width: 44px; height: 44px; touch-action: manipulation; }
+  .retrospective-dialog .retrospective-heading { padding-right: 56px; }
   .retrospective-dialog .retrospective-canvas-wrap { width: min(100%, 390px); }
 }
 @media (max-width: 390px) {
@@ -1514,7 +1516,7 @@ body.modal-open { overflow: hidden; }
   }
   .profile-panel-dialog { padding: 22px 12px 15px; }
   .retrospective-dialog { padding: 21px 11px 14px; }
-  .retrospective-dialog .retrospective-heading { padding-right: 36px; }
+  .retrospective-dialog .retrospective-heading { padding-right: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-panel-dialog, .retrospective-dialog { animation: none; }
