@@ -1434,7 +1434,7 @@ body.modal-open { overflow: hidden; }
   animation: panel-pop-in .18s ease-out both;
 }
 .profile-panel-dialog .profile-heading { padding-right: 45px; }
-.playlist-modal-backdrop { z-index: 38; }
+.playlist-modal-backdrop { z-index: 38; overscroll-behavior: contain; }
 .playlist-manager-dialog {
   position: relative;
   width: min(100%, 860px);
@@ -1442,12 +1442,16 @@ body.modal-open { overflow: hidden; }
   max-height: min(90dvh, 900px);
   margin: 0;
   padding: 26px;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
   scrollbar-color: rgba(175,153,255,.42) rgba(8,12,27,.3);
   animation: panel-pop-in .18s ease-out both;
 }
 .playlist-manager-dialog > h2 { margin-right: 45px; }
+.playlist-manager-dialog > .profile-modal-close { font-size: 18px; }
 @media (max-width: 700px) {
   .playlist-modal-backdrop { padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
   .playlist-manager-dialog {
