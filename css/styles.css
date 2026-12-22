@@ -694,11 +694,10 @@ body.modal-open { overflow: hidden; }
 
 .track-actions { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 7px; }
 .playlist-progress { padding: 5px 9px; border: 1px solid rgba(222, 111, 255,.2); border-radius: 8px; background: rgba(219, 0, 201,.1); color: #cbbaff; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.favorite-current-button, .manage-playlists-button { min-height: 36px; padding: 0 12px; border: 1px solid rgba(222, 111, 255,.22); border-radius: 10px; background: rgba(219, 0, 201,.1); color: #dfd5ff; font-size: 11px; font-weight: 700; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
-.favorite-current-button:hover:not(:disabled), .manage-playlists-button:hover:not(:disabled) { border-color: rgba(222, 111, 255,.55); background: rgba(219, 0, 201,.2); transform: translateY(-1px); }
+.favorite-current-button { min-height: 36px; padding: 0 12px; border: 1px solid rgba(222, 111, 255,.22); border-radius: 10px; background: rgba(219, 0, 201,.1); color: #dfd5ff; font-size: 11px; font-weight: 700; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+.favorite-current-button:hover:not(:disabled) { border-color: rgba(222, 111, 255,.55); background: rgba(219, 0, 201,.2); transform: translateY(-1px); }
 .favorite-current-button:disabled { opacity: .5; cursor: not-allowed; }
 .track-actions .track-wave { margin-top: 2px; }
-.manage-playlists-button { flex: 0 0 auto; }
 .playlist-manager-modal { width: min(100%, 820px); }
 .playlist-manager-modal > h2 { margin: 8px 45px 4px 0; font: 600 25px/1.15 var(--font-heading); letter-spacing: -.04em; }
 .playlist-modal-intro, .saved-playlists-card > p { color: #969db8; font-size: 12px; line-height: 1.5; }
@@ -742,7 +741,7 @@ body.modal-open { overflow: hidden; }
   .public-playlist-actions button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .favorite-current-button, .manage-playlists-button { transition: none; }
+  .favorite-current-button { transition: none; }
 }
 
 .public-playlist-list { display: grid; gap: 8px; margin-top: 10px; }
@@ -1420,7 +1419,7 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion:reduce) { .retrospective-float { transition:none; } }
 
 
-/* Perfil e retrospectiva como painéis flutuantes acessíveis. */
+/* Perfil, playlists e retrospectiva como painéis flutuantes acessíveis. */
 .profile-panel-backdrop { z-index: 38; }
 .profile-panel-dialog {
   position: relative;
@@ -1435,6 +1434,34 @@ body.modal-open { overflow: hidden; }
   animation: panel-pop-in .18s ease-out both;
 }
 .profile-panel-dialog .profile-heading { padding-right: 45px; }
+.playlist-modal-backdrop { z-index: 38; }
+.playlist-manager-dialog {
+  position: relative;
+  width: min(100%, 860px);
+  max-height: min(90vh, 900px);
+  max-height: min(90dvh, 900px);
+  margin: 0;
+  padding: 26px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(175,153,255,.42) rgba(8,12,27,.3);
+  animation: panel-pop-in .18s ease-out both;
+}
+.playlist-manager-dialog > h2 { margin-right: 45px; }
+@media (max-width: 700px) {
+  .playlist-modal-backdrop { padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .playlist-manager-dialog {
+    width: min(100%, 560px);
+    max-height: min(91vh, 920px);
+    max-height: min(91dvh, 920px);
+    padding: 23px 15px 18px;
+    border-radius: 18px;
+  }
+}
+@media (max-width: 390px) {
+  .playlist-modal-backdrop { padding: calc(9px + env(safe-area-inset-top, 0px)) 9px calc(9px + env(safe-area-inset-bottom, 0px)); }
+  .playlist-manager-dialog { padding: 22px 12px 15px; }
+}
 .retrospective-modal-backdrop { z-index: 39; }
 .retrospective-dialog {
   position: relative;
@@ -1487,11 +1514,12 @@ body.modal-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-panel-dialog, .retrospective-dialog { animation: none; }
+  .playlist-manager-dialog { animation: none; }
 }
 
 
-/* Navegação de volta e subaba de playlists dentro do painel Perfil. */
-.profile-public-back, .profile-subview-back {
+/* Navegação de volta aos perfis públicos. */
+.profile-public-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1506,11 +1534,7 @@ body.modal-open { overflow: hidden; }
   cursor: pointer;
 }
 .profile-public-back { margin-bottom: 12px; }
-.profile-public-back:hover, .profile-subview-back:hover { border-color: rgba(255,131,228,.7); background: rgba(219,0,201,.18); }
-.profile-playlists-view { width: 100%; min-width: 0; animation: profile-subpage-enter .28s cubic-bezier(.2,.8,.2,1) both; }
-.profile-playlists-view .playlist-manager-modal { width: 100%; padding: 0; }
-.profile-playlists-view .playlist-manager-modal > h2 { margin: 8px 0 4px; }
-@keyframes profile-subpage-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.profile-public-back:hover { border-color: rgba(255,131,228,.7); background: rgba(219,0,201,.18); }
 
 /* No celular, os atalhos ficam depois do player; nunca cobrem seus controles. */
 .mobile-player-shortcuts { display: contents; }
@@ -1583,7 +1607,6 @@ body.modal-open { overflow: hidden; }
   100% { opacity: 0; transform: translateX(560%) rotate(18deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .profile-playlists-view,
   .retrospective-dialog,
   .retrospective-dialog .retrospective-heading,
   .retrospective-dialog .retrospective-status,
