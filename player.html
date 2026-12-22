@@ -43,6 +43,7 @@
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
           <a class="nav-link profile-nav" href="#profile-section" aria-haspopup="dialog" aria-controls="profile-panel-modal" aria-expanded="false">Perfil</a>
+          <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false">Playlists</a>
           <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
           <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
         </nav>
@@ -175,7 +176,6 @@
         <div class="profile-modal-backdrop profile-panel-backdrop" id="profile-panel-modal" hidden>
         <section class="profile-section panel profile-panel-dialog" id="profile-section" role="dialog" aria-modal="true" aria-labelledby="profile-title" tabindex="-1">
           <button class="profile-modal-close" id="profile-panel-close" type="button" aria-label="Fechar meu perfil">×</button>
-          <div id="profile-panel-view">
           <div class="profile-heading">
             <div>
               <span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span>
@@ -183,7 +183,6 @@
               <p>Veja seus dados de conta e escolha uma preferência musical.</p>
             </div>
             <div class="profile-heading-actions">
-              <button class="manage-playlists-button" id="manage-playlists-button" type="button" aria-controls="playlist-modal" aria-expanded="false" hidden>Minhas playlists</button>
               <div class="profile-account-slot" id="profile-account-slot"></div>
               <img class="profile-brand" src="./assets/ritmixel_logo.png" data-brand-logo alt="Logo Ritmixel" loading="lazy" decoding="async" />
             </div>
@@ -246,13 +245,14 @@
             <p class="favorite-genre-status" id="favorite-genre-status" role="status" aria-live="polite"></p>
           </form>
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
-          </div>
-          <div class="profile-playlists-view" id="playlist-modal" hidden>
-            <section class="playlist-manager-modal" aria-labelledby="playlist-modal-title">
-              <button class="profile-subview-back" id="playlist-modal-close" type="button" aria-label="Voltar ao meu perfil">← Voltar ao perfil</button>
+        </section>
+        </div>
+        <div class="profile-modal-backdrop playlist-modal-backdrop" id="playlist-modal" hidden>
+          <section class="playlist-manager-modal playlist-manager-dialog panel" id="playlist-section" role="dialog" aria-modal="true" aria-labelledby="playlist-modal-title" aria-describedby="playlist-modal-description" tabindex="-1">
+              <button class="profile-modal-close" id="playlist-modal-close" type="button" aria-label="Fechar minhas playlists">×</button>
               <span class="section-kicker">SUA BIBLIOTECA RITMIXEL</span>
               <h2 id="playlist-modal-title">Minhas playlists</h2>
-              <p class="playlist-modal-intro">Crie até 9 playlists e use Favoritos para guardar até 150 links e playlists do YouTube.</p>
+              <p class="playlist-modal-intro" id="playlist-modal-description">Crie até 9 playlists e use Favoritos para guardar até 150 links e playlists do YouTube.</p>
               <form class="playlist-create-form" id="playlist-create-form">
                 <label for="playlist-new-title">Nova playlist</label>
                 <input id="playlist-new-title" maxlength="50" placeholder="Nome da playlist" required />
@@ -290,8 +290,6 @@
               </div>
             </section>
           </div>
-        </section>
-        </div>
         <div class="profile-modal-backdrop retrospective-modal-backdrop" id="retrospective-modal" hidden>
         <section class="retrospective-section panel retrospective-dialog" id="retrospective-section" role="dialog" aria-modal="true" aria-labelledby="retrospective-title" aria-describedby="retrospective-description" tabindex="-1">
           <button class="profile-modal-close" id="retrospective-modal-close" type="button" aria-label="Fechar retrospectiva">×</button>
