@@ -1615,7 +1615,7 @@ function closeRetrospectiveModal() {
   elements.retrospectiveModal.hidden = true;
   elements.retrospectiveNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
-  elements.retrospectiveNav.focus();
+  elements.retrospectiveNav.focus({ preventScroll: true });
 }
 
 function setMobileMenuOpen(isOpen, restoreFocus = false) {
