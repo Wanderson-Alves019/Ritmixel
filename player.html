@@ -295,10 +295,15 @@
           <button class="profile-modal-close" id="retrospective-modal-close" type="button" aria-label="Fechar retrospectiva">×</button>
           <div class="retrospective-heading"><div><span class="section-kicker">UM ANO NA SUA FREQUÊNCIA</span><h2 id="retrospective-title">Sua retrospectiva</h2><p id="retrospective-description">Seu tempo de escuta, sua jornada no Ritmixel e as faixas que marcaram o ano.</p></div>
             <div class="retrospective-actions"><label for="retrospective-year">Ano</label><select id="retrospective-year" aria-label="Ano da retrospectiva"></select><button class="retrospective-download" id="retrospective-download" type="button">Salvar imagem PNG</button><button class="retrospective-download retrospective-gif-download" id="retrospective-gif-download" type="button" title="Criar GIF animado 720 × 1280">Salvar GIF animado</button></div></div>
-          <p class="retrospective-gif-status" id="retrospective-gif-status" role="status" aria-live="polite"></p>
+          <p class="retrospective-gif-status" id="retrospective-gif-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <p class="retrospective-status" id="retrospective-status" role="status" aria-live="polite">Entre com Google para ver seus dados pessoais.</p>
-          <div class="retrospective-canvas-wrap"><canvas id="retrospective-canvas" width="1080" height="1920" aria-label="Imagem vertical 9:16 da retrospectiva anual do Ritmixel, pronta para compartilhar nos Stories" aria-describedby="retrospective-canvas-alternative"></canvas></div>
-          <p class="sr-only" id="retrospective-canvas-alternative"></p>
+          <div class="retrospective-canvas-wrap"><canvas id="retrospective-canvas" width="1080" height="1920" aria-label="Página 1 de 3: resumo anual. Arte vertical 9:16 da retrospectiva Ritmixel." aria-describedby="retrospective-canvas-alternative"></canvas></div>
+          <nav class="retrospective-page-nav" aria-label="Navegação das páginas da retrospectiva">
+            <button class="retrospective-page-button" id="retrospective-page-previous" type="button" aria-label="Ver página anterior" disabled>← <span>Anterior</span></button>
+            <span class="retrospective-page-indicator" id="retrospective-page-indicator" aria-live="polite" aria-atomic="true">Página 1 de 3</span>
+            <button class="retrospective-page-button" id="retrospective-page-next" type="button" aria-label="Ver próxima página"><span>Próxima</span> →</button>
+          </nav>
+          <p class="sr-only" id="retrospective-canvas-alternative" aria-live="polite" aria-atomic="true"></p>
           <p class="retrospective-note">Reproduções individuais, ranking e distribuição mensal são privados. Playlists não entram nas contagens de vídeos. O gráfico mensal começa a registrar a partir da ativação desse recurso; meses anteriores podem não ter histórico.</p>
         </section>
         </div>
