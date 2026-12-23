@@ -1383,6 +1383,10 @@ body.modal-open { overflow: hidden; }
 .retrospective-actions label { color:#a9a0bc; font-size:11px; }
 .retrospective-actions select,.retrospective-download { min-height:40px; padding:0 13px; border:1px solid var(--line-strong); border-radius:10px; background:#1a1026; color:var(--text); }
 .retrospective-download { background:linear-gradient(135deg,#e91ad4,#7700b8); font-weight:700; cursor:pointer; }
+.retrospective-gif-download { background:linear-gradient(135deg,#7046e8,#3158a8); }
+.retrospective-download:disabled { cursor:progress; opacity:.65; }
+.retrospective-gif-status { margin:0 0 8px; color:#c7b9dc; font-size:11px; line-height:1.45; }
+.retrospective-gif-status:empty { display:none; }
 .retrospective-canvas-wrap { max-width:450px; margin:18px auto; overflow:hidden; border:1px solid var(--line); border-radius:14px; box-shadow:0 15px 45px #0005; }
 .retrospective-canvas-wrap canvas { display:block; width:100%; height:auto; }
 .retrospective-note { margin:0; font-size:10px; }
@@ -1619,4 +1623,41 @@ body.modal-open { overflow: hidden; }
   .retrospective-dialog .retrospective-canvas-wrap,
   .retrospective-dialog .retrospective-note { animation: none !important; }
   .retrospective-dialog::after { display: none; }
+}
+
+.retrospective-page-nav {
+  display: flex;
+  width: min(100%, 430px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px auto 16px;
+}
+.retrospective-page-button {
+  display: inline-flex;
+  min-width: 112px;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid rgba(222,111,255,.24);
+  border-radius: 12px;
+  background: rgba(219,0,201,.1);
+  color: #eee5ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.retrospective-page-button:hover:not(:disabled) { border-color: rgba(255,131,228,.62); background: rgba(219,0,201,.19); }
+.retrospective-page-button:disabled { opacity: .42; cursor: not-allowed; }
+.retrospective-page-indicator { min-width: 100px; color: #c9bdd8; font-size: 12px; font-weight: 700; text-align: center; }
+@media (max-width: 700px) {
+  .retrospective-page-nav { width: min(100%, 390px); gap: 8px; margin: -2px auto 14px; }
+  .retrospective-page-button { min-width: 108px; min-height: 48px; font-size: 13px; }
+  .retrospective-page-indicator { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .retrospective-page-button { transition: none; }
 }
