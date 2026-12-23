@@ -152,7 +152,7 @@ let listeningStartedAt = 0;
 let listeningLastSyncAt = 0;
 let listeningSavedPending = 0;
 let countedPlaybackKey = '';
-let retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+let retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
 let retrospectiveRequestId = 0;
 let toastTimeout;
 let playerCreation;
@@ -1912,9 +1912,9 @@ async function refreshRetrospective(year = Number(document.querySelector('#retro
   const requestId = ++retrospectiveRequestId;
   const status = document.querySelector('#retrospective-status');
   if (!signedInUser || !profile) {
-    retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+    retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
     if (status) status.textContent = 'Entre com Google para ver sua retrospectiva pessoal.';
-    drawRetrospective({ year, minutes: 0, totalMinutes: 0, memberDays: 0, displayName: '', videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null });
+    drawRetrospective({ year, minutes: 0, totalMinutes: 0, memberDays: 0, displayName: '', videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null });
     return;
   }
   const userId = signedInUser.uid;
@@ -1941,7 +1941,7 @@ document.querySelector('#retrospective-year')?.addEventListener('change', (event
 watchAuth(async (user) => {
   signedInUser = user;
   profile = null;
-  retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+  retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
   void refreshRetrospective();
   profileLoadError = false;
   ownedPlaylists = [];
