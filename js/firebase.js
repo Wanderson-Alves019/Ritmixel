@@ -19,12 +19,11 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  writeBatch,
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { parseYouTubeLink } from './youtube-player.js';
-import { splitListeningInterval } from './listening-interval.js';
+import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
@@ -386,6 +385,13 @@ export async function loadFriendProfiles() {
 }
 
 const listeningStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'listeningStats', String(year));
+const listeningDaysCollection = (ownerId, year) => collection(db, 'users', ownerId, 'listeningStats', String(year), 'days');
+const listeningDayDoc = (ownerId, year, date) => doc(db, 'users', ownerId, 'listeningStats', String(year), 'days', date);
+const LISTENING_PERIODS = ['night', 'morning', 'afternoon', 'evening'];
+
+function emptyPeriodSeconds() {
+  return Object.fromEntries(LISTENING_PERIODS.map((period) => [period, 0]));
+}
 
 export async function recordVideoPlayback(year, track) {
   const user = getCurrentUser();
@@ -405,11 +411,20 @@ export async function recordVideoPlayback(year, track) {
 
 export async function loadAnnualListeningStats(year = new Date().getFullYear()) {
   const user = getCurrentUser();
-  if (!user) return { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null };
+  const emptyStats = {
+    videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null,
+    monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [],
+    periodSeconds: emptyPeriodSeconds(), comparison: null,
+  };
+  if (!user) return emptyStats;
   const listenYear = Number(year);
   if (!Number.isInteger(listenYear)) throw new Error('Ano inválido.');
   const ownerId = await getMyRitmixelId(user);
-  const snapshot = await getDoc(listeningStatsDoc(ownerId, listenYear));
+  const [snapshot, dailySnapshot, profileSnapshot] = await Promise.all([
+    getDoc(listeningStatsDoc(ownerId, listenYear)),
+    getDocs(listeningDaysCollection(ownerId, listenYear)),
+    getDoc(userDoc(ownerId)),
+  ]);
   const data = snapshot.exists() ? snapshot.data() : {};
   const counts = data.trackCounts || {};
   const tracks = Object.entries(counts).map(([videoId, count]) => ({ videoId, count: Number(count) || 0, ...(data.trackInfo?.[videoId] || {}) }))
@@ -429,31 +444,89 @@ export async function loadAnnualListeningStats(year = new Date().getFullYear()) 
   const peakValue = Math.max(...monthSeconds);
   const peakMonth = peakValue > 0 ? { month: monthSeconds.indexOf(peakValue) + 1, seconds: peakValue } : null;
   const distinctVideos = Object.values(counts).filter((count) => Number(count) > 0).length;
-  return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth };
+  const dailyListening = dailySnapshot.docs
+    .map((day) => ({ date: day.id, seconds: Number(day.data().seconds) || 0 }))
+    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day.date) && day.seconds > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const periodSeconds = emptyPeriodSeconds();
+  for (const period of LISTENING_PERIODS) periodSeconds[period] = Number(data.listenSecondsByPeriod?.[period]) || 0;
+
+  let comparison = null;
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  if (listenYear < currentYear && snapshot.exists()) {
+    const previousYear = listenYear - 1;
+    const previousSnapshot = await getDoc(listeningStatsDoc(ownerId, previousYear));
+    const previousData = previousSnapshot.exists() ? previousSnapshot.data() : {};
+    const yearlySeconds = profileSnapshot.exists() ? profileSnapshot.data().listenSecondsByYear || {} : {};
+    comparison = buildAnnualListeningComparison(listenYear, {
+      currentYear,
+      selectedStats: data,
+      previousStats: previousSnapshot.exists() ? previousData : null,
+      listenSecondsByYear: yearlySeconds,
+    });
+  }
+
+  return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth, dailyListening, periodSeconds, comparison };
 }
 
 export async function saveListeningInterval(startMs, endMs) {
   const user = getCurrentUser();
-  if (!user) return { seconds: 0, byYear: {}, byMonth: {} };
+  if (!user) return { seconds: 0, byYear: {}, byMonth: {}, byDate: {}, byPeriodByYear: {} };
   const interval = splitListeningInterval(Number(startMs), Number(endMs));
   if (!interval.seconds) return interval;
   const ritmixelId = await getMyRitmixelId(user);
-  const batch = writeBatch(db);
-  const profileUpdates = { listenTotalSeconds: increment(interval.seconds), updatedAt: serverTimestamp() };
-  for (const [year, seconds] of Object.entries(interval.byYear)) {
-    profileUpdates[`listenSecondsByYear.${year}`] = increment(seconds);
-  }
-  batch.update(userDoc(ritmixelId), profileUpdates);
-  for (const year of Object.keys(interval.byYear)) {
-    const listenSecondsByMonth = Object.fromEntries(Object.entries(interval.byMonth)
-      .filter(([monthKey]) => monthKey.startsWith(`${year}-`))
-      .map(([monthKey, seconds]) => [monthKey, increment(seconds)]));
-    batch.set(listeningStatsDoc(ritmixelId, Number(year)), {
-      listenSecondsByMonth,
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
-  }
-  await batch.commit();
+  const profileRef = userDoc(ritmixelId);
+  const years = Object.keys(interval.byYear);
+  const yearRefs = years.map((year) => listeningStatsDoc(ritmixelId, Number(year)));
+  const dayEntries = Object.entries(interval.byDate);
+  const dayRefs = dayEntries.map(([date]) => listeningDayDoc(ritmixelId, Number(date.slice(0, 4)), date));
+
+  await runTransaction(db, async (transaction) => {
+    // Leia todos os documentos antes de escrever; a transação serializa o marker
+    // de cobertura com flushes concorrentes e preserva sua primeira data.
+    const [profileSnapshot, ...snapshots] = await Promise.all([
+      transaction.get(profileRef),
+      ...yearRefs.map((ref) => transaction.get(ref)),
+      ...dayRefs.map((ref) => transaction.get(ref)),
+    ]);
+    if (!profileSnapshot.exists()) throw new Error('O perfil ainda não está disponível para salvar a escuta.');
+    const profileUpdates = { listenTotalSeconds: increment(interval.seconds), updatedAt: serverTimestamp() };
+    for (const [yearKey, seconds] of Object.entries(interval.byYear)) {
+      profileUpdates[`listenSecondsByYear.${yearKey}`] = increment(seconds);
+    }
+    transaction.update(profileRef, profileUpdates);
+
+    const yearSnapshots = snapshots.slice(0, yearRefs.length);
+    years.forEach((year, index) => {
+      const snapshot = yearSnapshots[index];
+      const listenSecondsByMonth = Object.fromEntries(Object.entries(interval.byMonth)
+        .filter(([monthKey]) => monthKey.startsWith(`${year}-`))
+        .map(([monthKey, seconds]) => [monthKey, increment(seconds)]));
+      const periodIncrements = Object.fromEntries(LISTENING_PERIODS.map((period) => [
+        period,
+        increment(Number(interval.byPeriodByYear[year]?.[period]) || 0),
+      ]));
+      const yearData = {
+        listenSecondsByMonth,
+        listenSecondsByPeriod: periodIncrements,
+        updatedAt: serverTimestamp(),
+      };
+      if (!snapshot.exists() || typeof snapshot.data().metricsCoverageStartDate !== 'string') {
+        const firstActivityDate = Object.keys(interval.byDate).find((date) => date.startsWith(`${year}-`));
+        if (firstActivityDate) yearData.metricsCoverageStartDate = firstActivityDate;
+      }
+      transaction.set(yearRefs[index], yearData, { merge: true });
+    });
+
+    const daySnapshots = snapshots.slice(yearRefs.length);
+    dayEntries.forEach(([date, seconds], index) => {
+      const daySnapshot = daySnapshots[index];
+      const dayData = { seconds: increment(seconds), updatedAt: serverTimestamp() };
+      if (!daySnapshot.exists()) transaction.set(dayRefs[index], { seconds, updatedAt: serverTimestamp() });
+      else transaction.update(dayRefs[index], dayData);
+    });
+  });
   return interval;
 }
 
