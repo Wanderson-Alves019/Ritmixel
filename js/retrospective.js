@@ -1,4 +1,5 @@
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -8,26 +9,55 @@ const gifStatus = document.querySelector('#retrospective-gif-status');
 const yearSelect = document.querySelector('#retrospective-year');
 const canvasAlternative = document.querySelector('#retrospective-canvas-alternative');
 const retrospectiveModal = document.querySelector('#retrospective-modal');
+const pagePrevious = document.querySelector('#retrospective-page-previous');
+const pageNext = document.querySelector('#retrospective-page-next');
+const pageIndicator = document.querySelector('#retrospective-page-indicator');
 const brandLogo = new Image();
 const ART_WIDTH = 1080;
 const ART_HEIGHT = 1920;
 const GIF_WIDTH = 720;
 const GIF_HEIGHT = 1280;
-const GIF_FRAME_COUNT = 48;
-const GIF_FRAME_DELAY = 100;
-const posterBaseCanvas = document.createElement('canvas');
-posterBaseCanvas.width = canvas?.width || ART_WIDTH;
-posterBaseCanvas.height = canvas?.height || ART_HEIGHT;
-const posterBaseContext = posterBaseCanvas.getContext('2d');
-let previewFrameId = 0;
+const GIF_PAGE_HOLD = 24;
+const GIF_TRANSITION_FRAMES = 16;
+const LOADING_HOLD_FRAMES = 20;
+const LOADING_TRANSITION_FRAMES = 14;
+const LOADING_STAGE_FRAMES = LOADING_HOLD_FRAMES + LOADING_TRANSITION_FRAMES;
+const PAGE_COUNT = 3;
+const GIF_CONTENT_STAGE_COUNT = PAGE_COUNT + 1;
+const GIF_STAGE_COUNT = GIF_CONTENT_STAGE_COUNT + 1;
+const GIF_STAGE_FRAMES = GIF_PAGE_HOLD + GIF_TRANSITION_FRAMES;
+const GIF_FRAME_COUNT = LOADING_STAGE_FRAMES + GIF_CONTENT_STAGE_COUNT * GIF_STAGE_FRAMES;
+const PREVIEW_STAGE_COUNT = PAGE_COUNT + 1;
+const GIF_FRAME_DELAY = 80;
+const coverCanvas = document.createElement('canvas');
+coverCanvas.width = ART_WIDTH;
+coverCanvas.height = ART_HEIGHT;
+const coverContext = coverCanvas.getContext('2d');
+const loadingCanvas = document.createElement('canvas');
+loadingCanvas.width = ART_WIDTH;
+loadingCanvas.height = ART_HEIGHT;
+const loadingContext = loadingCanvas.getContext('2d');
+const pageCanvases = Array.from({ length: PAGE_COUNT }, () => {
+  const page = document.createElement('canvas');
+  page.width = ART_WIDTH;
+  page.height = ART_HEIGHT;
+  return page;
+});
+const pageContexts = pageCanvases.map((page) => page.getContext('2d'));
+let currentPage = 0;
 let current = {
   year: new Date().getFullYear(), minutes: 0, totalMinutes: 0,
   videoPlays: 0, distinctVideos: 0, memberDays: 0, displayName: '', tracks: [],
   topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null,
+  dailyListening: [], periodSeconds: {}, comparison: null,
 };
+let previewFrameId = 0;
+let previewSequenceToken = 0;
+let userNavigated = false;
+let modalObserver;
 
 const logoReady = new Promise((resolve) => {
-  brandLogo.onload = () => { drawRetrospective(current); resolve(); };
+  brandLogo.onload = () => { renderAllPages(); resolve(); };
   brandLogo.onerror = () => resolve();
   brandLogo.src = './assets/ritmixel_logo.png';
 });
@@ -38,448 +68,481 @@ function roundedRect(context, x, y, width, height, radius) {
   else context.rect(x, y, width, height);
 }
 
+function fmt(value) { return Math.max(0, Number(value) || 0).toLocaleString('pt-BR'); }
+function setFont(context, size, weight = 500, family = 'Inter, sans-serif') { context.font = `${weight} ${size}px ${family}`; }
+function text(context, value, x, y, size, color = '#fffaff', weight = 500, align = 'left', family = 'Inter, sans-serif') {
+  context.save(); context.fillStyle = color; setFont(context, size, weight, family); context.textAlign = align;
+  context.fillText(String(value), x, y); context.restore();
+}
+function fitText(context, value, maxWidth, size, weight = 500, family = 'Inter, sans-serif') {
+  let result = String(value || ''); setFont(context, size, weight, family);
+  while (result.length > 1 && context.measureText(result).width > maxWidth) result = `${result.slice(0, -2)}…`;
+  return result;
+}
+function line(context, x1, y1, x2, y2, color = 'rgba(255,255,255,.12)', width = 2) {
+  context.beginPath(); context.moveTo(x1, y1); context.lineTo(x2, y2); context.strokeStyle = color; context.lineWidth = width; context.stroke();
+}
+function pill(context, x, y, label, color = '#ff83e4') {
+  context.save(); setFont(context, 17, 700); const width = context.measureText(label).width + 30;
+  context.fillStyle = 'rgba(255,255,255,.075)'; roundedRect(context, x, y - 27, width, 42, 18); context.fill();
+  text(context, label, x + 15, y, 17, color, 700); context.restore();
+}
+function addBrand(context, pageNumber) {
+  context.save();
+  context.fillStyle = '#fbf7ff'; roundedRect(context, 62, 38, 76, 76, 21); context.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, 68, 44, 64, 64);
+  else text(context, 'R', 100, 91, 40, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, 'RITMIXEL', 158, 67, 19, '#ff83e4', 700);
+  text(context, 'SUA RETROSPECTIVA MUSICAL', 158, 92, 14, '#c2b8d1', 500);
+  text(context, `${String(pageNumber).padStart(2, '0')} / 03`, 838, 79, 15, '#a89bb9', 700, 'right');
+  context.restore();
+}
+function backdrop(context, variant = 0) {
+  const gradient = context.createLinearGradient(0, 0, ART_WIDTH, ART_HEIGHT);
+  gradient.addColorStop(0, variant === 1 ? '#101e2c' : '#130c22');
+  gradient.addColorStop(.52, variant === 2 ? '#321043' : '#291041');
+  gradient.addColorStop(1, '#081725');
+  context.fillStyle = gradient; context.fillRect(0, 0, ART_WIDTH, ART_HEIGHT);
+  const glow = context.createRadialGradient(820, 130, 10, 820, 130, 650);
+  glow.addColorStop(0, variant === 1 ? 'rgba(77,210,201,.21)' : 'rgba(235,29,207,.25)');
+  glow.addColorStop(1, 'rgba(235,29,207,0)'); context.fillStyle = glow; context.fillRect(0, 0, ART_WIDTH, 760);
+  const lower = context.createRadialGradient(170, 1550, 10, 170, 1550, 520);
+  lower.addColorStop(0, 'rgba(105,106,255,.16)'); lower.addColorStop(1, 'rgba(105,106,255,0)');
+  context.fillStyle = lower; context.fillRect(0, 1000, ART_WIDTH, 920);
+}
+function drawCover(context, data) {
+  backdrop(context, 0);
+  const centerX = ART_WIDTH / 2;
+  context.save();
+  [260, 330, 410].forEach((radius, index) => {
+    context.beginPath(); context.arc(centerX, 820, radius, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(255,131,228,${.18 - index * .035})`; context.lineWidth = 2; context.stroke();
+  });
+  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, centerX - 150, 670, 300, 300, 72); context.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, centerX - 126, 694, 252, 252);
+  else text(context, 'R', centerX, 858, 170, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, fitText(context, `RETROSPECTIVA ${data.year}`, 900, 57, 700, '"Space Grotesk", sans-serif'), centerX, 1120, 57, '#fffaff', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, 'SEU ANO EM MÚSICA', centerX, 1190, 22, '#ff83e4', 700, 'center');
+  line(context, centerX - 120, 1240, centerX + 120, 1240, 'rgba(255,255,255,.26)', 2);
+  text(context, 'Ritmixel · sua música, seu ritmo.', centerX, 1300, 18, '#c9bdd8', 500, 'center');
+  context.restore();
+}
+function panel(context, x, y, w, h, accent = 'rgba(255,255,255,.07)') {
+  context.fillStyle = accent; roundedRect(context, x, y, w, h, 28); context.fill();
+  context.strokeStyle = 'rgba(255,255,255,.1)'; context.lineWidth = 2; context.stroke();
+}
 function memberDuration(days) {
-  const years = Math.floor(days / 365);
-  const months = Math.floor((days % 365) / 30);
-  const remainingDays = days % 30;
+  const years = Math.floor(days / 365); const months = Math.floor((days % 365) / 30); const remainder = days % 30;
   if (years) return `${years} ${years === 1 ? 'ano' : 'anos'}${months ? ` e ${months} ${months === 1 ? 'mês' : 'meses'}` : ''}`;
-  if (months) return `${months} ${months === 1 ? 'mês' : 'meses'}${remainingDays ? ` e ${remainingDays} dias` : ''}`;
-  return `${remainingDays} ${remainingDays === 1 ? 'dia' : 'dias'}`;
+  if (months) return `${months} ${months === 1 ? 'mês' : 'meses'}${remainder ? ` e ${remainder} dias` : ''}`;
+  return `${remainder} ${remainder === 1 ? 'dia' : 'dias'}`;
 }
-
-function fitText(text, maxWidth) {
-  let result = String(text || '');
-  if (ctx.measureText(result).width <= maxWidth) return result;
-  while (result.length > 1 && ctx.measureText(`${result}…`).width > maxWidth) result = result.slice(0, -1);
-  return `${result}…`;
+function drawMetricCard(context, x, y, width, label, value, detail) {
+  panel(context, x, y, width, 135);
+  text(context, label, x + 25, y + 36, 17, '#b8a7ca', 700);
+  text(context, fitText(context, value, width - 50, 38, 700, '"Space Grotesk", sans-serif'), x + 25, y + 86, 38, '#fbf7ff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, fitText(context, detail, width - 50, 15), x + 25, y + 116, 15, '#c9bdd8', 500);
 }
-
-function drawMetricCard(x, y, width, label, value, detail) {
-  ctx.fillStyle = 'rgba(255,255,255,.075)';
-  roundedRect(ctx, x, y, width, 112, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#b8a7ca'; ctx.font = '600 15px Inter, sans-serif'; ctx.fillText(label, x + 20, y + 29);
-  ctx.fillStyle = '#fbf7ff'; ctx.font = '700 31px "Space Grotesk", sans-serif';
-  ctx.fillText(fitText(value, width - 40), x + 20, y + 69);
-  ctx.fillStyle = '#c9bdd8'; ctx.font = '500 13px Inter, sans-serif';
-  ctx.fillText(fitText(detail, width - 40), x + 20, y + 96);
-}
-
-function drawMonthlyChart(year, months, peakMonth) {
-  const x = 58;
-  const y = 666;
-  const width = 784;
-  const height = 240;
-  ctx.fillStyle = 'rgba(255,255,255,.065)';
-  roundedRect(ctx, x, y, width, height, 24); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ff80df'; ctx.font = '700 18px Inter, sans-serif';
-  ctx.fillText('SUA ESCUTA MÊS A MÊS', x + 26, y + 39);
-  ctx.fillStyle = '#c9bdd8'; ctx.font = '500 15px Inter, sans-serif';
-  const peakText = peakMonth
-    ? `Pico: ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(year, peakMonth.month - 1, 1))} · ${Math.floor(peakMonth.seconds / 60).toLocaleString('pt-BR')} min`
-    : 'Seu gráfico vai ganhar forma conforme você escuta.';
-  ctx.fillText(fitText(peakText, width - 52), x + 26, y + 68);
-
+function drawMonthlyChart(context, year, months, peakMonth) {
+  const x = 62, y = 825, width = 956, height = 220;
+  panel(context, x, y, width, height, 'rgba(255,255,255,.055)');
+  text(context, 'SUA ESCUTA MÊS A MÊS', x + 30, y + 48, 20, '#ff80df', 700);
+  const peakText = peakMonth ? `Pico: ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(year, peakMonth.month - 1, 1))} · ${fmt(Math.floor(peakMonth.seconds / 60))} min` : 'Seu gráfico vai ganhar forma conforme você escuta.';
+  text(context, fitText(context, peakText, width - 60, 16), x + 30, y + 80, 16, '#c9bdd8', 500);
   const values = Array.from({ length: 12 }, (_, index) => Math.max(0, Number(months?.[index]) || 0));
-  const maxValue = Math.max(1, ...values);
-  const baseY = y + 194;
-  const chartHeight = 92;
-  const barWidth = 32;
-  const columnWidth = 58;
-  const startX = x + 48;
-
+  const maxValue = Math.max(1, ...values), baseY = y + 180, chartHeight = 72, barWidth = 42, columnWidth = 67, startX = x + 58;
   values.forEach((value, index) => {
     const barHeight = value ? Math.max(5, Math.round((value / maxValue) * chartHeight)) : 3;
-    const barX = startX + index * columnWidth;
-    const barY = baseY - barHeight;
-    const isPeak = peakMonth?.month === index + 1 && value > 0;
-    ctx.fillStyle = value ? (isPeak ? '#ff83e4' : 'rgba(164,130,255,.72)') : 'rgba(164,130,255,.2)';
-    roundedRect(ctx, barX, barY, barWidth, barHeight, 8); ctx.fill();
-    ctx.fillStyle = isPeak ? '#ffe0f7' : '#a69ab8';
-    ctx.font = '600 11px Inter, sans-serif';
+    const barX = startX + index * columnWidth, barY = baseY - barHeight;
+    context.fillStyle = value ? (peakMonth?.month === index + 1 ? '#ff83e4' : 'rgba(164,130,255,.72)') : 'rgba(164,130,255,.2)';
+    roundedRect(context, barX, barY, barWidth, barHeight, 10); context.fill();
     const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(new Date(year, index, 1)).replace('.', '').toUpperCase();
-    ctx.textAlign = 'center';
-    ctx.fillText(monthLabel, barX + barWidth / 2, baseY + 23);
-    ctx.textAlign = 'left';
+    text(context, monthLabel, barX + barWidth / 2, baseY + 28, 12, '#a69ab8', 700, 'center');
   });
 }
-
-function drawFeatureCard(x, y, width, title, value, detail) {
-  ctx.fillStyle = 'rgba(255,255,255,.07)';
-  roundedRect(ctx, x, y, width, 130, 21); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#b8a7ca'; ctx.font = '700 15px Inter, sans-serif';
-  ctx.fillText(fitText(title, width - 42), x + 21, y + 28);
-  ctx.fillStyle = '#fffaff'; ctx.font = '700 24px "Space Grotesk", sans-serif';
-  ctx.fillText(fitText(value, width - 42), x + 21, y + 67);
-  ctx.fillStyle = '#c9bdd8'; ctx.font = '500 13px Inter, sans-serif';
-  ctx.fillText(fitText(detail, width - 42), x + 21, y + 98);
-}
-
-export function drawRetrospective(data) {
-  if (!ctx || !canvas) return;
-  current = { ...current, ...data };
-  const { year, minutes, totalMinutes, videoPlays, distinctVideos, memberDays, displayName, tracks, topArtist, monthSeconds, peakMonth } = current;
-  if (canvasAlternative) {
-    const months = Array.from({ length: 12 }, (_, index) => {
-      const label = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(year, index, 1));
-      const seconds = Math.max(0, Number(monthSeconds?.[index]) || 0);
-      return `${label}: ${Math.floor(seconds / 60).toLocaleString('pt-BR')} minutos`;
-    });
-    const ranking = (tracks || []).slice(0, 5).map((track, index) =>
-      `${index + 1}. ${track.title || track.videoId || 'Vídeo'}, ${Number(track.count || 0).toLocaleString('pt-BR')} reproduções`,
-    );
-    const top = ranking.length ? ranking.join('; ') : 'Ainda não há links individuais no ranking.';
-    const peak = peakMonth
-      ? `Mês de maior escuta: ${months[peakMonth.month - 1] || 'não identificado'}.`
-      : 'Ainda não há mês de maior escuta identificado.';
-    const artist = topArtist?.name ? `Artista ou canal em destaque: ${topArtist.name}, ${Number(topArtist.count || 0).toLocaleString('pt-BR')} reproduções.` : 'Artista ou canal em destaque ainda não identificado.';
-    const films = Math.floor(Math.max(0, Number(minutes) || 0) / 120);
-    canvasAlternative.textContent = `Retrospectiva Ritmixel de ${year}${displayName ? ` para ${displayName}` : ''}. ${Number(minutes || 0).toLocaleString('pt-BR')} minutos de escuta no ano; ${Number(totalMinutes || 0).toLocaleString('pt-BR')} minutos no total; ${Number(videoPlays || 0).toLocaleString('pt-BR')} reproduções e ${Number(distinctVideos || 0).toLocaleString('pt-BR')} vídeos diferentes. ${artist} ${peak} Tempo equivalente a ${films.toLocaleString('pt-BR')} filmes de duas horas. Faixas mais repetidas: ${top} Escuta mensal: ${months.join('; ')}.`;
-  }
-  ctx.setTransform(canvas.width / 900, 0, 0, canvas.height / 1600, 0, 0);
-  const gradient = ctx.createLinearGradient(0, 0, 900, 1600);
-  gradient.addColorStop(0, '#130c22'); gradient.addColorStop(.55, '#291041'); gradient.addColorStop(1, '#081725');
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 900, 1600);
-
-  const glow = ctx.createRadialGradient(760, 40, 8, 760, 40, 390);
-  glow.addColorStop(0, 'rgba(235, 29, 207, .24)'); glow.addColorStop(1, 'rgba(235, 29, 207, 0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, 900, 380);
-
-  ctx.fillStyle = '#f8f3ff'; ctx.font = '700 76px "Space Grotesk", sans-serif'; ctx.fillText(String(year), 62, 190);
-  const subtitle = displayName ? `UM ANO NA SUA FREQUÊNCIA, ${displayName.toLocaleUpperCase('pt-BR').slice(0, 24)}` : 'UM ANO NA SUA FREQUÊNCIA';
-  ctx.fillStyle = '#b9aecb'; ctx.font = '600 16px Inter, sans-serif'; ctx.fillText(fitText(subtitle, 760), 68, 224);
-
-  ctx.fillStyle = 'rgba(255,255,255,.075)';
-  roundedRect(ctx, 58, 252, 784, 184, 26); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ff80df'; ctx.font = '700 16px Inter, sans-serif'; ctx.fillText('TEMPO DE ESCUTA NO ANO', 88, 290);
-  ctx.fillStyle = '#fffaff'; ctx.font = '700 78px "Space Grotesk", sans-serif'; ctx.fillText(fitText(Number(minutes || 0).toLocaleString('pt-BR'), 700), 84, 372);
-  ctx.fillStyle = '#d6c9e1'; ctx.font = '600 19px Inter, sans-serif'; ctx.fillText('minutos de música no Ritmixel', 90, 411);
-
-  drawMetricCard(58, 454, 380, 'FAIXAS EM PLAY', Number(videoPlays || 0).toLocaleString('pt-BR'), 'reproduções de links individuais');
-  drawMetricCard(462, 454, 380, 'NA SUA JORNADA', memberDuration(Math.max(0, Number(memberDays) || 0)), 'de perfil no Ritmixel');
-
-  ctx.fillStyle = 'rgba(255,255,255,.055)'; roundedRect(ctx, 58, 580, 784, 70, 20); ctx.fill();
-  ctx.fillStyle = '#d1c5df'; ctx.font = '600 14px Inter, sans-serif'; ctx.fillText('TEMPO TOTAL DE ESCUTA', 82, 608);
-  const totalHours = Math.floor((Number(totalMinutes) || 0) / 60);
-  const totalRemainder = (Number(totalMinutes) || 0) % 60;
-  ctx.fillStyle = '#f8f3ff'; ctx.font = '700 21px "Space Grotesk", sans-serif';
-  ctx.fillText(`${totalHours.toLocaleString('pt-BR')} h ${totalRemainder} min`, 82, 636);
-
-  drawMonthlyChart(year, monthSeconds, peakMonth);
-  drawFeatureCard(58, 922, 380, 'ARTISTA / CANAL EM DESTAQUE', topArtist?.name || 'Ainda não identificado', topArtist ? `${Number(topArtist.count).toLocaleString('pt-BR')} reproduções` : 'O destaque aparece com novas reproduções.');
-  drawFeatureCard(462, 922, 380, 'VÍDEOS DIFERENTES', Number(distinctVideos || 0).toLocaleString('pt-BR'), 'links individuais que você explorou');
-
+function drawPageOne(context, data) {
+  const { year, minutes, totalMinutes, videoPlays, distinctVideos, memberDays, displayName, tracks, topArtist, monthSeconds, peakMonth } = data;
+  backdrop(context, 0);
+  text(context, String(year), 65, 230, 106, '#f8f3ff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, fitText(context, displayName ? `UM ANO NA SUA FREQUÊNCIA, ${displayName.toLocaleUpperCase('pt-BR').slice(0, 24)}` : 'UM ANO NA SUA FREQUÊNCIA', 945, 21, 700), 70, 273, 21, '#b9aecb', 700);
+  panel(context, 62, 318, 956, 230, 'rgba(255,255,255,.075)');
+  text(context, 'TEMPO DE ESCUTA NO ANO', 100, 370, 20, '#ff80df', 700);
+  text(context, fmt(minutes), 95, 467, 105, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'minutos de música no Ritmixel', 105, 515, 23, '#d6c9e1', 600);
+  drawMetricCard(context, 62, 575, 465, 'FAIXAS EM PLAY', fmt(videoPlays), 'reproduções de links individuais');
+  drawMetricCard(context, 553, 575, 465, 'NA SUA JORNADA', memberDuration(Math.max(0, Number(memberDays) || 0)), 'de perfil no Ritmixel');
+  panel(context, 62, 730, 956, 86, 'rgba(255,255,255,.055)');
+  text(context, 'TEMPO TOTAL DE ESCUTA', 92, 767, 16, '#d1c5df', 700);
+  const hours = Math.floor((Number(totalMinutes) || 0) / 60), remainder = (Number(totalMinutes) || 0) % 60;
+  text(context, `${fmt(hours)} h ${remainder} min`, 92, 799, 25, '#f8f3ff', 700, 'left', '"Space Grotesk", sans-serif');
+  drawMonthlyChart(context, year, monthSeconds, peakMonth);
+  drawMetricCard(context, 62, 1080, 465, 'ARTISTA / CANAL EM DESTAQUE', topArtist?.name || 'Ainda não identificado', topArtist ? `${fmt(topArtist.count)} reproduções` : 'O destaque aparece com novas reproduções.');
+  drawMetricCard(context, 553, 1080, 465, 'VÍDEOS DIFERENTES', fmt(distinctVideos), 'links individuais que você explorou');
   const topTrack = (tracks || [])[0];
-  ctx.fillStyle = 'rgba(255,255,255,.07)'; roundedRect(ctx, 58, 1068, 784, 95, 20); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,131,228,.2)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#ff80df'; ctx.font = '700 14px Inter, sans-serif'; ctx.fillText('FAIXA EM REPEAT', 80, 1096);
-  ctx.fillStyle = '#fffaff'; ctx.font = '700 22px "Space Grotesk", sans-serif';
-  ctx.fillText(fitText(topTrack?.title || 'Seu próximo repeat começa aqui', 710), 80, 1132);
-  ctx.fillStyle = '#c9bdd8'; ctx.font = '500 13px Inter, sans-serif';
-  const repeatDetail = topTrack ? `${topTrack.artist ? `${topTrack.artist} · ` : ''}${Number(topTrack.count || 0).toLocaleString('pt-BR')} reproduções` : 'As reproduções individuais vão revelar sua faixa mais repetida.';
-  ctx.fillText(fitText(repeatDetail, 710), 80, 1152);
-
-  const filmCount = Math.floor(Math.max(0, Number(minutes) || 0) / 120);
-  const filmRemainder = Math.max(0, Number(minutes) || 0) % 120;
-  ctx.fillStyle = 'rgba(255,255,255,.055)'; roundedRect(ctx, 58, 1178, 784, 106, 20); ctx.fill();
-  ctx.fillStyle = '#c5b3ff'; ctx.font = '700 14px Inter, sans-serif'; ctx.fillText('SEU TEMPO MUSICAL EM MODO CINEMA', 80, 1206);
-  ctx.fillStyle = '#fffaff'; ctx.font = '700 27px "Space Grotesk", sans-serif';
-  const filmTitle = filmCount ? `Daria para ver ${filmCount.toLocaleString('pt-BR')} ${filmCount === 1 ? 'filme' : 'filmes'} de 2 horas` : 'Quase um filme de 2 horas — e contando';
-  ctx.fillText(fitText(filmTitle, 710), 80, 1242);
-  ctx.fillStyle = '#c9bdd8'; ctx.font = '500 13px Inter, sans-serif';
-  ctx.fillText(`${Number(minutes || 0).toLocaleString('pt-BR')} min de escuta${filmCount ? ` · mais ${filmRemainder} min no próximo` : ''}`, 80, 1267);
-
-  ctx.fillStyle = '#ff80df'; ctx.font = '700 17px Inter, sans-serif'; ctx.fillText('SUAS FAIXAS EM REPEAT', 62, 1308);
-  ctx.fillStyle = '#9e93b1'; ctx.font = '500 13px Inter, sans-serif'; ctx.fillText('Os links individuais que você mais reproduziu neste ano', 62, 1330);
-  const ranked = (tracks || []).slice(0, 5);
+  panel(context, 62, 1235, 956, 135);
+  text(context, 'FAIXA EM REPEAT', 92, 1275, 18, '#ff80df', 700);
+  text(context, fitText(context, topTrack?.title || 'Seu próximo repeat começa aqui', 875, 29, 700, '"Space Grotesk", sans-serif'), 92, 1322, 29, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, fitText(context, topTrack ? `${topTrack.artist ? `${topTrack.artist} · ` : ''}${fmt(topTrack.count)} reproduções` : 'As reproduções individuais vão revelar sua faixa mais repetida.', 875, 17), 92, 1352, 17, '#c9bdd8', 500);
+  const films = Math.floor(Math.max(0, Number(minutes) || 0) / 120), remainderFilm = Math.max(0, Number(minutes) || 0) % 120;
+  panel(context, 62, 1390, 956, 125, 'rgba(255,255,255,.055)');
+  text(context, 'SEU TEMPO MUSICAL EM MODO CINEMA', 92, 1432, 17, '#c5b3ff', 700);
+  const filmTitle = films ? `Daria para ver ${fmt(films)} ${films === 1 ? 'filme' : 'filmes'} de 2 horas` : 'Quase um filme de 2 horas — e contando';
+  text(context, fitText(context, filmTitle, 875, 27, 700, '"Space Grotesk", sans-serif'), 92, 1475, 27, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, `${fmt(minutes)} min de escuta${films ? ` · mais ${remainderFilm} min no próximo` : ''}`, 92, 1500, 15, '#c9bdd8', 500);
+  text(context, 'SUAS FAIXAS EM REPEAT', 62, 1565, 20, '#ff80df', 700);
+  text(context, 'Os links individuais que você mais reproduziu neste ano', 62, 1593, 16, '#9e93b1', 500);
+  const ranked = (tracks || []).slice(0, 4);
   if (!ranked.length) {
-    ctx.fillStyle = 'rgba(255,255,255,.06)'; roundedRect(ctx, 58, 1346, 784, 68, 18); ctx.fill();
-    ctx.fillStyle = '#c4b8d2'; ctx.font = '500 16px Inter, sans-serif'; ctx.fillText('Sua lista vai aparecer conforme você ouvir faixas.', 80, 1387);
+    panel(context, 62, 1615, 956, 70, 'rgba(255,255,255,.06)');
+    text(context, 'Sua lista vai aparecer conforme você ouvir faixas.', 88, 1658, 18, '#c4b8d2', 500);
+  } else (tracks || []).slice(0, 5).forEach((track, index) => {
+    const y = 1615 + index * 42; panel(context, 62, y, 956, 38, 'rgba(255,255,255,.065)');
+    text(context, String(index + 1).padStart(2, '0'), 87, y + 25, 16, '#ff83e4', 700);
+    text(context, fitText(context, track.title || track.videoId || 'Vídeo', 700, 15, 600), 150, y + 25, 15, '#f7f1ff', 600);
+    text(context, `${fmt(track.count)}×`, 982, y + 25, 14, '#c9bdd8', 700, 'right');
+  });
+}
+function drawPageTwo(context, data) {
+  const metrics = calculateRetrospectiveMetrics(data); backdrop(context, 1);
+  pill(context, 65, 195, `CAPÍTULO 02 · ${data.year}`, '#9ff3e3');
+  text(context, 'SEU RITMO,', 65, 310, 70, '#f8f3ff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'DIA APÓS DIA.', 65, 392, 70, '#8af0dc', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'Pequenos play, grandes hábitos.', 70, 441, 22, '#c2d7d8', 500);
+  panel(context, 62, 490, 956, 240, 'rgba(108,235,211,.08)');
+  text(context, fmt(metrics.activeDays), 100, 625, 124, '#f8fffd', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'DIAS ATIVOS', 104, 680, 21, '#9ff3e3', 700);
+  text(context, 'Um dia conta com pelo menos 60 segundos de escuta.', 104, 715, 17, '#c2d7d8', 500);
+  panel(context, 62, 758, 956, 168, 'rgba(255,255,255,.055)');
+  text(context, 'SUA MAIOR SEQUÊNCIA', 95, 803, 18, '#bceee7', 700);
+  text(context, `${fmt(metrics.streakDays)} ${metrics.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}`, 95, 865, 43, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'Constância também tem seu próprio groove.', 95, 901, 17, '#b8cad1', 500);
+  panel(context, 62, 954, 956, 230);
+  text(context, 'DESCOBERTA & REPEAT', 95, 1000, 19, '#ff9ce8', 700);
+  const discoveries = metrics.distinctVideos, repeats = metrics.replays, combined = discoveries + repeats;
+  const discoverPercent = combined ? Math.round(discoveries / combined * 100) : 0;
+  const repeatPercent = combined ? 100 - discoverPercent : 0;
+  text(context, fmt(discoveries), 98, 1082, 50, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'vídeos descobertos', 100, 1113, 16, '#d2c7e2', 500);
+  text(context, `${discoverPercent}%`, 100, 1139, 20, '#ff9ce8', 700);
+  text(context, fmt(repeats), 560, 1082, 50, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'replays no ano', 562, 1113, 16, '#d2c7e2', 500);
+  text(context, `${repeatPercent}%`, 562, 1139, 20, '#c7aeff', 700);
+  const barX = 100, barY = 1152, barW = 850, barH = 12;
+  context.fillStyle = 'rgba(255,255,255,.08)'; roundedRect(context, barX, barY, barW, barH, 6); context.fill();
+  if (combined && discoverPercent > 0) { context.fillStyle = '#ff83e4'; roundedRect(context, barX, barY, barW * discoverPercent / 100, barH, 6); context.fill(); }
+  if (combined && repeatPercent > 0) { context.fillStyle = '#9477e8'; roundedRect(context, barX + barW * discoverPercent / 100, barY, barW * repeatPercent / 100, barH, 6); context.fill(); }
+  text(context, 'Contagem baseada apenas em links individuais; playlists ficam de fora.', 100, 1180, 14, '#a99dbb', 500);
+  panel(context, 62, 1205, 956, 360, 'rgba(255,255,255,.055)');
+  text(context, 'QUANDO A MÚSICA TE ENCONTRA', 95, 1250, 19, '#ffe09a', 700);
+  const periodY = [1315, 1370, 1425, 1480];
+  metrics.periods.forEach((period, index) => {
+    const y = periodY[index];
+    text(context, period.label.toUpperCase(), 100, y, 16, '#d8cde2', 700);
+    text(context, `${period.percent}%`, 950, y, 19, period.percent ? '#ffe09a' : '#8e829e', 700, 'right');
+    const w = 710 * period.percent / 100;
+    context.fillStyle = 'rgba(255,255,255,.08)'; roundedRect(context, 100, y + 13, 710, 12, 6); context.fill();
+    if (w > 0) { context.fillStyle = '#ffcc75'; roundedRect(context, 100, y + 13, Math.max(8, w), 12, 6); context.fill(); }
+    text(context, period.range, 950, y + 19, 14, '#9c90ad', 500, 'right');
+  });
+  panel(context, 62, 1586, 956, 184, 'rgba(255,255,255,.06)');
+  text(context, 'SEU HORÁRIO DE OURO', 95, 1632, 18, '#ffe09a', 700);
+  text(context, metrics.bestPeriod ? metrics.bestPeriod.label : 'Ainda descobrindo', 95, 1693, 42, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, metrics.bestPeriod ? `${metrics.bestPeriod.percent}% da sua escuta registrada · ${metrics.bestPeriod.range}` : 'Os horários aparecem quando houver tempo por período.', 95, 1735, 17, '#c9bdd8', 500);
+}
+function deltaCopy(value, unit) {
+  if (value === null) return 'Dados indisponíveis';
+  if (value === 0) return `Sem mudança em ${unit}`;
+  return `${value > 0 ? '+' : '−'}${fmt(Math.abs(value))} ${unit}`;
+}
+function drawBadge(context, badge, x, y, width) {
+  const { earned, name, symbol, criterion } = badge;
+  panel(context, x, y, width, 130, earned ? 'rgba(255,207,120,.13)' : 'rgba(255,255,255,.045)');
+  context.save(); context.globalAlpha = earned ? 1 : .55;
+  context.fillStyle = earned ? '#ffcf78' : '#7f738d'; roundedRect(context, x + 20, y + 27, 58, 58, 20); context.fill();
+  text(context, symbol, x + 49, y + 68, 32, '#291a35', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, name, x + 98, y + 52, 20, earned ? '#fff5de' : '#c7bdcf', 700);
+  text(context, criterion, x + 98, y + 82, 15, earned ? '#e9d6b0' : '#8f849b', 500);
+  const status = earned ? 'CONQUISTADO' : 'EM BUSCA';
+  text(context, status, x + width - 20, y + 111, 12, earned ? '#ffcf78' : '#988ca4', 700, 'right');
+  context.restore();
+}
+function drawPageThree(context, data) {
+  const comparison = getComparisonValues(data.comparison); const metrics = calculateRetrospectiveMetrics(data);
+  backdrop(context, 2);
+  pill(context, 65, 195, `CAPÍTULO 03 · ${data.year}`, '#ffd88a');
+  text(context, 'O PRÓXIMO', 65, 310, 70, '#f8f3ff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'REFRÃO É SEU.', 65, 392, 70, '#ffd88a', 700, 'left', '"Space Grotesk", sans-serif');
+  if (!comparison) {
+    panel(context, 62, 470, 956, 410, 'rgba(255,207,120,.08)');
+    text(context, 'SUA HISTÓRIA AINDA ESTÁ COMEÇANDO', 100, 530, 20, '#ffd88a', 700);
+    text(context, 'Histórico insuficiente', 100, 620, 48, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+    text(context, 'Ainda não temos dados de um ano anterior para comparar.', 100, 675, 20, '#ddd2e5', 500);
+    text(context, 'Quando houver histórico, você verá aqui a mudança no seu', 100, 734, 17, '#b9aecb', 500);
+    text(context, 'tempo de escuta e nas reproduções anuais.', 100, 765, 17, '#b9aecb', 500);
+    text(context, 'Este espaço não substitui dados ausentes por zeros.', 100, 825, 16, '#ffdf9c', 600);
   } else {
-    ranked.forEach((track, index) => {
-      const y = 1348 + index * 42;
-      ctx.fillStyle = 'rgba(255,255,255,.065)'; roundedRect(ctx, 58, y, 784, 36, 13); ctx.fill();
-      ctx.fillStyle = '#ff83e4'; ctx.font = '700 16px Inter, sans-serif'; ctx.fillText(String(index + 1).padStart(2, '0'), 77, y + 24);
-      ctx.fillStyle = '#f7f1ff'; ctx.font = '600 14px Inter, sans-serif'; ctx.fillText(fitText(track.title || track.videoId || 'Vídeo', 570), 128, y + 23);
-      ctx.fillStyle = '#c9bdd8'; ctx.font = '700 13px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`${Number(track.count || 0).toLocaleString('pt-BR')}×`, 820, y + 23); ctx.textAlign = 'left';
+    panel(context, 62, 470, 956, 410, 'rgba(255,207,120,.08)');
+    text(context, `VOCÊ · ${comparison.year ?? data.year}  /  ANO ANTERIOR · ${comparison.previousYear ?? '—'}`, 100, 530, 19, '#ffd88a', 700);
+    text(context, deltaCopy(comparison.minutesDelta, 'minutos'), 100, 625, 45, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+    text(context, 'VARIAÇÃO NO TEMPO DE ESCUTA', 100, 668, 17, '#d5c9de', 700);
+    text(context, `${fmt(comparison.currentMinutes)} min agora  ·  ${comparison.previousMinutes === null ? '—' : fmt(comparison.previousMinutes)} min antes`, 100, 705, 16, '#b9aecb', 500);
+    line(context, 100, 738, 980, 738);
+    text(context, deltaCopy(comparison.playsDelta, 'reproduções'), 100, 810, 39, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+    text(context, 'VARIAÇÃO EM LINKS INDIVIDUAIS', 100, 850, 17, '#d5c9de', 700);
+    text(context, `${comparison.currentPlays === null ? '—' : fmt(comparison.currentPlays)} agora  ·  ${comparison.previousPlays === null ? '—' : fmt(comparison.previousPlays)} antes`, 100, 878, 15, '#b9aecb', 500);
+  }
+  text(context, 'SELOS DA SUA JORNADA', 65, 966, 20, '#ffdb96', 700);
+  text(context, `${metrics.earnedBadges.length} de 4 conquistas desbloqueadas · critérios claros, sem salvar nada no perfil`, 65, 998, 16, '#b8a9c4', 500);
+  const positions = [[62, 1035], [553, 1035], [62, 1184], [553, 1184]];
+  metrics.badges.forEach((badge, index) => drawBadge(context, badge, positions[index][0], positions[index][1], 465));
+  panel(context, 62, 1360, 956, 380, 'rgba(255,255,255,.055)');
+  text(context, 'CONQUISTAS FEITAS DOS SEUS PLAY', 100, 1410, 19, '#c6b0ff', 700);
+  const earned = metrics.earnedBadges;
+  if (!earned.length) {
+    text(context, 'Cada conquista começa com uma faixa.', 100, 1485, 26, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+    text(context, 'As quatro metas estão acima — seu próximo selo está no caminho.', 100, 1530, 16, '#b9aecb', 500);
+  } else {
+    earned.slice(0, 3).forEach((badge, index) => {
+      text(context, `${badge.symbol}  ${badge.name}`, 105, 1485 + index * 70, 27, '#fff3d8', 700, 'left', '"Space Grotesk", sans-serif');
+      text(context, `Meta atingida: ${badge.criterion}`, 145, 1514 + index * 70, 15, '#c9bdd8', 500);
     });
   }
-  ctx.fillStyle = '#9e93b1'; ctx.font = '500 13px Inter, sans-serif'; ctx.fillText('Ritmixel · seu espaço, seu ritmo.', 62, 1574);
-  cachePosterBase();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  drawLogoMark(ctx);
+  text(context, 'Suas marcas refletem só este ano e links de vídeo individuais.', 100, 1688, 16, '#a99dbb', 500);
 }
-
-function cachePosterBase() {
-  if (!canvas || !posterBaseContext) return;
-  posterBaseContext.setTransform(1, 0, 0, 1, 0, 0);
-  posterBaseContext.clearRect(0, 0, posterBaseCanvas.width, posterBaseCanvas.height);
-  posterBaseContext.drawImage(canvas, 0, 0, posterBaseCanvas.width, posterBaseCanvas.height);
+function buildAlternative(data, pageIndex) {
+  const metrics = calculateRetrospectiveMetrics(data); const comparison = getComparisonValues(data.comparison);
+  const name = data.displayName ? ` para ${data.displayName}` : '';
+  if (pageIndex === 0) {
+    const artist = data.topArtist?.name ? `Artista ou canal em destaque: ${data.topArtist.name}, ${fmt(data.topArtist.count)} reproduções.` : 'Artista ou canal em destaque não identificado.';
+    const peak = data.peakMonth ? `Mês de maior escuta: ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(data.year, data.peakMonth.month - 1, 1))}.` : 'Mês de maior escuta ainda não identificado.';
+    const ranking = (data.tracks || []).slice(0, 5).map((track, index) => `${index + 1}. ${track.title || track.videoId || 'Vídeo'}, ${fmt(track.count)} reproduções`).join('; ') || 'Ainda não há links individuais no ranking.';
+    return `Página 1 de 3, resumo de ${data.year}${name}. ${fmt(data.minutes)} minutos no ano; ${fmt(data.totalMinutes)} minutos acumulados; ${fmt(data.videoPlays)} reproduções de links individuais e ${fmt(data.distinctVideos)} vídeos diferentes. ${artist} ${peak} Faixas em repeat: ${ranking}.`;
+  }
+  if (pageIndex === 1) {
+    const periods = metrics.periods.map((period) => `${period.label}: ${period.percent}%`).join('; ');
+    return `Página 2 de 3, dias ativos e hábitos de ${data.year}${name}. ${fmt(metrics.activeDays)} dias ativos, contando dias com pelo menos 60 segundos. Maior sequência consecutiva: ${fmt(metrics.streakDays)} dias. Descoberta: ${fmt(metrics.distinctVideos)} vídeos distintos, ${Math.round((metrics.distinctVideos / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Repeat: ${fmt(metrics.replays)} replays anuais, ${Math.round((metrics.replays / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Períodos do dia: ${periods}. Melhor período: ${metrics.bestPeriod?.label || 'sem dados suficientes'}.`;
+  }
+  const compareText = comparison
+    ? `Comparação anual entre ${comparison.year ?? data.year} e ${comparison.previousYear ?? 'o ano anterior'}: variação de ${deltaCopy(comparison.minutesDelta, 'minutos')} e ${deltaCopy(comparison.playsDelta, 'reproduções')}.`
+    : 'Histórico insuficiente: ainda não há dados de um ano anterior para comparação; valores ausentes não são mostrados como zero.';
+  const badges = metrics.badges.map((badge) => `${badge.name}: ${badge.earned ? 'conquistado' : 'em busca'}, critério ${badge.criterion}`).join('; ');
+  return `Página 3 de 3, comparação anual e conquistas de ${data.year}${name}. ${compareText} Selos calculados sem persistência: ${badges}.`;
 }
-
-function restoreStaticPoster() {
-  if (!canvas || !ctx || !posterBaseCanvas.width) return;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(posterBaseCanvas, 0, 0, canvas.width, canvas.height);
-  drawLogoMark(ctx);
+function updateNavigation() {
+  if (pageIndicator) pageIndicator.textContent = `Página ${currentPage + 1} de ${PAGE_COUNT}`;
+  if (pagePrevious) pagePrevious.disabled = currentPage === 0;
+  if (pageNext) pageNext.disabled = currentPage === PAGE_COUNT - 1;
+  if (canvas) canvas.setAttribute('aria-label', `Página ${currentPage + 1} de 3: ${['Resumo anual', 'Dias ativos, repetições e períodos', 'Comparação anual e conquistas'][currentPage]}. Arte vertical 9:16 da retrospectiva Ritmixel.`);
+  if (canvasAlternative) canvasAlternative.textContent = buildAlternative(current, currentPage);
 }
-
+function renderAllPages() {
+  if (!canvas || !ctx) return;
+  coverContext.setTransform(1, 0, 0, 1, 0, 0); coverContext.clearRect(0, 0, ART_WIDTH, ART_HEIGHT);
+  drawCover(coverContext, current);
+  pageContexts.forEach((pageContext, index) => {
+    pageContext.setTransform(1, 0, 0, 1, 0, 0); pageContext.clearRect(0, 0, ART_WIDTH, ART_HEIGHT);
+    const data = current;
+    if (index === 0) drawPageOne(pageContext, data);
+    else if (index === 1) drawPageTwo(pageContext, data);
+    else drawPageThree(pageContext, data);
+    addBrand(pageContext, index + 1);
+  });
+  showPage(currentPage, false);
+  updateNavigation();
+}
+function drawLoadingArtwork(context, data, progress) {
+  backdrop(context, 0);
+  const centerX = ART_WIDTH / 2, centerY = 780, phase = progress * Math.PI * 2;
+  context.save();
+  context.beginPath(); context.arc(centerX, centerY, 190, 0, Math.PI * 2);
+  context.strokeStyle = 'rgba(255,255,255,.12)'; context.lineWidth = 5; context.stroke();
+  context.beginPath(); context.arc(centerX, centerY, 190, phase, phase + Math.PI * 1.35);
+  context.strokeStyle = '#ff83e4'; context.lineWidth = 8; context.lineCap = 'round'; context.stroke();
+  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, centerX - 128, centerY - 128, 256, 256, 64); context.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, centerX - 106, centerY - 106, 212, 212);
+  else text(context, 'R', centerX, centerY + 58, 148, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, 'PREPARANDO SUA RETROSPECTIVA', centerX, 1100, 25, '#ff83e4', 700, 'center');
+  text(context, 'Organizando seus momentos musicais', centerX, 1150, 20, '#d0c4dc', 500, 'center');
+  const bars = [24, 42, 30, 58, 35, 48, 25, 52, 32, 44, 26];
+  bars.forEach((height, index) => {
+    const pulse = .55 + .45 * Math.abs(Math.sin(phase + index * .7));
+    context.globalAlpha = pulse; context.fillStyle = index % 3 ? '#a58aff' : '#ff83e4';
+    roundedRect(context, centerX - 132 + index * 26, 1275 - height * pulse / 2, 9, height * pulse, 5); context.fill();
+  });
+  text(context, String(data.year), centerX, 1390, 18, '#a99dbb', 600, 'center', '"Space Grotesk", sans-serif');
+  context.restore();
+}
+function showPage(index, manual = true) {
+  const nextPage = Math.max(0, Math.min(PAGE_COUNT - 1, index));
+  const pageChanged = nextPage !== currentPage;
+  currentPage = nextPage;
+  if (!canvas || !ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(pageCanvases[currentPage], 0, 0, canvas.width, canvas.height);
+  if (pageChanged || manual) updateNavigation();
+  if (manual) { userNavigated = true; cancelPreviewAnimation(); }
+}
+function showCover(progress = 1) {
+  if (!canvas || !ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const scale = .96 + Math.min(1, Math.max(0, progress)) * .04;
+  const width = canvas.width * scale, height = canvas.height * scale;
+  ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0, progress) * 2.5);
+  ctx.drawImage(coverCanvas, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height); ctx.restore();
+  if (pageIndicator) pageIndicator.textContent = `Abertura · ${current.year}`;
+  if (canvas) canvas.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
+  if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
+}
+function stageCanvas(stage) { return stage === 0 ? coverCanvas : pageCanvases[stage - 1]; }
+function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, height) {
+  const eased = easeInOut(Math.min(1, Math.max(0, progress)));
+  context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, width, height);
+  const drawZoomed = (source, alpha, scale) => {
+    const drawWidth = width * scale, drawHeight = height * scale;
+    context.globalAlpha = alpha;
+    context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+  };
+  context.save();
+  drawZoomed(fromCanvas, 1 - eased, 1 + eased * .012);
+  drawZoomed(toCanvas, eased, 1.012 - eased * .012);
+  context.restore();
+}
+function setPreviewStageLabel(stage) {
+  if (stage === 0) {
+    if (pageIndicator) pageIndicator.textContent = `Abertura · ${current.year}`;
+    canvas?.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
+    if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
+  } else {
+    currentPage = stage - 1;
+    updateNavigation();
+  }
+}
+export function drawRetrospective(data = {}) {
+  const previousYear = Number(current.year);
+  if (Object.prototype.hasOwnProperty.call(data, 'year') && Number(data.year) !== previousYear) {
+    if (!Object.prototype.hasOwnProperty.call(data, 'dailyListening')) current.dailyListening = [];
+    if (!Object.prototype.hasOwnProperty.call(data, 'periodSeconds')) current.periodSeconds = {};
+    if (!Object.prototype.hasOwnProperty.call(data, 'comparison')) current.comparison = null;
+  }
+  current = { ...current, ...data };
+  if (Object.prototype.hasOwnProperty.call(data, 'comparison') && data.comparison === null) current.comparison = null;
+  if (!Array.isArray(current.dailyListening)) current.dailyListening = [];
+  if (!current.periodSeconds || typeof current.periodSeconds !== 'object') current.periodSeconds = {};
+  renderAllPages();
+}
 function cancelPreviewAnimation() {
+  previewSequenceToken += 1;
   if (previewFrameId) cancelAnimationFrame(previewFrameId);
   previewFrameId = 0;
 }
-
-function easeOutCubic(value) {
-  return 1 - ((1 - value) ** 3);
-}
-
-function drawLogoMark(targetContext) {
-  targetContext.save();
-  targetContext.scale(ART_WIDTH / 900, ART_HEIGHT / 1600);
-  targetContext.fillStyle = '#fbf7ff';
-  roundedRect(targetContext, 62, 38, 76, 76, 21); targetContext.fill();
-  if (brandLogo.complete && brandLogo.naturalWidth) targetContext.drawImage(brandLogo, 68, 44, 64, 64);
-  else {
-    targetContext.fillStyle = '#8b11d4'; targetContext.font = '700 36px "Space Grotesk", sans-serif'; targetContext.fillText('R', 87, 90);
-  }
-  targetContext.fillStyle = '#ff83e4'; targetContext.font = '700 19px Inter, sans-serif'; targetContext.fillText('RITMIXEL', 158, 67);
-  targetContext.fillStyle = '#c2b8d1'; targetContext.font = '500 14px Inter, sans-serif'; targetContext.fillText('SUA RETROSPECTIVA MUSICAL', 158, 92);
-  targetContext.restore();
-}
-
-function clamp01(value) {
-  return Math.max(0, Math.min(1, value));
-}
-
-function drawOpeningBackdrop(targetContext) {
-  const background = targetContext.createLinearGradient(0, 0, ART_WIDTH, ART_HEIGHT);
-  background.addColorStop(0, '#130c22');
-  background.addColorStop(0.55, '#291041');
-  background.addColorStop(1, '#081725');
-  targetContext.fillStyle = background;
-  targetContext.fillRect(0, 0, ART_WIDTH, ART_HEIGHT);
-
-  const glow = targetContext.createRadialGradient(ART_WIDTH / 2, 820, 24, ART_WIDTH / 2, 820, 610);
-  glow.addColorStop(0, 'rgba(235, 29, 207, .24)');
-  glow.addColorStop(0.58, 'rgba(120, 52, 206, .12)');
-  glow.addColorStop(1, 'rgba(120, 52, 206, 0)');
-  targetContext.fillStyle = glow;
-  targetContext.fillRect(0, 0, ART_WIDTH, ART_HEIGHT);
-}
-
-function drawOpeningOverlay(targetContext, progress, year, opacity) {
-  if (opacity <= 0) return;
-  const centerX = ART_WIDTH / 2;
-  const logoCenterY = 760;
-  const breathe = Math.sin(progress * Math.PI * 2);
-  const logoScale = 1 + breathe * 0.006;
-  targetContext.save();
-  targetContext.globalAlpha = opacity;
-
-  targetContext.strokeStyle = 'rgba(221, 163, 255, .14)';
-  targetContext.lineWidth = 2;
-  targetContext.beginPath();
-  targetContext.arc(centerX, logoCenterY, 154, 0, Math.PI * 2);
-  targetContext.stroke();
-  const orbit = targetContext.createLinearGradient(centerX - 154, logoCenterY, centerX + 154, logoCenterY);
-  orbit.addColorStop(0, 'rgba(255,131,228,0)');
-  orbit.addColorStop(0.5, 'rgba(255,131,228,.72)');
-  orbit.addColorStop(1, 'rgba(164,130,255,0)');
-  targetContext.strokeStyle = orbit;
-  targetContext.lineWidth = 4;
-  targetContext.beginPath();
-  const orbitStart = progress * Math.PI * 2 - 1.15;
-  targetContext.arc(centerX, logoCenterY, 154, orbitStart, orbitStart + 1.45);
-  targetContext.stroke();
-
-  const size = 132 * logoScale;
-  targetContext.save();
-  targetContext.shadowColor = 'rgba(255, 90, 221, .34)';
-  targetContext.shadowBlur = 38;
-  targetContext.fillStyle = '#fbf7ff';
-  roundedRect(targetContext, centerX - size / 2, logoCenterY - size / 2, size, size, 34);
-  targetContext.fill();
-  targetContext.shadowBlur = 0;
-  if (brandLogo.complete && brandLogo.naturalWidth) {
-    const innerSize = size * 0.84;
-    targetContext.drawImage(brandLogo, centerX - innerSize / 2, logoCenterY - innerSize / 2, innerSize, innerSize);
-  } else {
-    targetContext.fillStyle = '#8b11d4';
-    targetContext.font = '700 72px "Space Grotesk", sans-serif';
-    targetContext.textAlign = 'center';
-    targetContext.fillText('R', centerX, logoCenterY + 25);
-  }
-  targetContext.restore();
-
-  targetContext.textAlign = 'center';
-  targetContext.fillStyle = '#ff83e4';
-  targetContext.font = '700 24px Inter, sans-serif';
-  targetContext.fillText('RITMIXEL', centerX, 880);
-  targetContext.fillStyle = '#c9bdd8';
-  targetContext.font = '600 19px Inter, sans-serif';
-  targetContext.fillText('UM ANO NA SUA FREQUÊNCIA', centerX, 944);
-  targetContext.fillStyle = '#fbf7ff';
-  targetContext.font = '700 53px "Space Grotesk", sans-serif';
-  targetContext.fillText('RETROSPECTIVA', centerX, 1027);
-  const yearGradient = targetContext.createLinearGradient(centerX - 145, 0, centerX + 145, 0);
-  yearGradient.addColorStop(0, '#ff83e4');
-  yearGradient.addColorStop(0.52, '#f8f3ff');
-  yearGradient.addColorStop(1, '#b9a2ff');
-  targetContext.fillStyle = yearGradient;
-  targetContext.font = '700 126px "Space Grotesk", sans-serif';
-  targetContext.fillText(String(year), centerX, 1154);
-  targetContext.fillStyle = 'rgba(230, 216, 244, .78)';
-  targetContext.font = '500 18px Inter, sans-serif';
-  targetContext.fillText('SEUS MOMENTOS. SEU RITMO.', centerX, 1210);
-  targetContext.textAlign = 'left';
-  targetContext.restore();
-}
-
-function drawAnimatedPoster(targetContext, targetCanvas, phase, poster = posterBaseCanvas) {
-  const scale = targetCanvas.width / ART_WIDTH;
-  const progress = clamp01(phase);
-  targetContext.setTransform(1, 0, 0, 1, 0, 0);
-  targetContext.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-  targetContext.setTransform(scale, 0, 0, scale, 0, 0);
-
-  drawOpeningBackdrop(targetContext);
-  const reveal = easeOutCubic(clamp01((progress - 0.30) / 0.46));
-  const revealHeight = Math.ceil(ART_HEIGHT * reveal);
-  const outro = easeOutCubic(clamp01((progress - 0.86) / 0.14));
-  const posterOpacity = 1 - outro;
-  if (revealHeight > 0 && posterOpacity > 0) {
-    targetContext.save();
-    targetContext.globalAlpha = posterOpacity;
-    targetContext.beginPath();
-    targetContext.rect(0, 0, ART_WIDTH, revealHeight);
-    targetContext.clip();
-    targetContext.drawImage(poster, 0, 0, ART_WIDTH, ART_HEIGHT);
-    targetContext.restore();
-  }
-
-  const introFadeOut = 1 - easeOutCubic(clamp01((progress - 0.28) / 0.16));
-  const introFadeIn = easeOutCubic(clamp01((progress - 0.86) / 0.14));
-  drawOpeningOverlay(targetContext, progress, current.year, Math.max(introFadeOut, introFadeIn));
-}
-
 function playPreviewAnimation() {
-  if (!canvas || !ctx || !posterBaseCanvas.width || retrospectiveModal?.hidden) return;
+  if (!canvas || retrospectiveModal?.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches || userNavigated) return;
   cancelPreviewAnimation();
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    restoreStaticPoster();
-    return;
-  }
-  const start = performance.now();
-  const duration = GIF_FRAME_COUNT * GIF_FRAME_DELAY;
-  const frame = (now) => {
-    if (retrospectiveModal?.hidden) {
-      previewFrameId = 0;
-      restoreStaticPoster();
-      return;
+  const token = previewSequenceToken, start = performance.now();
+  const holdDuration = 1900, transitionDuration = 1300, stageDuration = holdDuration + transitionDuration;
+  const cycleDuration = stageDuration * PREVIEW_STAGE_COUNT;
+  const animate = (now) => {
+    if (token !== previewSequenceToken || retrospectiveModal?.hidden || userNavigated) { previewFrameId = 0; return; }
+    const elapsed = (now - start) % cycleDuration;
+    const stage = Math.floor(elapsed / stageDuration);
+    const localTime = elapsed % stageDuration;
+    setPreviewStageLabel(stage);
+    if (localTime < holdDuration) {
+      const source = stageCanvas(stage);
+      const entry = Math.min(1, localTime / 220);
+      drawSoftTransition(ctx, source, source, entry, canvas.width, canvas.height);
+    } else {
+      const nextStage = (stage + 1) % PREVIEW_STAGE_COUNT;
+      drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), (localTime - holdDuration) / transitionDuration, canvas.width, canvas.height);
     }
-    const progress = Math.min(1, (now - start) / duration);
-    drawAnimatedPoster(ctx, canvas, progress);
-    if (progress < 1) previewFrameId = requestAnimationFrame(frame);
-    else {
-      previewFrameId = 0;
-      restoreStaticPoster();
-    }
+    previewFrameId = requestAnimationFrame(animate);
   };
-  previewFrameId = requestAnimationFrame(frame);
+  previewFrameId = requestAnimationFrame(animate);
 }
-
+pagePrevious?.addEventListener('click', () => showPage(currentPage - 1));
+pageNext?.addEventListener('click', () => showPage(currentPage + 1));
+pageIndicator?.addEventListener('click', () => { userNavigated = true; cancelPreviewAnimation(); });
 if (retrospectiveModal) {
-  const modalObserver = new MutationObserver(() => {
-    if (retrospectiveModal.hidden) {
-      cancelPreviewAnimation();
-      restoreStaticPoster();
-    } else playPreviewAnimation();
+  modalObserver = new MutationObserver(() => {
+    if (retrospectiveModal.hidden) { cancelPreviewAnimation(); userNavigated = false; showPage(currentPage, false); }
+    else { userNavigated = false; showPage(0, false); playPreviewAnimation(); }
   });
   modalObserver.observe(retrospectiveModal, { attributes: true, attributeFilter: ['hidden'] });
 }
-
+function easeInOut(value) { return value < .5 ? 2 * value * value : 1 - ((-2 * value + 2) ** 2) / 2; }
+function gifStageCanvas(stage) {
+  if (stage === 0) return loadingCanvas;
+  return stageCanvas(stage - 1);
+}
+function drawGifFrame(frameContext, frameCanvas, index) {
+  if (index < LOADING_STAGE_FRAMES) {
+    const localFrame = index;
+    drawLoadingArtwork(loadingContext, current, localFrame / LOADING_STAGE_FRAMES);
+    if (localFrame < LOADING_HOLD_FRAMES) frameContext.drawImage(loadingCanvas, 0, 0, GIF_WIDTH, GIF_HEIGHT);
+    else drawSoftTransition(frameContext, loadingCanvas, gifStageCanvas(1), (localFrame - LOADING_HOLD_FRAMES + 1) / LOADING_TRANSITION_FRAMES, GIF_WIDTH, GIF_HEIGHT);
+    return;
+  }
+  const contentFrame = index - LOADING_STAGE_FRAMES;
+  const stage = 1 + Math.floor(contentFrame / GIF_STAGE_FRAMES);
+  const localFrame = contentFrame % GIF_STAGE_FRAMES;
+  const fromCanvas = gifStageCanvas(stage);
+  const nextCanvas = gifStageCanvas((stage + 1) % GIF_STAGE_COUNT);
+  if (localFrame < GIF_PAGE_HOLD) frameContext.drawImage(fromCanvas, 0, 0, GIF_WIDTH, GIF_HEIGHT);
+  else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - GIF_PAGE_HOLD + 1) / GIF_TRANSITION_FRAMES, GIF_WIDTH, GIF_HEIGHT);
+}
 async function downloadAnimatedGif() {
-  if (!canvas || !ctx || !gifDownload) return;
-  gifDownload.disabled = true;
-  download.disabled = true;
-  if (yearSelect) yearSelect.disabled = true;
-  if (gifStatus) gifStatus.textContent = 'Preparando a animação…';
+  if (!canvas || !gifDownload) return;
+  gifDownload.disabled = true; if (download) download.disabled = true; if (yearSelect) yearSelect.disabled = true;
+  if (gifStatus) gifStatus.textContent = `Preparando o GIF com loading, capa e 3 páginas… 0/${GIF_FRAME_COUNT} frames`;
   try {
-    await logoReady;
-    cancelPreviewAnimation();
-    drawRetrospective(current);
-
-    const sourceCanvas = document.createElement('canvas');
-    sourceCanvas.width = ART_WIDTH;
-    sourceCanvas.height = ART_HEIGHT;
-    sourceCanvas.getContext('2d').drawImage(posterBaseCanvas, 0, 0);
-
-    const frameCanvas = document.createElement('canvas');
-    frameCanvas.width = GIF_WIDTH;
-    frameCanvas.height = GIF_HEIGHT;
+    await logoReady; cancelPreviewAnimation(); renderAllPages();
+    const frameCanvas = document.createElement('canvas'); frameCanvas.width = GIF_WIDTH; frameCanvas.height = GIF_HEIGHT;
     const frameContext = frameCanvas.getContext('2d', { willReadFrequently: true });
-    const encoder = GIFEncoder({ initialCapacity: 1024 * 1024 });
-    let palette;
-
+    const encoder = GIFEncoder({ initialCapacity: 3 * 1024 * 1024 }); let palette;
     for (let index = 0; index < GIF_FRAME_COUNT; index += 1) {
-      drawAnimatedPoster(frameContext, frameCanvas, index / GIF_FRAME_COUNT, sourceCanvas);
+      drawGifFrame(frameContext, frameCanvas, index);
       const frame = frameContext.getImageData(0, 0, GIF_WIDTH, GIF_HEIGHT);
       if (!palette) palette = quantize(frame.data, 256, { format: 'rgb565' });
       const indexed = applyPalette(frame.data, palette, 'rgb565');
-      encoder.writeFrame(indexed, GIF_WIDTH, GIF_HEIGHT, {
-        ...(index === 0 ? { palette, repeat: 0 } : {}),
-        delay: GIF_FRAME_DELAY,
-      });
-      if (gifStatus && (index === 0 || (index + 1) % 4 === 0)) {
-        gifStatus.textContent = `Codificando GIF (${index + 1}/${GIF_FRAME_COUNT})…`;
+      encoder.writeFrame(indexed, GIF_WIDTH, GIF_HEIGHT, { ...(index === 0 ? { palette, repeat: 0 } : {}), delay: GIF_FRAME_DELAY });
+      if (gifStatus && (index === 0 || (index + 1) % 3 === 0)) {
+        const stage = index < LOADING_STAGE_FRAMES ? 0 : 1 + Math.floor((index - LOADING_STAGE_FRAMES) / GIF_STAGE_FRAMES);
+        gifStatus.textContent = stage === 0
+          ? `Codificando GIF · loading animado · frame ${index + 1}/${GIF_FRAME_COUNT}`
+          : stage === 1
+            ? `Codificando GIF · capa de abertura · frame ${index + 1}/${GIF_FRAME_COUNT}`
+            : `Codificando GIF · página ${stage - 1} de 3 · frame ${index + 1}/${GIF_FRAME_COUNT}`;
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    encoder.finish();
-    const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ritmixel-retrospectiva-${current.year}.gif`;
-    link.click();
+    encoder.finish(); const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
+    const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}.gif`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (gifStatus) gifStatus.textContent = `GIF salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
+    if (gifStatus) gifStatus.textContent = `GIF com loading, capa + 3 páginas salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · loop · ${GIF_FRAME_COUNT} frames · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
   } catch (error) {
     console.error('Não foi possível gerar o GIF da retrospectiva.', error);
     if (gifStatus) gifStatus.textContent = 'Não foi possível gerar o GIF. Tente novamente.';
   } finally {
-    gifDownload.disabled = false;
-    download.disabled = false;
-    if (yearSelect) yearSelect.disabled = false;
-    restoreStaticPoster();
+    gifDownload.disabled = false; if (download) download.disabled = false; if (yearSelect) yearSelect.disabled = false;
+    showPage(currentPage, false);
   }
 }
-
 export function setRetrospectiveYearOptions(years) {
   if (!yearSelect) return;
   const currentYear = new Date().getFullYear();
-  const values = [...new Set([currentYear, ...years.map(Number).filter(Number.isInteger)])].sort((a, b) => b - a);
+  const values = [...new Set([currentYear, ...(Array.isArray(years) ? years : []).map(Number).filter(Number.isInteger)])].sort((a, b) => b - a);
   yearSelect.innerHTML = values.map((year) => `<option value="${year}">${year}</option>`).join('');
   yearSelect.value = String(values.includes(Number(current.year)) ? current.year : currentYear);
 }
-
 download?.addEventListener('click', async () => {
   if (!canvas) return;
-  await logoReady;
-  cancelPreviewAnimation();
-  drawRetrospective(current);
+  await logoReady; cancelPreviewAnimation(); renderAllPages(); showPage(currentPage, false);
   canvas.toBlob((blob) => {
     if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}.png`; link.click();
+    const url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `ritmixel-retrospectiva-${current.year}-pagina-${currentPage + 1}.png`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, 'image/png');
 });
-
 gifDownload?.addEventListener('click', downloadAnimatedGif);
-
 drawRetrospective(current);
