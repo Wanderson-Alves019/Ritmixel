@@ -1486,6 +1486,16 @@ body.modal-open { overflow: hidden; }
 .retrospective-dialog > .profile-modal-close { z-index: 6; }
 .retrospective-dialog .retrospective-heading { padding-right: 48px; }
 .retrospective-dialog .retrospective-canvas-wrap { width: min(100%, 430px); }
+@media (min-width: 1000px) {
+  .retrospective-dialog {
+    width: min(calc(100vw - 64px), 1280px);
+    padding: 32px;
+  }
+  .retrospective-dialog .retrospective-canvas-wrap { width: min(100%, 520px); max-width: 520px; }
+}
+@media (min-width: 1440px) and (min-height: 900px) {
+  .retrospective-dialog .retrospective-canvas-wrap { width: min(100%, 600px); max-width: 600px; }
+}
 @keyframes panel-pop-in { from { opacity: .7; transform: translateY(9px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (max-width: 700px) {
   .profile-modal-backdrop.profile-panel-backdrop,
