@@ -19,24 +19,21 @@ const GIF_WIDTH = 720;
 const GIF_HEIGHT = 1280;
 const GIF_PAGE_HOLD = 24;
 const GIF_TRANSITION_FRAMES = 16;
-const LOADING_HOLD_FRAMES = 20;
-const LOADING_TRANSITION_FRAMES = 14;
-const LOADING_STAGE_FRAMES = LOADING_HOLD_FRAMES + LOADING_TRANSITION_FRAMES;
 const PAGE_COUNT = 3;
-const GIF_CONTENT_STAGE_COUNT = PAGE_COUNT + 1;
-const GIF_STAGE_COUNT = GIF_CONTENT_STAGE_COUNT + 1;
+const OUTRO_STAGE = PAGE_COUNT + 1;
+const GIF_STAGE_COUNT = OUTRO_STAGE + 1;
 const GIF_STAGE_FRAMES = GIF_PAGE_HOLD + GIF_TRANSITION_FRAMES;
-const GIF_FRAME_COUNT = LOADING_STAGE_FRAMES + GIF_CONTENT_STAGE_COUNT * GIF_STAGE_FRAMES;
-const PREVIEW_STAGE_COUNT = PAGE_COUNT + 1;
+const GIF_FRAME_COUNT = GIF_STAGE_COUNT * GIF_STAGE_FRAMES;
+const PREVIEW_STAGE_COUNT = GIF_STAGE_COUNT;
 const GIF_FRAME_DELAY = 80;
 const coverCanvas = document.createElement('canvas');
 coverCanvas.width = ART_WIDTH;
 coverCanvas.height = ART_HEIGHT;
 const coverContext = coverCanvas.getContext('2d');
-const loadingCanvas = document.createElement('canvas');
-loadingCanvas.width = ART_WIDTH;
-loadingCanvas.height = ART_HEIGHT;
-const loadingContext = loadingCanvas.getContext('2d');
+const outroCanvas = document.createElement('canvas');
+outroCanvas.width = ART_WIDTH;
+outroCanvas.height = ART_HEIGHT;
+const outroContext = outroCanvas.getContext('2d');
 const pageCanvases = Array.from({ length: PAGE_COUNT }, () => {
   const page = document.createElement('canvas');
   page.width = ART_WIDTH;
@@ -350,27 +347,32 @@ function renderAllPages() {
   showPage(currentPage, false);
   updateNavigation();
 }
-function drawLoadingArtwork(context, data, progress) {
-  backdrop(context, 0);
-  const centerX = ART_WIDTH / 2, centerY = 780, phase = progress * Math.PI * 2;
+function drawOutroArtwork(context, data, progress) {
+  backdrop(context, 2);
+  const centerX = ART_WIDTH / 2, centerY = 760, phase = progress * Math.PI * 2;
+  const pulse = 1 + Math.sin(phase) * .025;
   context.save();
-  context.beginPath(); context.arc(centerX, centerY, 190, 0, Math.PI * 2);
-  context.strokeStyle = 'rgba(255,255,255,.12)'; context.lineWidth = 5; context.stroke();
-  context.beginPath(); context.arc(centerX, centerY, 190, phase, phase + Math.PI * 1.35);
-  context.strokeStyle = '#ff83e4'; context.lineWidth = 8; context.lineCap = 'round'; context.stroke();
-  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, centerX - 128, centerY - 128, 256, 256, 64); context.fill();
-  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, centerX - 106, centerY - 106, 212, 212);
-  else text(context, 'R', centerX, centerY + 58, 148, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
-  text(context, 'PREPARANDO SUA RETROSPECTIVA', centerX, 1100, 25, '#ff83e4', 700, 'center');
-  text(context, 'Organizando seus momentos musicais', centerX, 1150, 20, '#d0c4dc', 500, 'center');
+  [250, 335, 420].forEach((radius, index) => {
+    const direction = index % 2 ? -1 : 1;
+    const start = phase * direction * .16 + index * .55;
+    context.beginPath(); context.arc(centerX, centerY, radius, start, start + Math.PI * 1.55);
+    context.strokeStyle = index === 1 ? 'rgba(255,131,228,.32)' : 'rgba(255,255,255,.12)';
+    context.lineWidth = index === 1 ? 5 : 3; context.lineCap = 'round'; context.stroke();
+  });
+  context.translate(centerX, centerY); context.scale(pulse, pulse);
+  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, -145, -145, 290, 290, 68); context.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, -122, -122, 244, 244);
+  else text(context, 'R', 0, 64, 160, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  context.restore();
+  text(context, 'ATÉ A PRÓXIMA', centerX, 1190, 58, '#fffaff', 700, 'center', '"Space Grotesk", sans-serif');
+  text(context, 'Que venham novos momentos musicais.', centerX, 1250, 23, '#d0c4dc', 500, 'center');
   const bars = [24, 42, 30, 58, 35, 48, 25, 52, 32, 44, 26];
   bars.forEach((height, index) => {
-    const pulse = .55 + .45 * Math.abs(Math.sin(phase + index * .7));
-    context.globalAlpha = pulse; context.fillStyle = index % 3 ? '#a58aff' : '#ff83e4';
-    roundedRect(context, centerX - 132 + index * 26, 1275 - height * pulse / 2, 9, height * pulse, 5); context.fill();
+    const strength = .5 + .5 * Math.abs(Math.sin(phase + index * .7));
+    context.save(); context.globalAlpha = .55 + strength * .45; context.fillStyle = index % 3 ? '#a58aff' : '#ff83e4';
+    roundedRect(context, centerX - 132 + index * 26, 1400 - height * strength / 2, 9, height * strength, 5); context.fill(); context.restore();
   });
-  text(context, String(data.year), centerX, 1390, 18, '#a99dbb', 600, 'center', '"Space Grotesk", sans-serif');
-  context.restore();
+  text(context, `RITMIXEL · ${data.year}`, centerX, 1535, 19, '#a99dbb', 600, 'center', '"Space Grotesk", sans-serif');
 }
 function showPage(index, manual = true) {
   const nextPage = Math.max(0, Math.min(PAGE_COUNT - 1, index));
@@ -393,7 +395,11 @@ function showCover(progress = 1) {
   if (canvas) canvas.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
   if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
 }
-function stageCanvas(stage) { return stage === 0 ? coverCanvas : pageCanvases[stage - 1]; }
+function stageCanvas(stage) {
+  if (stage === 0) return coverCanvas;
+  if (stage === OUTRO_STAGE) return outroCanvas;
+  return pageCanvases[stage - 1];
+}
 function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, height) {
   const eased = easeInOut(Math.min(1, Math.max(0, progress)));
   context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, width, height);
@@ -412,6 +418,10 @@ function setPreviewStageLabel(stage) {
     if (pageIndicator) pageIndicator.textContent = `Abertura · ${current.year}`;
     canvas?.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
     if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
+  } else if (stage === OUTRO_STAGE) {
+    if (pageIndicator) pageIndicator.textContent = `Encerramento · ${current.year}`;
+    canvas?.setAttribute('aria-label', `Encerramento animado da Retrospectiva ${current.year}, com a logo Ritmixel e ondas sonoras. Arte vertical 9:16.`);
+    if (canvasAlternative) canvasAlternative.textContent = `Encerramento da Retrospectiva ${current.year}: Até a próxima. Que venham novos momentos musicais.`;
   } else {
     currentPage = stage - 1;
     updateNavigation();
@@ -446,13 +456,15 @@ function playPreviewAnimation() {
     const elapsed = (now - start) % cycleDuration;
     const stage = Math.floor(elapsed / stageDuration);
     const localTime = elapsed % stageDuration;
+    const nextStage = (stage + 1) % PREVIEW_STAGE_COUNT;
+    if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, localTime / stageDuration);
+    else if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
     setPreviewStageLabel(stage);
     if (localTime < holdDuration) {
       const source = stageCanvas(stage);
       const entry = Math.min(1, localTime / 220);
       drawSoftTransition(ctx, source, source, entry, canvas.width, canvas.height);
     } else {
-      const nextStage = (stage + 1) % PREVIEW_STAGE_COUNT;
       drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), (localTime - holdDuration) / transitionDuration, canvas.width, canvas.height);
     }
     previewFrameId = requestAnimationFrame(animate);
@@ -470,30 +482,21 @@ if (retrospectiveModal) {
   modalObserver.observe(retrospectiveModal, { attributes: true, attributeFilter: ['hidden'] });
 }
 function easeInOut(value) { return value < .5 ? 2 * value * value : 1 - ((-2 * value + 2) ** 2) / 2; }
-function gifStageCanvas(stage) {
-  if (stage === 0) return loadingCanvas;
-  return stageCanvas(stage - 1);
-}
 function drawGifFrame(frameContext, frameCanvas, index) {
-  if (index < LOADING_STAGE_FRAMES) {
-    const localFrame = index;
-    drawLoadingArtwork(loadingContext, current, localFrame / LOADING_STAGE_FRAMES);
-    if (localFrame < LOADING_HOLD_FRAMES) frameContext.drawImage(loadingCanvas, 0, 0, GIF_WIDTH, GIF_HEIGHT);
-    else drawSoftTransition(frameContext, loadingCanvas, gifStageCanvas(1), (localFrame - LOADING_HOLD_FRAMES + 1) / LOADING_TRANSITION_FRAMES, GIF_WIDTH, GIF_HEIGHT);
-    return;
-  }
-  const contentFrame = index - LOADING_STAGE_FRAMES;
-  const stage = 1 + Math.floor(contentFrame / GIF_STAGE_FRAMES);
-  const localFrame = contentFrame % GIF_STAGE_FRAMES;
-  const fromCanvas = gifStageCanvas(stage);
-  const nextCanvas = gifStageCanvas((stage + 1) % GIF_STAGE_COUNT);
+  const stage = Math.floor(index / GIF_STAGE_FRAMES);
+  const localFrame = index % GIF_STAGE_FRAMES;
+  const nextStage = (stage + 1) % GIF_STAGE_COUNT;
+  if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, localFrame / GIF_STAGE_FRAMES);
+  else if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
+  const fromCanvas = stageCanvas(stage);
+  const nextCanvas = stageCanvas(nextStage);
   if (localFrame < GIF_PAGE_HOLD) frameContext.drawImage(fromCanvas, 0, 0, GIF_WIDTH, GIF_HEIGHT);
   else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - GIF_PAGE_HOLD + 1) / GIF_TRANSITION_FRAMES, GIF_WIDTH, GIF_HEIGHT);
 }
 async function downloadAnimatedGif() {
   if (!canvas || !gifDownload) return;
   gifDownload.disabled = true; if (download) download.disabled = true; if (yearSelect) yearSelect.disabled = true;
-  if (gifStatus) gifStatus.textContent = `Preparando o GIF com loading, capa e 3 páginas… 0/${GIF_FRAME_COUNT} frames`;
+  if (gifStatus) gifStatus.textContent = `Preparando o GIF com capa, 3 páginas e encerramento… 0/${GIF_FRAME_COUNT} frames`;
   try {
     await logoReady; cancelPreviewAnimation(); renderAllPages();
     const frameCanvas = document.createElement('canvas'); frameCanvas.width = GIF_WIDTH; frameCanvas.height = GIF_HEIGHT;
@@ -506,19 +509,19 @@ async function downloadAnimatedGif() {
       const indexed = applyPalette(frame.data, palette, 'rgb565');
       encoder.writeFrame(indexed, GIF_WIDTH, GIF_HEIGHT, { ...(index === 0 ? { palette, repeat: 0 } : {}), delay: GIF_FRAME_DELAY });
       if (gifStatus && (index === 0 || (index + 1) % 3 === 0)) {
-        const stage = index < LOADING_STAGE_FRAMES ? 0 : 1 + Math.floor((index - LOADING_STAGE_FRAMES) / GIF_STAGE_FRAMES);
+        const stage = Math.floor(index / GIF_STAGE_FRAMES);
         gifStatus.textContent = stage === 0
-          ? `Codificando GIF · loading animado · frame ${index + 1}/${GIF_FRAME_COUNT}`
-          : stage === 1
-            ? `Codificando GIF · capa de abertura · frame ${index + 1}/${GIF_FRAME_COUNT}`
-            : `Codificando GIF · página ${stage - 1} de 3 · frame ${index + 1}/${GIF_FRAME_COUNT}`;
+          ? `Codificando GIF · capa de abertura · frame ${index + 1}/${GIF_FRAME_COUNT}`
+          : stage === OUTRO_STAGE
+            ? `Codificando GIF · encerramento animado · frame ${index + 1}/${GIF_FRAME_COUNT}`
+            : `Codificando GIF · página ${stage} de ${PAGE_COUNT} · frame ${index + 1}/${GIF_FRAME_COUNT}`;
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     encoder.finish(); const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}.gif`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (gifStatus) gifStatus.textContent = `GIF com loading, capa + 3 páginas salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · loop · ${GIF_FRAME_COUNT} frames · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
+    if (gifStatus) gifStatus.textContent = `GIF com capa, 3 páginas e encerramento animado salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · loop · ${GIF_FRAME_COUNT} frames · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
   } catch (error) {
     console.error('Não foi possível gerar o GIF da retrospectiva.', error);
     if (gifStatus) gifStatus.textContent = 'Não foi possível gerar o GIF. Tente novamente.';
