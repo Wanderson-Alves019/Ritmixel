@@ -1,5 +1,5 @@
 export const TERMS_VERSION = '2026-12-11';
-export const PRIVACY_VERSION = '2026-12-21-v2';
+export const PRIVACY_VERSION = '2026-12-24-v3';
 
 const CONSENT_KEY = 'ritmixel.legal-consent.v1';
 let consentDialog;
