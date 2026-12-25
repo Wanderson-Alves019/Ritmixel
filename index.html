@@ -1,78 +1,442 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090d1c" />
-    <meta name="description" content="Ritmixel — entre no seu ritmo, monte sua fila e descubra uma nova forma de ouvir." />
-    <title>Ritmixel — sua sala musical</title>
-    <link rel="icon" type="image/png" href="./assets/ritmixel_logo.png" data-brand-logo />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/styles.css" />
-  </head>
-  <body class="home-page">
-    <div class="ambient ambient-one" aria-hidden="true"></div>
-    <div class="ambient ambient-two" aria-hidden="true"></div>
-    <div class="home-shell">
-      <header class="topbar home-topbar">
-        <a class="brand" href="./index.html" aria-label="Ritmixel, início">
-          <span class="brand-mark"><img src="./assets/ritmixel_logo.png" data-brand-logo alt="" decoding="async" /></span>
-          <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
-        </a>
-        <nav class="home-nav" aria-label="Navegação principal">
-          <a class="nav-link active" href="./index.html"><span class="nav-dot"></span>Início</a>
-          <a class="nav-link" href="./player.html">Player</a>
-        </nav>
-        <button class="account-button" id="home-auth-action" type="button">
-          <span class="google-mark" aria-hidden="true">G</span><span id="home-auth-label">Entrar com Google</span>
-        </button>
-      </header>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0a17" />
+  <title>Ritmixel — Administração de badges</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0b0a17;
+      --panel: rgba(20, 19, 39, .92);
+      --panel-soft: rgba(11, 13, 30, .76);
+      --line: rgba(188, 166, 255, .15);
+      --text: #f4f1ff;
+      --muted: #a6a1bd;
+      --purple: #9a6bff;
+      --pink: #f36bb3;
+      --danger: #ff738f;
+      --success: #67dfc3;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(125, 75, 213, .22), transparent 38rem),
+        radial-gradient(ellipse at 100% 30%, rgba(219, 0, 201, .09), transparent 32rem),
+        var(--page);
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .shell { width: min(100% - 36px, 960px); margin-inline: auto; padding: 28px 0 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border: 1px solid rgba(222,111,255,.3); border-radius: 15px; background: linear-gradient(145deg, rgba(219,0,201,.2), rgba(119,79,255,.2)); box-shadow: 0 9px 28px rgba(114,62,205,.18); }
+    .brand-mark svg { width: 25px; height: 25px; }
+    .brand-name { margin: 0; font-size: 18px; font-weight: 780; letter-spacing: -.04em; }
+    .brand-caption { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .access-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid rgba(103,223,195,.2); border-radius: 999px; background: rgba(103,223,195,.07); color: #a9f1df; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .access-chip::before { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 12px rgba(103,223,195,.8); content: ''; }
+    .intro { max-width: 690px; margin-bottom: 22px; }
+    .eyebrow { color: #d2b7ff; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 8px 0 9px; font-size: clamp(28px, 5vw, 42px); line-height: 1.08; letter-spacing: -.055em; }
+    .intro p { max-width: 650px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .panel { border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(145deg, rgba(25,22,49,.96), rgba(12,14,30,.96)); box-shadow: 0 24px 70px rgba(0,0,0,.24); }
+    .auth-panel, .workspace { padding: clamp(18px, 4vw, 30px); }
+    .state[hidden], [hidden] { display: none !important; }
+    .auth-panel { max-width: 620px; }
+    .panel-title { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .panel-copy { margin: 7px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .primary, .secondary { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 9px; padding: 0 16px; border-radius: 11px; font-size: 12px; font-weight: 750; transition: transform .16s ease, filter .16s ease; }
+    .primary { border: 1px solid rgba(255,255,255,.16); background: linear-gradient(125deg, #a52ddb, #6c4ef2); color: white; box-shadow: 0 9px 24px rgba(126,61,215,.2); }
+    .secondary { border: 1px solid var(--line); background: rgba(255,255,255,.035); color: var(--text); }
+    .primary:hover:not(:disabled), .secondary:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+    .google-mark { display: inline-grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; background: white; color: #4285f4; font-size: 12px; font-weight: 900; }
+    .form-row { display: flex; align-items: end; gap: 10px; }
+    .field { display: grid; min-width: 0; flex: 1; gap: 7px; }
+    .field label { color: #d8d2ee; font-size: 11px; font-weight: 700; }
+    input[type="text"] { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid rgba(188,166,255,.22); border-radius: 11px; outline: none; background: rgba(5,8,20,.62); color: var(--text); font-size: 14px; letter-spacing: .04em; }
+    input[type="text"]:focus { border-color: rgba(181,132,255,.8); box-shadow: 0 0 0 3px rgba(154,107,255,.13); }
+    input::placeholder { color: #77718f; }
+    .form-help { margin: 9px 0 0; color: #89839f; font-size: 10px; line-height: 1.5; }
+    .workspace-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+    .account-line { margin: 6px 0 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .profile-card { margin-top: 18px; padding: 18px; border: 1px solid rgba(188,166,255,.13); border-radius: 16px; background: radial-gradient(ellipse at 0 0, rgba(138,99,245,.12), transparent 65%), var(--panel-soft); }
+    .profile-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+    .profile-name { margin: 0; font-size: 17px; font-weight: 750; overflow-wrap: anywhere; }
+    .profile-id { margin: 5px 0 0; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .current-label { color: #aaa4c0; font-size: 10px; font-weight: 700; }
+    .current-badges { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }
+    .badge-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--badge-color) 38%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--badge-color) 12%, transparent); color: #f2edff; font-size: 10px; font-weight: 700; }
+    .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--badge-color); box-shadow: 0 0 10px color-mix(in srgb, var(--badge-color) 65%, transparent); }
+    .divider { height: 1px; margin: 17px 0; background: rgba(188,166,255,.11); }
+    .badge-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 9px; margin: 12px 0 17px; }
+    .badge-option { display: flex; min-width: 0; min-height: 58px; align-items: center; gap: 10px; padding: 11px; border: 1px solid rgba(188,166,255,.14); border-radius: 12px; background: rgba(255,255,255,.025); cursor: pointer; }
+    .badge-option:has(input:checked) { border-color: color-mix(in srgb, var(--badge-color) 60%, transparent); background: color-mix(in srgb, var(--badge-color) 12%, transparent); }
+    .badge-option input { width: 17px; height: 17px; flex: 0 0 17px; margin: 0; accent-color: var(--badge-color); }
+    .badge-option-copy { display: grid; min-width: 0; gap: 3px; }
+    .badge-option-copy strong { font-size: 11px; }
+    .badge-option-copy small { color: var(--muted); font-size: 9px; line-height: 1.35; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .notice { margin-top: 17px; padding: 12px 13px; border: 1px solid rgba(246,197,105,.18); border-radius: 11px; background: rgba(246,197,105,.055); color: #dacb9f; font-size: 10px; line-height: 1.55; }
+    .status { min-height: 1.25em; margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .status.error { color: #ff9aac; }
+    .status.success { color: #92ebd5; }
+    .status.info { color: #c2b2f4; }
+    .denied-panel { max-width: 620px; padding: 25px; border-color: rgba(255,115,143,.25); }
+    .denied-panel .panel-title { color: #ffb4c2; }
+    .footer-note { margin-top: 20px; color: #6f6a84; font-size: 10px; line-height: 1.6; text-align: center; }
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 24px, 960px); padding-top: 18px; }
+      .topbar { align-items: flex-start; }
+      .access-chip { padding: 7px 9px; font-size: 9px; }
+      .form-row { align-items: stretch; flex-direction: column; }
+      .form-row .primary { width: 100%; }
+      .workspace-head { align-items: flex-start; flex-direction: column; }
+      .badge-options { grid-template-columns: minmax(0,1fr); }
+      .badge-option { min-height: 54px; }
+      .profile-card { padding: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M3 17h4l2.4-8 4.5 15L18 5l4 22 3.2-12 2 2H29" stroke="#d5b9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </span>
+        <div><p class="brand-name">Ritmixel</p><p class="brand-caption">Ferramenta separada · badges de perfil</p></div>
+      </div>
+      <span class="access-chip">Acesso administrativo</span>
+    </header>
 
-      <main>
-        <section class="home-hero" aria-labelledby="home-title">
-          <div class="home-hero-copy">
-            <div class="eyebrow"><span class="eyebrow-line"></span><span id="home-eyebrow">SUA PRÓXIMA DESCOBERTA COMEÇA AQUI</span></div>
-            <div class="home-welcome" id="home-welcome" hidden>
-              <img id="home-avatar" src="./assets/avatars/maguinho_roxo.png" alt="" />
-              <span id="home-welcome-label">BEM-VINDO DE VOLTA</span>
-            </div>
-            <h1 id="home-title">Tem música<br />que <span>muda tudo.</span></h1>
-            <p id="home-description">Monte sua fila com links públicos do YouTube, escolha o próximo clima e deixe a música seguir com você.</p>
-            <div class="home-hero-actions">
-              <a class="home-primary-cta" href="./player.html"><span id="home-cta-label">Abrir o Ritmixel</span><span aria-hidden="true">↗</span></a>
-              <a class="home-secondary-cta" href="./player.html#queue-section">Conhecer o player <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="home-promise"><span class="secure-dot"></span> Reprodução incorporada pelo YouTube · sem downloads</div>
+    <main>
+      <section class="intro">
+        <span class="eyebrow">Painel privado</span>
+        <h1>Gerenciar badges</h1>
+        <p>Busque uma pessoa pelo ID Ritmixel e escolha quais badges aparecem no perfil dela. A ferramenta não lista usuários.</p>
+      </section>
+
+      <section id="auth-loading" class="panel auth-panel" aria-live="polite">
+        <h2 class="panel-title">Verificando sessão…</h2>
+        <p class="panel-copy">A página aguarda a confirmação da conta Google.</p>
+      </section>
+
+      <section id="login-panel" class="panel auth-panel state" hidden>
+        <h2 class="panel-title">Entre com a conta administradora</h2>
+        <p class="panel-copy">Somente a conta Google verificada autorizada para este painel poderá salvar alterações.</p>
+        <button id="sign-in-button" class="primary" type="button"><span class="google-mark" aria-hidden="true">G</span> Entrar com Google</button>
+        <p id="login-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="denied-panel" class="panel denied-panel state" hidden>
+        <h2 class="panel-title">Esta conta não tem acesso</h2>
+        <p class="panel-copy">Conta conectada: <strong id="denied-email"></strong>. Saia e entre com a conta administradora autorizada.</p>
+        <button id="switch-account-button" class="secondary" type="button">Sair / trocar de conta</button>
+      </section>
+
+      <section id="admin-panel" class="panel workspace state" hidden>
+        <div class="workspace-head">
+          <div>
+            <h2 class="panel-title">Conta autorizada</h2>
+            <p id="signed-in-email" class="account-line"></p>
           </div>
-          <div class="home-hero-art" aria-label="Visualizador Na sua frequência">
-            <div class="home-orbit orbit-one"></div><div class="home-orbit orbit-two"></div>
-            <div class="home-art-glow"></div>
-            <article class="home-frequency-card" id="home-frequency-card" aria-label="Artes de artistas no Ritmixel">
-              <div class="home-frequency-top"><span class="home-live-dot"></span><span>NA SUA FREQUÊNCIA</span><span class="home-frequency-note">VISUALIZADOR</span></div>
-              <div class="home-frequency-art-wrap"><img class="home-frequency-art" id="home-frequency-art" src="./assets/padrao.gif" alt="Visualizador padrão do Ritmixel" /><span class="home-art-index" id="home-art-index">RITMIXEL · 01</span></div>
-              <div class="home-frequency-caption"><div><span>AGORA EM DESTAQUE</span><strong id="home-frequency-name">Sua trilha, seu universo</strong></div><span class="home-frequency-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
-            </article>
-            <div class="home-art-caption"><span class="home-caption-dot"></span><span><strong>SEU ESPAÇO. SEU RITMO.</strong><small id="home-profile-id">UM LINK, UM NOVO CLIMA</small></span></div>
-            <div class="home-equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <button id="sign-out-button" class="secondary" type="button">Sair</button>
+        </div>
+
+        <form id="search-form" novalidate>
+          <div class="form-row">
+            <div class="field">
+              <label for="ritmixel-id">ID Ritmixel da pessoa</label>
+              <input id="ritmixel-id" name="ritmixel-id" type="text" placeholder="RIT-ABC234" maxlength="10" autocomplete="off" spellcheck="false" required />
+            </div>
+            <button id="search-button" class="primary" type="submit">Buscar perfil</button>
           </div>
+          <p class="form-help">A busca consulta somente o ID exato informado; não há busca geral nem listagem da base.</p>
+        </form>
+        <p id="search-status" class="status" role="status" aria-live="polite"></p>
+
+        <section id="profile-card" class="profile-card" hidden aria-labelledby="profile-name">
+          <div class="profile-top">
+            <div><h3 id="profile-name" class="profile-name"></h3><p id="profile-id" class="profile-id"></p></div>
+            <span class="current-label">PERFIL ENCONTRADO</span>
+          </div>
+          <span class="current-label">BADGES ATUAIS</span>
+          <div id="current-badges" class="current-badges"></div>
+          <div class="divider"></div>
+          <h3 class="panel-title">Escolha as badges</h3>
+          <p class="panel-copy">O gradiente do perfil usa a última badge reconhecida na ordem do catálogo.</p>
+          <div id="badge-options" class="badge-options"></div>
+          <div class="actions">
+            <button id="save-button" class="primary" type="button" disabled>Salvar badges</button>
+            <button id="clear-profile-button" class="secondary" type="button">Limpar seleção</button>
+          </div>
+          <p id="save-status" class="status" role="status" aria-live="polite"></p>
         </section>
 
-        <section class="home-feature-strip" aria-label="O que você encontra no Ritmixel">
-          <article class="home-feature-card"><span class="home-feature-icon">♫</span><div><strong>Monte sua sequência</strong><p>Vídeos e playlists públicas numa fila só sua.</p></div></article>
-          <article class="home-feature-card"><span class="home-feature-icon">✳</span><div><strong>Deixe o visual acompanhar</strong><p>Animações e artes mudam junto com a faixa.</p></div></article>
-          <article class="home-feature-card"><span class="home-feature-icon">◎</span><div><strong>Crie seu perfil</strong><p>Guarde suas preferências e encontre amigos.</p></div></article>
-        </section>
-        <section class="home-bottom-callout">
-          <div><span class="section-kicker">SEM PRESSA. SÓ APERTE PLAY.</span><h2 id="home-bottom-title">A próxima faixa pode ser a sua favorita.</h2></div>
-          <a href="./player.html">Ir para o player <span aria-hidden="true">→</span></a>
-        </section>
-        <footer class="site-footer"><a class="footer-brand" href="./index.html" aria-label="Ritmixel, início">ritmi<span>x</span>el</a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
-      </main>
-    </div>
-    <div class="toast" id="home-toast" role="status" aria-live="polite" aria-atomic="true"></div>
-    <script type="module" src="./js/home.js"></script>
-    <script type="module" src="./js/connectivity.js"></script>
-  </body>
+        <aside class="notice"><strong>Proteção:</strong> o navegador usa apenas o SDK cliente do Firebase; não há senha de serviço ou chave administrativa nesta página. As regras Firestore precisam estar implantadas para que a gravação seja aceita.</aside>
+      </section>
+    </main>
+    <p class="footer-note">A página altera somente <code>badgeIds</code> e <code>updatedAt</code>. A autorização real é feita pelo Firestore, não apenas pelo bloqueio visual desta interface.</p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+    import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+    import { doc, getDoc, getFirestore, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
+      authDomain: 'cavaleiro-1812e.firebaseapp.com',
+      projectId: 'cavaleiro-1812e',
+      storageBucket: 'cavaleiro-1812e.firebasestorage.app',
+      messagingSenderId: '215768049379',
+      appId: '1:215768049379:web:401c17b8eb1a26831687d6',
+      measurementId: 'G-5QHC9WL3M3',
+    };
+    const ADMIN_EMAIL = 'wa758833@gmail.com';
+    const MAX_BADGES = 3;
+    const BADGES = [
+      { id: 'ouvinte', name: 'Ouvinte', description: 'Faz parte da comunidade Ritmixel.', color: '#8A63F5' },
+      { id: 'artista', name: 'Artista', description: 'Insígnia de artista Ritmixel.', color: '#43B96F' },
+      { id: 'staff', name: 'Staff', description: 'Equipe oficial do Ritmixel.', color: '#4169E1' },
+      { id: 'vip', name: 'VIP', description: 'Insígnia VIP do Ritmixel.', color: '#D4AF37' },
+    ];
+    const RITMIXEL_ID_PATTERN = /^RIT-[2-9A-HJ-NP-Z]{6}$/;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    const $ = (selector) => document.querySelector(selector);
+    const authLoading = $('#auth-loading');
+    const loginPanel = $('#login-panel');
+    const deniedPanel = $('#denied-panel');
+    const adminPanel = $('#admin-panel');
+    const searchForm = $('#search-form');
+    const idInput = $('#ritmixel-id');
+    const profileCard = $('#profile-card');
+    const badgeOptions = $('#badge-options');
+    const saveButton = $('#save-button');
+    const currentBadges = $('#current-badges');
+    let activeProfile = null;
+
+    function setStatus(element, message, kind = '') {
+      element.textContent = message;
+      element.className = `status${kind ? ` ${kind}` : ''}`;
+    }
+
+    function resetProfile() {
+      activeProfile = null;
+      profileCard.hidden = true;
+      saveButton.disabled = true;
+      badgeOptions.replaceChildren();
+      currentBadges.replaceChildren();
+      setStatus($('#save-status'), '');
+    }
+
+    function renderCurrentBadges(ids) {
+      currentBadges.replaceChildren();
+      const recognized = BADGES.filter((badge) => ids.includes(badge.id));
+      if (!recognized.length) {
+        const empty = document.createElement('span');
+        empty.className = 'current-label';
+        empty.textContent = 'Nenhuma badge reconhecida';
+        currentBadges.append(empty);
+        return;
+      }
+      for (const badge of recognized) {
+        const pill = document.createElement('span');
+        pill.className = 'badge-pill';
+        pill.style.setProperty('--badge-color', badge.color);
+        const dot = document.createElement('span');
+        dot.className = 'badge-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = badge.name;
+        pill.append(dot, label);
+        currentBadges.append(pill);
+      }
+    }
+
+    function renderBadgeOptions(ids) {
+      badgeOptions.replaceChildren();
+      for (const badge of BADGES) {
+        const label = document.createElement('label');
+        label.className = 'badge-option';
+        label.style.setProperty('--badge-color', badge.color);
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'badgeIds';
+        input.value = badge.id;
+        input.checked = ids.includes(badge.id);
+        input.addEventListener('change', updateSaveState);
+        const copy = document.createElement('span');
+        copy.className = 'badge-option-copy';
+        const name = document.createElement('strong');
+        name.textContent = badge.name;
+        const description = document.createElement('small');
+        description.textContent = badge.description;
+        copy.append(name, description);
+        label.append(input, copy);
+        badgeOptions.append(label);
+      }
+    }
+
+    function selectedBadgeIds() {
+      const selected = new Set([...badgeOptions.querySelectorAll('input[name="badgeIds"]:checked')].map((input) => input.value));
+      return BADGES.filter((badge) => selected.has(badge.id)).map((badge) => badge.id);
+    }
+
+    function updateSaveState({ clearStatus = true } = {}) {
+      const selected = selectedBadgeIds();
+      const unchanged = activeProfile && selected.length === activeProfile.badgeIds.length
+        && selected.every((id, index) => id === activeProfile.badgeIds[index]);
+      const exceedsLimit = selected.length > MAX_BADGES;
+      saveButton.disabled = !activeProfile || selected.length === 0 || exceedsLimit || unchanged;
+      if (!selected.length) setStatus($('#save-status'), 'Selecione pelo menos uma badge.');
+      else if (exceedsLimit) setStatus($('#save-status'), `Selecione no máximo ${MAX_BADGES} badges.`, 'error');
+      else if (clearStatus) setStatus($('#save-status'), '');
+    }
+
+    function firebaseErrorMessage(error, action) {
+      if (error?.code === 'permission-denied') {
+        return action === 'save'
+          ? 'O Firestore negou a gravação. Confirme que o proprietário implantou as regras atualizadas e que esta é a conta autorizada.'
+          : 'O Firestore negou a leitura. Entre com a conta autorizada e confirme as regras do projeto.';
+      }
+      if (error?.code === 'auth/unauthorized-domain') return 'Este domínio ainda não está autorizado em Firebase Authentication → Configurações → Domínios autorizados.';
+      if (error?.code === 'auth/popup-closed-by-user') return 'A janela de autenticação foi fechada antes de concluir.';
+      return error?.message || 'Ocorreu um erro inesperado. Tente novamente.';
+    }
+
+    $('#sign-in-button').addEventListener('click', async () => {
+      const button = $('#sign-in-button');
+      button.disabled = true;
+      setStatus($('#login-status'), 'Abrindo o Google…', 'info');
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (error) {
+        setStatus($('#login-status'), firebaseErrorMessage(error, 'auth'), 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $('#switch-account-button').addEventListener('click', () => signOut(auth));
+    $('#sign-out-button').addEventListener('click', () => signOut(auth));
+
+    idInput.addEventListener('input', () => {
+      const position = idInput.selectionStart;
+      idInput.value = idInput.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+      idInput.setSelectionRange(position, position);
+      resetProfile();
+      setStatus($('#search-status'), '');
+    });
+
+    searchForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      resetProfile();
+      const ritmixelId = idInput.value.trim().toUpperCase();
+      if (!RITMIXEL_ID_PATTERN.test(ritmixelId)) {
+        setStatus($('#search-status'), 'Digite um ID completo no formato RIT-ABC234.', 'error');
+        idInput.focus();
+        return;
+      }
+      const button = $('#search-button');
+      button.disabled = true;
+      setStatus($('#search-status'), 'Buscando esse perfil…', 'info');
+      try {
+        const snapshot = await getDoc(doc(db, 'users', ritmixelId));
+        if (!snapshot.exists()) {
+          setStatus($('#search-status'), 'Não encontramos um perfil com esse ID.', 'error');
+          return;
+        }
+        const data = snapshot.data();
+        const rawIds = Array.isArray(data.badgeIds) ? data.badgeIds : ['ouvinte'];
+        const recognizedIds = BADGES.filter((badge) => rawIds.includes(badge.id)).map((badge) => badge.id);
+        activeProfile = {
+          ritmixelId,
+          displayName: typeof data.displayName === 'string' && data.displayName.trim() ? data.displayName.trim() : 'Ouvinte Ritmixel',
+          badgeIds: recognizedIds,
+        };
+        $('#profile-name').textContent = activeProfile.displayName;
+        $('#profile-id').textContent = ritmixelId;
+        renderCurrentBadges(recognizedIds);
+        renderBadgeOptions(recognizedIds);
+        profileCard.hidden = false;
+        saveButton.disabled = true;
+        setStatus($('#search-status'), 'Perfil encontrado. Revise as badges antes de salvar.', 'success');
+      } catch (error) {
+        setStatus($('#search-status'), firebaseErrorMessage(error, 'read'), 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $('#clear-profile-button').addEventListener('click', () => {
+      badgeOptions.querySelectorAll('input[name="badgeIds"]').forEach((input) => { input.checked = false; });
+      updateSaveState();
+    });
+
+    saveButton.addEventListener('click', async () => {
+      if (!activeProfile || !auth.currentUser || auth.currentUser.email?.toLowerCase() !== ADMIN_EMAIL) return;
+      const badgeIds = selectedBadgeIds();
+      if (!badgeIds.length || badgeIds.length > MAX_BADGES) {
+        setStatus($('#save-status'), badgeIds.length > MAX_BADGES
+          ? `Escolha no máximo ${MAX_BADGES} badges para salvar.`
+          : 'Escolha pelo menos uma badge para salvar.', 'error');
+        return;
+      }
+      const badgeNames = BADGES.filter((badge) => badgeIds.includes(badge.id)).map((badge) => badge.name).join(', ');
+      if (!window.confirm(`Salvar estas badges para ${activeProfile.displayName} (${activeProfile.ritmixelId})?\n\n${badgeNames}`)) return;
+      saveButton.disabled = true;
+      setStatus($('#save-status'), 'Salvando no Firestore…', 'info');
+      try {
+        await updateDoc(doc(db, 'users', activeProfile.ritmixelId), {
+          badgeIds,
+          updatedAt: serverTimestamp(),
+        });
+        activeProfile.badgeIds = badgeIds;
+        renderCurrentBadges(badgeIds);
+        setStatus($('#save-status'), 'Badges atualizadas com sucesso.', 'success');
+      } catch (error) {
+        setStatus($('#save-status'), firebaseErrorMessage(error, 'save'), 'error');
+      } finally {
+        updateSaveState({ clearStatus: false });
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      authLoading.hidden = true;
+      loginPanel.hidden = Boolean(user);
+      adminPanel.hidden = true;
+      deniedPanel.hidden = false;
+      if (!user) {
+        deniedPanel.hidden = true;
+        resetProfile();
+        return;
+      }
+      const isAuthorized = user.emailVerified === true && user.email?.trim().toLowerCase() === ADMIN_EMAIL;
+      if (!isAuthorized) {
+        $('#denied-email').textContent = user.email || 'Conta sem e-mail Google verificado';
+        resetProfile();
+        return;
+      }
+      deniedPanel.hidden = true;
+      adminPanel.hidden = false;
+      $('#signed-in-email').textContent = user.email;
+      setStatus($('#search-status'), 'Conectado. Informe um ID Ritmixel exato para começar.', 'success');
+    });
+  </script>
+</body>
 </html>
