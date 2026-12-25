@@ -13,7 +13,9 @@ import {
   deleteDoc,
   getDoc,
   getFirestore,
+  limit,
   increment,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -468,6 +470,26 @@ export async function loadAnnualListeningStats(year = new Date().getFullYear()) 
   }
 
   return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth, dailyListening, periodSeconds, comparison };
+}
+
+export async function loadGlobalVideoRanking(period = 'all-time') {
+  const selectedPeriod = period === 'all-time' ? 'all-time' : String(period);
+  if (selectedPeriod !== 'all-time' && !/^20\d{2}$/.test(selectedPeriod)) throw new Error('Período do ranking inválido.');
+  const rankingCollection = collection(db, 'globalVideoRankings', selectedPeriod, 'videos');
+  const snapshot = await getDocs(query(rankingCollection, orderBy('playCount', 'desc'), limit(10)));
+  return snapshot.docs.map((item) => {
+    const data = item.data();
+    const videoId = item.id;
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
+    const playCount = Math.max(0, Math.floor(Number(data.playCount) || 0));
+    if (!playCount) return null;
+    return {
+      videoId,
+      title: typeof data.title === 'string' ? data.title.slice(0, 160) : 'Vídeo do YouTube',
+      artist: typeof data.artist === 'string' ? data.artist.slice(0, 120) : '',
+      playCount,
+    };
+  }).filter(Boolean);
 }
 
 export async function saveListeningInterval(startMs, endMs) {
