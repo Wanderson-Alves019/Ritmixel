@@ -25,3 +25,7 @@ export function countDuplicateLinks(queue, candidate) {
 export function canAddDuplicateLink(queue, candidate, maximum = MAX_DUPLICATE_LINKS) {
   return countDuplicateLinks(queue, candidate) < maximum;
 }
+
+export function isLinkInQueue(queue, candidate) {
+  return countDuplicateLinks(queue, candidate) > 0;
+}
