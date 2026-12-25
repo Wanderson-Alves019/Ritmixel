@@ -1,19 +1,15 @@
 export const TERMS_VERSION = '2026-12-11';
 export const PRIVACY_VERSION = '2026-12-24-v3';
 
-const CONSENT_KEY = 'ritmixel.legal-consent.v1';
 let consentDialog;
 let transitionLayer;
 let transitionTimer;
 let transitionStartedAt = 0;
 
-function hasAcceptedCurrentDocuments() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
-    return saved?.terms === TERMS_VERSION && saved?.privacy === PRIVACY_VERSION;
-  } catch {
-    return false;
-  }
+export function hasCurrentLegalAcceptance(acceptance) {
+  return Boolean(acceptance?.legalAcceptedAt)
+    && acceptance.termsVersion === TERMS_VERSION
+    && acceptance.privacyVersion === PRIVACY_VERSION;
 }
 
 function buildConsentDialog() {
@@ -23,9 +19,9 @@ function buildConsentDialog() {
   consentDialog.setAttribute('aria-labelledby', 'ritmixel-consent-title');
   consentDialog.innerHTML = `
     <form class="ritmixel-consent-content" id="ritmixel-consent-form">
-      <span class="section-kicker">ANTES DE ENTRAR</span>
-      <h2 id="ritmixel-consent-title">Um combinado rápido</h2>
-      <p>Para criar ou acessar sua conta Ritmixel, leia os documentos e confirme seu aceite. O player usa o YouTube incorporado e os respectivos Termos do YouTube também se aplicam a esse uso.</p>
+      <span class="section-kicker">TERMOS E PRIVACIDADE</span>
+      <h2 id="ritmixel-consent-title">Confirme as versões atuais</h2>
+      <p>Para continuar usando sua conta, confira e aceite os documentos vigentes. O player usa o YouTube incorporado e os respectivos Termos do YouTube também se aplicam a esse uso.</p>
       <div class="ritmixel-consent-links">
         <a href="./termos.html" target="_blank" rel="noopener">Ler os Termos do Ritmixel <span aria-hidden="true">↗</span></a>
         <a href="./privacidade.html" target="_blank" rel="noopener">Ler a Política de Privacidade <span aria-hidden="true">↗</span></a>
@@ -54,12 +50,10 @@ function buildConsentDialog() {
       checkbox.focus();
       return;
     }
-    try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ terms: TERMS_VERSION, privacy: PRIVACY_VERSION })); } catch { /* aceite permanece válido nesta sessão */ }
     const callback = onAccept;
     onAccept = null;
     onCancel = null;
     consentDialog.close('accepted');
-    // Executa a ação de autenticação no próprio gesto do botão Aceitar, importante para pop-ups OAuth.
     callback?.();
   });
   consentDialog.addEventListener('close', () => {
@@ -75,13 +69,9 @@ function buildConsentDialog() {
   return consentDialog;
 }
 
-export function requestRitmixelConsent(onAccept) {
-  if (hasAcceptedCurrentDocuments()) {
-    onAccept?.();
-    return;
-  }
+export function requestRitmixelConsent(onAccept, onCancel = null) {
   const dialog = buildConsentDialog();
-  dialog._setCallbacks(onAccept, null);
+  dialog._setCallbacks(onAccept, onCancel);
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
   dialog.querySelector('#ritmixel-consent-checkbox').focus();
