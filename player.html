@@ -42,6 +42,7 @@
           <a class="nav-link home-nav-link" href="./index.html">Início</a>
           <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
           <a class="nav-link" href="#queue-section">Sua fila</a>
+          <a class="nav-link global-ranking-nav" href="#global-ranking" aria-haspopup="dialog" aria-controls="global-ranking-modal" aria-expanded="false">Top 10</a>
           <a class="nav-link profile-nav" href="#profile-section" aria-haspopup="dialog" aria-controls="profile-panel-modal" aria-expanded="false">Perfil</a>
           <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false">Playlists</a>
           <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
@@ -304,8 +305,25 @@
             <button class="retrospective-page-button" id="retrospective-page-next" type="button" aria-label="Ver próxima página"><span>Próxima</span> →</button>
           </nav>
           <p class="sr-only" id="retrospective-canvas-alternative" aria-live="polite" aria-atomic="true"></p>
-          <p class="retrospective-note">Reproduções individuais, ranking e distribuição mensal são privados. Playlists não entram nas contagens de vídeos. O gráfico mensal começa a registrar a partir da ativação desse recurso; meses anteriores podem não ter histórico.</p>
+          <p class="retrospective-note">Suas reproduções individuais e a retrospectiva pessoal são privadas. O Top 10 mostra apenas totais globais agregados por vídeo, sem identificar contas. Playlists não entram nas contagens de vídeos. O gráfico mensal começa a registrar a partir da ativação desse recurso; meses anteriores podem não ter histórico.</p>
         </section>
+        </div>
+        <div class="profile-modal-backdrop global-ranking-modal-backdrop" id="global-ranking-modal" hidden>
+          <section class="panel global-ranking-dialog" role="dialog" aria-modal="true" aria-labelledby="global-ranking-title" aria-describedby="global-ranking-description" tabindex="-1">
+            <button class="profile-modal-close" id="global-ranking-modal-close" type="button" aria-label="Fechar Top 10 global">×</button>
+            <div class="global-ranking-heading">
+              <span class="section-kicker">RANKING COMUNITÁRIO GLOBAL</span>
+              <h2 id="global-ranking-title">Top 10 mais reproduzidos</h2>
+              <p id="global-ranking-description">Os vídeos que mais tocaram entre as pessoas do Ritmixel.</p>
+            </div>
+            <div class="global-ranking-tabs" role="group" aria-label="Período do ranking">
+              <button type="button" data-global-ranking-period="current-year" aria-pressed="true">Este ano</button>
+              <button type="button" data-global-ranking-period="all-time" aria-pressed="false">Todos os tempos</button>
+            </div>
+            <p class="global-ranking-status" id="global-ranking-status" role="status" aria-live="polite" aria-atomic="true">Carregando o Top 10…</p>
+            <ol class="global-ranking-list" id="global-ranking-list" aria-label="Dez vídeos mais reproduzidos"></ol>
+            <p class="global-ranking-note">Conta apenas o início de reprodução de links individuais de vídeo. Playlists e faixas tocadas dentro delas ficam de fora. Os totais são globais e não identificam usuários. Dados históricos só são incluídos após o aceite da Política de Privacidade atual.</p>
+          </section>
         </div>
         <footer class="site-footer"><a class="footer-brand" href="./index.html" aria-label="Ritmixel, início">ritmi<span>x</span>el</a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
       </main>
