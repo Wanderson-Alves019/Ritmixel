@@ -1,3 +1,5 @@
+import { isPlayableQueueEntry } from './playback-policy.js';
+
 let apiPromise;
 let playerInstance;
 let callbacks = {};
@@ -120,9 +122,12 @@ export function getCurrentVideoData() {
 }
 
 export function playEntry(player, entry) {
+  if (!player || !isPlayableQueueEntry(entry)) return false;
   if (entry.kind === 'playlist') {
     player.loadPlaylist({ list: entry.playlistId, listType: 'playlist', index: 0, suggestedQuality: 'large' });
+    return true;
   } else {
     player.loadVideoById({ videoId: entry.videoId, suggestedQuality: 'large' });
+    return true;
   }
 }
