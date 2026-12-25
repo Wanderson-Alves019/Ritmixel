@@ -13,14 +13,21 @@
       "name": "Artista",
       "description": "Insígnia de artista Ritmixel.",
       "image": "./assets/badges/artista.png",
-      "baseColor": "#F36BB3"
+      "baseColor": "#43B96F"
     },
     {
       "id": "staff",
       "name": "Staff",
       "description": "Equipe oficial do Ritmixel.",
       "image": "./assets/badges/staff.png",
-      "baseColor": "#36C7C2"
+      "baseColor": "#4169E1"
+    },
+    {
+      "id": "vip",
+      "name": "VIP",
+      "description": "Insígnia VIP do Ritmixel.",
+      "image": "/assets/badges/vip.png",
+      "baseColor": "#D4AF37"
     }
   ]
 }
