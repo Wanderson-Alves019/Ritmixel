@@ -1,5 +1,5 @@
 const BADGE_ID_PATTERN = /^[a-z0-9-]{1,32}$/;
-const IMAGE_PATH_PATTERN = /^\.\/assets\/[\w./-]+\.(?:png|webp|jpe?g|gif)$/i;
+const IMAGE_PATH_PATTERN = /^(?:\.\/assets\/[\w./-]+\.(?:png|webp|jpe?g|gif)|\/manus-storage\/public\/async-images\/[A-Za-z0-9_-]+\/image-\d+\.webp)$/i;
 
 const BASE_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 export const DEFAULT_PROFILE_BASE_COLOR = '#8A63F5';
