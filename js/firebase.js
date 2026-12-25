@@ -9,6 +9,7 @@ import {
 import {
   addDoc,
   collection,
+  deleteField,
   doc,
   deleteDoc,
   getDoc,
@@ -65,24 +66,13 @@ const NOTIFICATIONS = 'notifications';
 
 export const DEFAULT_AVATAR = './assets/avatars/maguinho_roxo.png';
 export const AVATARS = [
-  { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
-  { id: 'vinho', url: './assets/avatars/maguinho_vinho.png' },
+  { id: 'azul', url: './assets/avatars/maguinho_azul.png' },
+  { id: 'laranja', url: './assets/avatars/maguinho_laranja.png' },
   { id: 'rosa', url: './assets/avatars/maguinho_rosa.png' },
   { id: 'roxo', url: DEFAULT_AVATAR },
-  { id: 'lavanda', url: './assets/avatars/maguinho_lavanda.png' },
-  { id: 'azulmarinho', url: './assets/avatars/maguinho_azul_marinho.png' },
-  { id: 'azul', url: './assets/avatars/maguinho_azul.png' },
-  { id: 'ciano', url: './assets/avatars/maguinho_ciano.png' },
-  { id: 'menta', url: './assets/avatars/maguinho_menta.png' },
   { id: 'verde', url: './assets/avatars/maguinho_verde.png' },
-  { id: 'verdelimao', url: './assets/avatars/maguinho_verde_limao.png' },
-  { id: 'amarelo', url: './assets/avatars/maguinho_amarelo_dourado.png' },
-  { id: 'laranja', url: './assets/avatars/maguinho_laranja.png' },
-  { id: 'salmao', url: './assets/avatars/maguinho_salmao.png' },
-  { id: 'marrom', url: './assets/avatars/maguinho_marrom.png' },
-  { id: 'branco', url: './assets/avatars/maguinho_branco.png' },
-  { id: 'cinza', url: './assets/avatars/maguinho_cinza.png' },
-  { id: 'preto', url: "./assets/avatars/maguinho_preto.png"},
+  { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
+  { id: 'natal', url: './assets/avatars/maguinho_natal.png' },
 ];
 
 export function getCurrentUser() { return auth.currentUser; }
@@ -442,17 +432,13 @@ export async function recordVideoPlayback(year, track) {
   }
   if (!hasCurrentGlobalRankingConsent(profileSnapshot.data())) return { globalRankingUpdated: false };
 
-  const eventRef = doc(collection(db, 'users', ownerId, 'globalRankingEvents'));
-  const eventId = eventRef.id;
-  const event = { ...metadata, year: String(listenYear), createdAt: serverTimestamp() };
   const rollup = {
     ...metadata,
     playCount: increment(1),
     updatedAt: serverTimestamp(),
-    lastEventId: eventId,
+    lastEventId: deleteField(),
   };
   const batch = writeBatch(db);
-  batch.set(eventRef, event);
   batch.set(doc(db, 'globalVideoRankings', String(listenYear), 'videos', videoId), rollup, { merge: true });
   batch.set(doc(db, 'globalVideoRankings', 'all-time', 'videos', videoId), rollup, { merge: true });
   try {
