@@ -1719,6 +1719,21 @@ body.modal-open { overflow: hidden; }
 .global-ranking-empty { display: grid; min-height: 110px; place-items: center; padding: 22px; border: 1px dashed rgba(177,154,221,.22); border-radius: 16px; color: #aaa3bf; font-size: 12px; line-height: 1.5; text-align: center; }
 .global-ranking-note { margin: 15px 0 0; padding-top: 13px; border-top: 1px solid rgba(163,142,205,.1); color: #85839e; font-size: 10px; line-height: 1.55; }
 .global-ranking-dialog :focus-visible { outline: 2px solid #ff83e4; outline-offset: 3px; }
+@media (min-width: 1000px) {
+  .global-ranking-dialog { width: min(94vw, 1180px); max-height: min(94vh, 1080px); max-height: min(94dvh, 1080px); padding: 40px; }
+  .global-ranking-heading h2 { font-size: clamp(34px, 3vw, 42px); }
+  .global-ranking-heading p { font-size: 15px; }
+  .global-ranking-tabs button { min-height: 46px; padding-inline: 20px; font-size: 13px; }
+  .global-ranking-list { gap: 12px; }
+  .global-ranking-row { grid-template-columns: 50px 84px minmax(0,1fr) 145px; gap: 18px; min-height: 88px; padding: 13px 18px; border-radius: 18px; }
+  .global-ranking-position { width: 44px; height: 44px; font-size: 16px; }
+  .global-ranking-artwork { width: 84px; height: 62px; }
+  .global-ranking-copy strong { font-size: 15px; }
+  .global-ranking-copy small { font-size: 12px; }
+  .global-ranking-count strong { font-size: 19px; }
+  .global-ranking-count small { font-size: 11px; }
+  .global-ranking-note { font-size: 12px; }
+}
 @media (max-width: 700px) {
   .global-ranking-modal-backdrop { padding: calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px)); }
   .global-ranking-dialog { width: min(100%, 560px); max-height: min(91vh, 920px); max-height: min(91dvh, 920px); padding: 24px 15px 18px; border-radius: 18px; }
