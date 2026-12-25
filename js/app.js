@@ -2,6 +2,7 @@ import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, get
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+import { canCountListeningTime, isPlayableQueueEntry } from './playback-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadGlobalVideoRanking } from './firebase.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
@@ -1139,10 +1140,25 @@ async function ensurePlayer() {
     },
     onStateChange(state, data, player) {
       const entry = activeEntry();
-      const videoMatchesQueue = entry?.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
-      if (entry && videoMatchesQueue && (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING)) updateNowPlaying(entry, data);
+      if (!isPlayableQueueEntry(entry)) {
+        if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) player.stopVideo?.();
+        void stopListening();
+        countedPlaybackKey = '';
+        elements.playIcon.textContent = '▶';
+        elements.playButton.setAttribute('aria-label', 'Reproduzir');
+        elements.seek.disabled = true;
+        setIdleArtworkVisible(true);
+        setPlayerStatus('PRONTO PARA SINTONIZAR');
+        return;
+      }
+      const videoMatchesQueue = entry.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
+      if (!videoMatchesQueue) {
+        if (state === YT_STATE.PLAYING) void stopListening();
+        return;
+      }
+      if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) updateNowPlaying(entry, data);
       const playing = state === YT_STATE.PLAYING;
-      if (playing) {
+      if (canCountListeningTime({ entry, isPlaying: playing, matchesQueue: videoMatchesQueue })) {
         startListening();
         if (entry?.kind === 'video' && videoMatchesQueue && data.video_id) {
           const playKey = `${entry.queueId}:${data.video_id}`;
@@ -1198,6 +1214,10 @@ async function ensurePlayer() {
 async function playQueueEntry(queueId) {
   const entry = queue.find((item) => item.queueId === queueId);
   if (!entry) return;
+  if (!isPlayableQueueEntry(entry)) {
+    showToast('Este item da fila não tem um link reproduzível.', true);
+    return;
+  }
   currentQueueId = queueId;
   setIdleArtworkVisible(false);
   updateNowPlaying(entry, {});
@@ -1327,6 +1347,8 @@ function removeEntry(queueId) {
     currentQueueId = replacement?.queueId || null;
     if (replacement) void playQueueEntry(replacement.queueId);
     else {
+      void stopListening();
+      countedPlaybackKey = '';
       getPlayer()?.stopVideo?.();
       elements.title.textContent = 'Sua próxima faixa está a um link de distância';
       elements.trackArtist.textContent = 'Cole um link para começar sua sessão.';
@@ -1385,6 +1407,8 @@ elements.clearQueue.addEventListener('click', () => {
   queue = [];
   elements.queueLoginNotice.hidden = true;
   currentQueueId = null;
+  void stopListening();
+  countedPlaybackKey = '';
   persistQueue();
   getPlayer()?.stopVideo?.();
   elements.title.textContent = 'Sua próxima faixa está a um link de distância';
@@ -1403,6 +1427,13 @@ elements.clearQueue.addEventListener('click', () => {
 
 elements.playButton.addEventListener('click', () => {
   const player = getPlayer();
+  if (!isPlayableQueueEntry(activeEntry())) {
+    void stopListening();
+    player?.stopVideo?.();
+    showToast('Adicione uma faixa ou playlist à fila antes de reproduzir.', true);
+    setPlayerStatus('ADICIONE UM ITEM À FILA');
+    return;
+  }
   if (!playerReady || !player) return;
   if (player.getPlayerState() === YT_STATE.PLAYING) player.pauseVideo();
   else player.playVideo();
