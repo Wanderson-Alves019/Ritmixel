@@ -210,7 +210,14 @@ export async function loadOrCreateProfile(user) {
       console.warn('A cópia antiga do perfil não foi removida; publique as regras Firestore atualizadas.', error);
     });
   }
-  return serialized;
+  return {
+    ...serialized,
+    legalAcceptance: {
+      termsVersion: typeof data.termsVersion === 'string' ? data.termsVersion : '',
+      privacyVersion: typeof data.privacyVersion === 'string' ? data.privacyVersion : '',
+      legalAcceptedAt: data.legalAcceptedAt || null,
+    },
+  };
 }
 
 export async function saveLegalAcceptance(termsVersion, privacyVersion) {
