@@ -447,7 +447,7 @@ function profileDateLabel(value) {
 function openProfileModal(publicProfile, playlists = [], { returnToFriends = false } = {}) {
   const years = publicProfile.listenSecondsByYear || {};
   const yearly = Object.keys(years).sort((a, b) => Number(b) - Number(a)).map((year) => `<div class="modal-year"><strong>${escapeHtml(year)}</strong><span>${formatMinutes(Number(years[year]) || 0)}</span></div>`).join('') || '<p>Ainda não há tempo registrado.</p>';
-  elements.profileModalContent.style.setProperty('--profile-base-color', getProfileBaseColor(publicProfile.badgeIds, badgeCatalog));
+  elements.profileModalContent.closest('.profile-detail-modal')?.style.setProperty('--profile-base-color', getProfileBaseColor(publicProfile.badgeIds, badgeCatalog));
   const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
   const playlistCards = playlists.map((playlist) => `<article class="public-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>${playlist.items.length} ${playlist.items.length === 1 ? 'faixa' : 'faixas'} · ${playlist.saved ? 'Salva no perfil' : 'Playlist pública'}</small></div><button type="button" data-public-play-owner="${escapeHtml(playlist.ownerId)}" data-public-play-id="${escapeHtml(playlist.playlistId)}" ${playlist.items.length ? '' : 'disabled'}>Reproduzir</button></article>`).join('') || '<p class="playlist-empty">Este perfil não tem playlists públicas.</p>';
   const returnButton = returnToFriends ? '<button class="profile-public-back" type="button" data-return-to-friends>← Voltar para Amigos e perfis</button>' : '';
@@ -522,8 +522,7 @@ function renderProfile() {
   const photo = profile?.photoURL || DEFAULT_AVATAR;
   const shownPhoto = failedProfilePhotoUrl === photo ? DEFAULT_AVATAR : photo;
   const profileLoaded = isLoggedIn && Boolean(profile);
-  const profileIdentity = elements.profilePhoto.closest('.profile-identity');
-  profileIdentity?.style.setProperty('--profile-base-color', getProfileBaseColor(profile?.badgeIds, badgeCatalog));
+  elements.profilePanelDialog.style.setProperty('--profile-base-color', getProfileBaseColor(profile?.badgeIds, badgeCatalog));
 
   elements.profilePhoto.src = shownPhoto;
   elements.profileUid.textContent = profile?.ritmixelId || (isLoggedIn ? 'Gerando seu ID…' : 'Entre com Google para obter seu ID');
