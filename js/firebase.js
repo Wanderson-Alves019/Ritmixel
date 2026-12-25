@@ -21,11 +21,13 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { parseYouTubeLink } from './youtube-player.js';
 import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js';
+import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
@@ -400,15 +402,48 @@ export async function recordVideoPlayback(year, track) {
   const listenYear = Number(year);
   const videoId = String(track?.videoId || '');
   if (!user) return;
-  if (!Number.isInteger(listenYear) || !/^[\w-]{6,20}$/.test(videoId)) throw new Error('Dados de reprodução inválidos.');
+  if (!isValidGlobalRankingYear(listenYear) || !isValidGlobalVideoId(videoId)) throw new Error('Dados de reprodução inválidos.');
   const ownerId = await getMyRitmixelId(user);
-  const ref = listeningStatsDoc(ownerId, listenYear);
-  await setDoc(ref, {
+  const statsRef = listeningStatsDoc(ownerId, listenYear);
+  const metadata = normalizeGlobalRankingTrack(track, videoId);
+  await setDoc(statsRef, {
     videoPlays: increment(1),
     trackCounts: { [videoId]: increment(1) },
-    trackInfo: { [videoId]: { title: String(track.title || 'Vídeo do YouTube').slice(0, 160), artist: String(track.artist || '').slice(0, 120), url: `https://www.youtube.com/watch?v=${videoId}` } },
+    trackInfo: { [videoId]: { ...metadata, url: `https://www.youtube.com/watch?v=${videoId}` } },
     updatedAt: serverTimestamp(),
   }, { merge: true });
+
+  // A retrospectiva pessoal continua salvando mesmo se a publicação das regras
+  // do ranking global ainda estiver pendente ou a gravação pública falhar.
+  let profileSnapshot;
+  try {
+    profileSnapshot = await getDoc(userDoc(ownerId));
+  } catch (error) {
+    console.warn('Estatística pessoal salva; não foi possível verificar o aceite do Top 10 global.', error);
+    return { globalRankingUpdated: false };
+  }
+  if (!hasCurrentGlobalRankingConsent(profileSnapshot.data())) return { globalRankingUpdated: false };
+
+  const eventRef = doc(collection(db, 'users', ownerId, 'globalRankingEvents'));
+  const eventId = eventRef.id;
+  const event = { ...metadata, year: String(listenYear), createdAt: serverTimestamp() };
+  const rollup = {
+    ...metadata,
+    playCount: increment(1),
+    updatedAt: serverTimestamp(),
+    lastEventId: eventId,
+  };
+  const batch = writeBatch(db);
+  batch.set(eventRef, event);
+  batch.set(doc(db, 'globalVideoRankings', String(listenYear), 'videos', videoId), rollup, { merge: true });
+  batch.set(doc(db, 'globalVideoRankings', 'all-time', 'videos', videoId), rollup, { merge: true });
+  try {
+    await batch.commit();
+    return { globalRankingUpdated: true };
+  } catch (error) {
+    console.warn('Estatística pessoal salva; não foi possível atualizar o Top 10 global. Verifique se as regras Firestore novas foram publicadas.', error);
+    return { globalRankingUpdated: false };
+  }
 }
 
 export async function loadAnnualListeningStats(year = new Date().getFullYear()) {
