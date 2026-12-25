@@ -5,19 +5,22 @@
       "id": "ouvinte",
       "name": "Ouvinte",
       "description": "Faz parte da comunidade Ritmixel.",
-      "image": "./assets/badges/ouvinte.png"
+      "image": "./assets/badges/ouvinte.png",
+      "baseColor": "#8A63F5"
     },
     {
       "id": "artista",
       "name": "Artista",
       "description": "Insígnia de artista Ritmixel.",
-      "image": "./assets/badges/artista.png"
+      "image": "./assets/badges/artista.png",
+      "baseColor": "#F36BB3"
     },
     {
       "id": "staff",
       "name": "Staff",
       "description": "Equipe oficial do Ritmixel.",
-      "image": "./assets/badges/staff.png"
+      "image": "./assets/badges/staff.png",
+      "baseColor": "#36C7C2"
     }
   ]
 }
