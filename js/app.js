@@ -3,6 +3,7 @@ import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './y
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
+import { loadGlobalVideoRanking } from './firebase.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
 import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveYearOptions } from './retrospective.js';
@@ -73,6 +74,7 @@ const elements = {
   searchUserId: $('#search-user-id'),
   friendList: $('#friend-list'),
   socialStatus: $('#social-status'),
+  globalRankingNav: $('.global-ranking-nav'),
   friendsNav: $('.friends-nav'),
   profileNav: $('.profile-nav'),
   playlistsNav: $('.playlists-nav'),
@@ -100,6 +102,10 @@ const elements = {
   retrospectiveModal: $('#retrospective-modal'),
   retrospectiveModalClose: $('#retrospective-modal-close'),
   retrospectiveNav: $('#retrospective-nav'),
+  globalRankingModal: $('#global-ranking-modal'),
+  globalRankingModalClose: $('#global-ranking-modal-close'),
+  globalRankingStatus: $('#global-ranking-status'),
+  globalRankingList: $('#global-ranking-list'),
   playlistModal: $('#playlist-modal'),
   playlistSection: $('#playlist-section'),
   playlistModalClose: $('#playlist-modal-close'),
@@ -173,6 +179,8 @@ let selectedCassetteYear = '';
 let cassetteCatalogLoading = true;
 let cassetteCatalogError = '';
 const pendingCassetteFavoriteKeys = new Set();
+let globalRankingPeriod = String(new Date().getFullYear());
+let globalRankingRequestId = 0;
 
 loadMusicArtCatalog().then((catalog) => {
   musicArtCatalog = catalog;
@@ -1356,7 +1364,7 @@ elements.queue.addEventListener('click', (event) => {
 
 function showThumbnailFallback(event) {
   const image = event.target;
-  if (!(image instanceof HTMLImageElement) || !image.parentElement?.matches('.queue-thumb, .ritmixel-playlist-thumb')) return;
+  if (!(image instanceof HTMLImageElement) || !image.parentElement?.matches('.queue-thumb, .ritmixel-playlist-thumb, .global-ranking-artwork')) return;
   image.parentElement.innerHTML = '<span aria-hidden="true">♫</span>';
 }
 elements.queue.addEventListener('error', showThumbnailFallback, true);
@@ -1618,6 +1626,73 @@ function closeRetrospectiveModal() {
   elements.retrospectiveNav.focus({ preventScroll: true });
 }
 
+function renderGlobalRanking(entries) {
+  if (!entries.length) {
+    elements.globalRankingList.innerHTML = '<li class="global-ranking-empty">Ainda não há reproduções agregadas para este período.</li>';
+    return;
+  }
+
+  const largestCount = Math.max(...entries.map((entry) => Number(entry.playCount) || 0), 1);
+  const numberFormat = new Intl.NumberFormat('pt-BR');
+  elements.globalRankingList.innerHTML = entries.map((entry, index) => {
+    const title = entry.title || 'Vídeo do YouTube';
+    const artist = entry.artist || 'Artista/canal não informado';
+    const count = Number(entry.playCount) || 0;
+    const fill = Math.max(5, Math.min(100, Math.round((count / largestCount) * 100)));
+    const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(entry.videoId)}/hqdefault.jpg`;
+    return `<li class="global-ranking-row" aria-label="${index + 1}ª posição, ${escapeHtml(title)}, ${numberFormat.format(count)} reproduções">
+      <span class="global-ranking-position" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+      <span class="global-ranking-artwork"><img class="global-ranking-thumb" src="${thumbnail}" alt="" loading="lazy" /></span>
+      <span class="global-ranking-copy"><strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong><small title="${escapeHtml(artist)}">${escapeHtml(artist)}</small><span class="global-ranking-bar" aria-hidden="true"><i style="width:${fill}%"></i></span></span>
+      <span class="global-ranking-count"><strong>${numberFormat.format(count)}</strong><small>reproduções</small></span>
+    </li>`;
+  }).join('');
+}
+
+async function refreshGlobalRanking() {
+  const requestId = ++globalRankingRequestId;
+  const selectedButtonValue = globalRankingPeriod === 'all-time' ? 'all-time' : 'current-year';
+  elements.globalRankingModal.querySelectorAll('[data-global-ranking-period]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.globalRankingPeriod === selectedButtonValue));
+  });
+  elements.globalRankingStatus.textContent = 'Carregando o Top 10…';
+  elements.globalRankingList.setAttribute('aria-busy', 'true');
+  elements.globalRankingList.innerHTML = '';
+
+  try {
+    const entries = await loadGlobalVideoRanking(globalRankingPeriod);
+    if (requestId !== globalRankingRequestId || elements.globalRankingModal.hidden) return;
+    renderGlobalRanking(entries);
+    elements.globalRankingStatus.textContent = entries.length
+      ? `${entries.length} ${entries.length === 1 ? 'vídeo no ranking' : 'vídeos no ranking'} · ${globalRankingPeriod === 'all-time' ? 'Todos os tempos' : 'Este ano'}`
+      : `O ranking de ${globalRankingPeriod === 'all-time' ? 'todos os tempos' : 'este ano'} ainda está começando.`;
+  } catch (error) {
+    if (requestId !== globalRankingRequestId || elements.globalRankingModal.hidden) return;
+    elements.globalRankingList.innerHTML = '<li class="global-ranking-empty">O ranking ainda não está disponível.</li>';
+    elements.globalRankingStatus.textContent = error.code === 'permission-denied'
+      ? 'A leitura pública depende da publicação das regras do Firestore e da ativação do backend.'
+      : 'Não foi possível carregar agora. Tente novamente mais tarde.';
+  } finally {
+    if (requestId === globalRankingRequestId) elements.globalRankingList.removeAttribute('aria-busy');
+  }
+}
+
+function openGlobalRankingModal() {
+  elements.globalRankingModal.hidden = false;
+  elements.globalRankingNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.globalRankingModalClose.focus();
+  void refreshGlobalRanking();
+}
+
+function closeGlobalRankingModal() {
+  elements.globalRankingModal.hidden = true;
+  elements.globalRankingNav.setAttribute('aria-expanded', 'false');
+  globalRankingRequestId += 1;
+  syncModalOpenState();
+  restoreNavigationFocus(elements.globalRankingNav);
+}
+
 function setMobileMenuOpen(isOpen, restoreFocus = false) {
   const wasOpen = elements.mobileMenuToggle.getAttribute('aria-expanded') === 'true';
   if (wasOpen === isOpen) return;
@@ -1637,7 +1712,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav');
+  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .global-ranking-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -1676,6 +1751,10 @@ elements.retrospectiveNav.addEventListener('click', (event) => {
   event.preventDefault();
   openRetrospectiveModal();
 });
+elements.globalRankingNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openGlobalRankingModal();
+});
 elements.friendsNav.addEventListener('click', (event) => {
   event.preventDefault();
   openFriendsModal();
@@ -1700,6 +1779,17 @@ elements.retrospectiveModalClose.addEventListener('click', closeRetrospectiveMod
 elements.retrospectiveModal.addEventListener('click', (event) => {
   if (event.target === elements.retrospectiveModal) closeRetrospectiveModal();
 });
+elements.globalRankingModalClose.addEventListener('click', closeGlobalRankingModal);
+elements.globalRankingModal.addEventListener('click', (event) => {
+  if (event.target === elements.globalRankingModal) closeGlobalRankingModal();
+  const periodButton = event.target.closest('[data-global-ranking-period]');
+  if (!periodButton) return;
+  globalRankingPeriod = periodButton.dataset.globalRankingPeriod === 'all-time'
+    ? 'all-time'
+    : String(new Date().getFullYear());
+  void refreshGlobalRanking();
+});
+elements.globalRankingList.addEventListener('error', showThumbnailFallback, true);
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
 });
@@ -1710,6 +1800,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();
   if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager();
   if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
+  if (event.key === 'Escape' && !elements.globalRankingModal.hidden) closeGlobalRankingModal();
 });
 
 document.addEventListener('keydown', (event) => {
