@@ -5,7 +5,7 @@ import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './qu
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadGlobalVideoRanking } from './firebase.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
-import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
+import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
@@ -150,6 +150,7 @@ let currentQueueId = null;
 let playerReady = false;
 let isSeeking = false;
 let signedInUser = null;
+let authStateSequence = 0;
 let profile = null;
 let profileLoadError = false;
 let isSavingFavoriteGenre = false;
@@ -1438,29 +1439,23 @@ elements.authAction.addEventListener('click', async () => {
     return;
   }
 
-  requestRitmixelConsent(() => {
-    elements.authAction.disabled = true;
-    elements.authLabel.textContent = 'Conectando…';
-    showAccountTransition('enter');
-    void (async () => {
-      try {
-        await signInWithGoogle();
-        try { await saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION); }
-        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showToast('Você entrou, mas o registro do aceite não foi salvo no servidor. Confira as regras Firestore.', true); }
-      } catch (error) {
-        const message = error.code === 'auth/unauthorized-domain'
-          ? 'Este domínio ainda não foi autorizado no Firebase Authentication.'
-          : error.code === 'auth/popup-blocked'
-            ? 'O navegador bloqueou a janela Google. Permita pop-ups e tente novamente.'
-            : error.message || 'Não foi possível conectar sua conta Google.';
-        showToast(message, true);
-        renderAuth();
-      } finally {
-        hideAccountTransition();
-        elements.authAction.disabled = false;
-      }
-    })();
-  });
+  elements.authAction.disabled = true;
+  elements.authLabel.textContent = 'Conectando…';
+  showAccountTransition('enter');
+  try {
+    await signInWithGoogle();
+  } catch (error) {
+    const message = error.code === 'auth/unauthorized-domain'
+      ? 'Este domínio ainda não foi autorizado no Firebase Authentication.'
+      : error.code === 'auth/popup-blocked'
+        ? 'O navegador bloqueou a janela Google. Permita pop-ups e tente novamente.'
+        : error.message || 'Não foi possível conectar sua conta Google.';
+    showToast(message, true);
+    renderAuth();
+  } finally {
+    hideAccountTransition();
+    elements.authAction.disabled = false;
+  }
 });
 
 elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
@@ -2029,7 +2024,27 @@ async function refreshRetrospective(year = Number(document.querySelector('#retro
 }
 document.querySelector('#retrospective-year')?.addEventListener('change', (event) => void refreshRetrospective(Number(event.target.value)));
 
+async function ensureCurrentLegalAcceptance(user, acceptance, sequence) {
+  if (hasCurrentLegalAcceptance(acceptance)) return true;
+  return new Promise((resolve) => {
+    requestRitmixelConsent(() => {
+      if (sequence !== authStateSequence || getCurrentUser()?.uid !== user.uid) {
+        resolve(false);
+        return;
+      }
+      void saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION)
+        .then(() => resolve(true))
+        .catch((error) => {
+          console.warn('Não foi possível salvar o novo aceite legal.', error);
+          showToast('Não foi possível registrar seu aceite. Confira as regras Firestore e tente novamente.', true);
+          resolve(false);
+        });
+    }, () => resolve(false));
+  });
+}
+
 watchAuth(async (user) => {
+  const sequence = ++authStateSequence;
   signedInUser = user;
   profile = null;
   retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
@@ -2051,6 +2066,14 @@ watchAuth(async (user) => {
   if (user) {
     try {
       const loadedProfile = await loadOrCreateProfile(user);
+      if (sequence !== authStateSequence || getCurrentUser()?.uid !== user.uid) return;
+      const legalAccepted = await ensureCurrentLegalAcceptance(user, loadedProfile.legalAcceptance, sequence);
+      if (sequence !== authStateSequence || getCurrentUser()?.uid !== user.uid) return;
+      if (!legalAccepted) {
+        showToast('Para continuar usando sua conta, aceite os Termos e a Política de Privacidade atuais.', true);
+        await signOutGoogle().catch((error) => console.warn('Não foi possível encerrar a sessão após recusa do aceite.', error));
+        return;
+      }
       if (getCurrentUser()?.uid === user.uid) {
         profile = loadedProfile;
         setRetrospectiveYearOptions(Object.keys(loadedProfile.listenSecondsByYear || {}));
@@ -2067,7 +2090,7 @@ watchAuth(async (user) => {
         renderProfile();
       }
     } catch (error) {
-      if (getCurrentUser()?.uid === user.uid) {
+      if (sequence === authStateSequence && getCurrentUser()?.uid === user.uid) {
         profileLoadError = true;
         elements.notificationList.innerHTML = '<p class="notification-empty">Não foi possível carregar o perfil. Confira as regras e o índice de autenticação do Firestore.</p>';
         elements.favoriteGenreStatus.textContent = error.code === 'permission-denied'
