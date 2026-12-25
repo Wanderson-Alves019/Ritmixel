@@ -66,13 +66,24 @@ const NOTIFICATIONS = 'notifications';
 
 export const DEFAULT_AVATAR = './assets/avatars/maguinho_roxo.png';
 export const AVATARS = [
-  { id: 'azul', url: './assets/avatars/maguinho_azul.png' },
-  { id: 'laranja', url: './assets/avatars/maguinho_laranja.png' },
+ { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
+  { id: 'vinho', url: './assets/avatars/maguinho_vinho.png' },
   { id: 'rosa', url: './assets/avatars/maguinho_rosa.png' },
   { id: 'roxo', url: DEFAULT_AVATAR },
+  { id: 'lavanda', url: './assets/avatars/maguinho_lavanda.png' },
+  { id: 'azulmarinho', url: './assets/avatars/maguinho_azul_marinho.png' },
+  { id: 'azul', url: './assets/avatars/maguinho_azul.png' },
+  { id: 'ciano', url: './assets/avatars/maguinho_ciano.png' },
+  { id: 'menta', url: './assets/avatars/maguinho_menta.png' },
   { id: 'verde', url: './assets/avatars/maguinho_verde.png' },
-  { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
-  { id: 'natal', url: './assets/avatars/maguinho_natal.png' },
+  { id: 'verdelimao', url: './assets/avatars/maguinho_verde_limao.png' },
+  { id: 'amarelo', url: './assets/avatars/maguinho_amarelo_dourado.png' },
+  { id: 'laranja', url: './assets/avatars/maguinho_laranja.png' },
+  { id: 'salmao', url: './assets/avatars/maguinho_salmao.png' },
+  { id: 'marrom', url: './assets/avatars/maguinho_marrom.png' },
+  { id: 'branco', url: './assets/avatars/maguinho_branco.png' },
+  { id: 'cinza', url: './assets/avatars/maguinho_cinza.png' },
+  { id: 'preto', url: "./assets/avatars/maguinho_preto.png"}
 ];
 
 export function getCurrentUser() { return auth.currentUser; }
