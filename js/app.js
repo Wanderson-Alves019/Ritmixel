@@ -1635,11 +1635,13 @@ function renderGlobalRanking(entries) {
     const count = Number(entry.playCount) || 0;
     const fill = Math.max(5, Math.min(100, Math.round((count / largestCount) * 100)));
     const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(entry.videoId)}/hqdefault.jpg`;
+    const videoId = escapeHtml(String(entry.videoId || ''));
+    const safeTitle = escapeHtml(title);
     return `<li class="global-ranking-row" aria-label="${index + 1}ª posição, ${escapeHtml(title)}, ${numberFormat.format(count)} reproduções">
       <span class="global-ranking-position" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
       <span class="global-ranking-artwork"><img class="global-ranking-thumb" src="${thumbnail}" alt="" loading="lazy" /></span>
       <span class="global-ranking-copy"><strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong><small title="${escapeHtml(artist)}">${escapeHtml(artist)}</small><span class="global-ranking-bar" aria-hidden="true"><i style="width:${fill}%"></i></span></span>
-      <span class="global-ranking-count"><strong>${numberFormat.format(count)}</strong><small>reproduções</small></span>
+      <span class="global-ranking-actions"><span class="global-ranking-count"><strong>${numberFormat.format(count)}</strong><small>reproduções</small></span><button class="global-ranking-add-button" type="button" data-global-ranking-add-video="${videoId}" aria-label="Adicionar ${safeTitle} à fila"><span aria-hidden="true">＋</span><span class="global-ranking-add-label">Fila</span></button></span>
     </li>`;
   }).join('');
 }
@@ -1783,6 +1785,17 @@ elements.globalRankingModal.addEventListener('click', (event) => {
     ? 'all-time'
     : String(new Date().getFullYear());
   void refreshGlobalRanking();
+});
+elements.globalRankingList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-global-ranking-add-video]');
+  if (!button) return;
+  const videoId = button.dataset.globalRankingAddVideo || '';
+  const link = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+  const parsed = parseYouTubeLink(link);
+  if (parsed && canAddDuplicateLink(queue, parsed) && !canAddQueueEntry(Boolean(getCurrentUser()), queue.length)) {
+    closeGlobalRankingModal();
+  }
+  addLink(link);
 });
 elements.globalRankingList.addEventListener('error', showThumbnailFallback, true);
 document.addEventListener('keydown', (event) => {
