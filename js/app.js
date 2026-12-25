@@ -1,7 +1,7 @@
 import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, loadNotifications, loadFriendProfiles, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
-import { canAddDuplicateLink, canAddQueueEntry, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
+import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { loadGlobalVideoRanking } from './firebase.js';
 import { loadBadgeCatalog, renderBadges } from './badges.js';
@@ -606,6 +606,7 @@ function renderQueue() {
 
   elements.queue.querySelectorAll('.queue-item').forEach((node) => node.remove());
   if (rows) elements.queue.insertAdjacentHTML('beforeend', rows);
+  syncGlobalRankingQueueButtons();
   renderProfile();
   renderFavoriteButton();
   renderCassetteModal();
@@ -1621,6 +1622,23 @@ function closeRetrospectiveModal() {
   elements.retrospectiveNav.focus({ preventScroll: true });
 }
 
+function syncGlobalRankingQueueButtons() {
+  elements.globalRankingList.querySelectorAll('[data-global-ranking-add-video]').forEach((button) => {
+    const videoId = button.dataset.globalRankingAddVideo || '';
+    const candidate = { kind: 'video', videoId };
+    const alreadyQueued = isLinkInQueue(queue, candidate);
+    const title = button.dataset.globalRankingTrackTitle || 'Este vídeo';
+    button.disabled = alreadyQueued;
+    button.setAttribute('aria-label', alreadyQueued ? `${title} já está na fila` : `Adicionar ${title} à fila`);
+    button.title = alreadyQueued ? 'Este vídeo já está na fila' : `Adicionar ${title} à fila`;
+    button.classList.toggle('is-queued', alreadyQueued);
+    const icon = button.querySelector('[data-ranking-add-icon]');
+    const label = button.querySelector('.global-ranking-add-label');
+    if (icon) icon.textContent = alreadyQueued ? '✓' : '＋';
+    if (label) label.textContent = alreadyQueued ? 'Na fila' : 'Fila';
+  });
+}
+
 function renderGlobalRanking(entries) {
   if (!entries.length) {
     elements.globalRankingList.innerHTML = '<li class="global-ranking-empty">Ainda não há reproduções agregadas para este período.</li>';
@@ -1641,9 +1659,10 @@ function renderGlobalRanking(entries) {
       <span class="global-ranking-position" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
       <span class="global-ranking-artwork"><img class="global-ranking-thumb" src="${thumbnail}" alt="" loading="lazy" /></span>
       <span class="global-ranking-copy"><strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong><small title="${escapeHtml(artist)}">${escapeHtml(artist)}</small><span class="global-ranking-bar" aria-hidden="true"><i style="width:${fill}%"></i></span></span>
-      <span class="global-ranking-actions"><span class="global-ranking-count"><strong>${numberFormat.format(count)}</strong><small>reproduções</small></span><button class="global-ranking-add-button" type="button" data-global-ranking-add-video="${videoId}" aria-label="Adicionar ${safeTitle} à fila"><span aria-hidden="true">＋</span><span class="global-ranking-add-label">Fila</span></button></span>
+      <span class="global-ranking-actions"><span class="global-ranking-count"><strong>${numberFormat.format(count)}</strong><small>reproduções</small></span><button class="global-ranking-add-button" type="button" data-global-ranking-add-video="${videoId}" data-global-ranking-track-title="${safeTitle}"><span data-ranking-add-icon aria-hidden="true">＋</span><span class="global-ranking-add-label">Fila</span></button></span>
     </li>`;
   }).join('');
+  syncGlobalRankingQueueButtons();
 }
 
 async function refreshGlobalRanking() {
