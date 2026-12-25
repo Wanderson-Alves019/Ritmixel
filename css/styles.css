@@ -201,7 +201,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 
 @keyframes pulse { 50% { box-shadow: 0 0 15px rgba(140, 230, 192, .95); } }
 @keyframes equalize { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
-@media (min-width: 1500px) { .app-shell { width: min(1336px, calc(100% - 120px)); } }
 @media (max-width: 950px) {
   .app-shell { width: min(100% - 42px, 760px); }
   .listen-layout { grid-template-columns: minmax(0, 1fr) minmax(220px, .67fr); gap: 13px; }
@@ -958,7 +957,7 @@ body.modal-open { overflow: hidden; }
 .ritmixel-playlist-track button { width: 44px; height: 44px; }
 
 @media (min-width: 1200px) {
-  .app-shell { width: min(1440px, calc(100% - 96px)); }
+  .app-shell { width: calc(100% - clamp(64px, 6vw, 160px)); }
   .player-panel { padding: 28px 32px 20px; }
   .queue-panel { padding: 24px 30px 17px; }
   .queue-item { grid-template-columns: 34px 88px minmax(0, 1fr) auto 48px; min-height: 88px; }
