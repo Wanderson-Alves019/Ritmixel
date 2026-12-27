@@ -50,7 +50,7 @@ const firebaseConfig = {
 const FAVORITE_GENRES = new Set([
   '', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro',
 ]);
-const PROFILE_BADGES = new Set(['ouvinte', 'artista', 'staff']);
+const PROFILE_BADGES = new Set(['ouvinte', 'artista', 'staff', 'vip']);
 const RITMIXEL_ID_PATTERN = /^RIT-[2-9A-HJ-NP-Z]{6}$/;
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
