@@ -16,6 +16,7 @@ import {
   getFirestore,
   limit,
   increment,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -855,4 +856,233 @@ export async function removeSavedRitmixelPlaylist(saveId) {
   if (!user) throw new Error('Entre com Google para remover playlists salvas.');
   const ownerId = await getMyRitmixelId(user);
   await deleteDoc(savedPlaylistDoc(ownerId, saveId));
+}
+
+function createSubscriptionScope(onError) {
+  let active = true;
+  const stops = new Set();
+  return {
+    get active() { return active; },
+    track(stop) {
+      if (!active) { stop(); return () => {}; }
+      stops.add(stop);
+      return () => {
+        if (stops.delete(stop)) stop();
+      };
+    },
+    fail(error) {
+      if (active && typeof onError === 'function') onError(error);
+    },
+    unsubscribe() {
+      if (!active) return;
+      active = false;
+      for (const stop of stops) stop();
+      stops.clear();
+    },
+  };
+}
+
+function validSubscriptionId(id) {
+  if (typeof id !== 'string' || !RITMIXEL_ID_PATTERN.test(id)) throw new Error('ID Ritmixel inválido.');
+}
+
+function comparePlaylistNames(a, b) {
+  return a.playlistId === 'favorites' ? -1 : b.playlistId === 'favorites' ? 1 : a.title.localeCompare(b.title, 'pt-BR');
+}
+
+function compareSavedPlaylistNames(a, b) {
+  return a.title.localeCompare(b.title, 'pt-BR');
+}
+
+export function subscribeToOwnProfile(ritmixelId, user, onNext, onError) {
+  validSubscriptionId(ritmixelId);
+  if (!user) throw new Error('Entre com Google para acessar seu perfil.');
+  const scope = createSubscriptionScope(onError);
+  scope.track(onSnapshot(userDoc(ritmixelId), (snapshot) => {
+    if (!scope.active) return;
+    if (!snapshot.exists()) { onNext(null); return; }
+    const data = snapshot.data();
+    onNext({
+      ...serializeProfile(data, user, ritmixelId),
+      legalAcceptance: {
+        termsVersion: typeof data.termsVersion === 'string' ? data.termsVersion : '',
+        privacyVersion: typeof data.privacyVersion === 'string' ? data.privacyVersion : '',
+        legalAcceptedAt: data.legalAcceptedAt || null,
+      },
+    });
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
+}
+
+export function subscribeToPublicProfile(ritmixelId, onNext, onError) {
+  if (!getCurrentUser()) throw new Error('Entre com Google para pesquisar perfis.');
+  const id = String(ritmixelId || '').trim().toUpperCase();
+  validSubscriptionId(id);
+  const scope = createSubscriptionScope(onError);
+  scope.track(onSnapshot(userDoc(id), (snapshot) => {
+    if (!scope.active) return;
+    onNext(snapshot.exists() ? { ...snapshot.data(), ritmixelId: id } : null);
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
+}
+
+export function subscribeToFriendProfiles(ownerId, onNext, onError) {
+  validSubscriptionId(ownerId);
+  const scope = createSubscriptionScope(onError);
+  const friendStops = new Map();
+  const friendProfiles = new Map();
+  let friendIds = [];
+  const publish = () => {
+    if (scope.active) onNext(friendIds.map((id) => friendProfiles.get(id)).filter(Boolean));
+  };
+  scope.track(onSnapshot(userDoc(ownerId), (snapshot) => {
+    if (!scope.active) return;
+    const rawIds = snapshot.exists() && Array.isArray(snapshot.data().friends) ? snapshot.data().friends : [];
+    friendIds = [...new Set(rawIds.filter((id) => typeof id === 'string' && RITMIXEL_ID_PATTERN.test(id)))];
+    for (const [id, stop] of friendStops) {
+      if (!friendIds.includes(id)) {
+        stop();
+        friendStops.delete(id);
+        friendProfiles.delete(id);
+      }
+    }
+    for (const id of friendIds) {
+      if (friendStops.has(id)) continue;
+      const listener = { stop: () => {} };
+      friendStops.set(id, listener);
+      listener.stop = scope.track(onSnapshot(userDoc(id), (friendSnapshot) => {
+        if (!scope.active || friendStops.get(id) !== listener) return;
+        friendProfiles.set(id, friendSnapshot.exists() ? { ...friendSnapshot.data(), ritmixelId: id } : null);
+        publish();
+      }, (error) => {
+        if (friendStops.get(id) === listener) scope.fail(error);
+      }));
+    }
+    publish();
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
+}
+
+export function subscribeToNotifications(ownerId, onNext, onError) {
+  validSubscriptionId(ownerId);
+  const scope = createSubscriptionScope(onError);
+  scope.track(onSnapshot(query(collection(db, NOTIFICATIONS), where('recipientId', '==', ownerId)), (snapshot) => {
+    if (!scope.active) return;
+    onNext(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
+}
+
+export function subscribeToRitmixelPlaylists(ownerId, onNext, onError) {
+  validSubscriptionId(ownerId);
+  const scope = createSubscriptionScope(onError);
+  (async () => {
+    try {
+      const user = getCurrentUser();
+      if (!user) throw new Error('Entre com Google para ver playlists Ritmixel.');
+      const myId = await getMyRitmixelId(user);
+      if (!scope.active) return;
+      if (ownerId === myId) await ensureFavoritesPlaylist(ownerId);
+      if (!scope.active) return;
+      const ref = playlistCollection(ownerId);
+      const source = ownerId === myId ? ref : query(ref, where('visibility', '==', 'public'));
+      scope.track(onSnapshot(source, (snapshot) => {
+        if (!scope.active) return;
+        onNext(snapshot.docs.map(playlistFromSnapshot).sort(comparePlaylistNames));
+      }, (error) => scope.fail(error)));
+    } catch (error) { scope.fail(error); }
+  })();
+  return scope.unsubscribe;
+}
+
+export function subscribeToSavedRitmixelPlaylists(viewerId, onNext, onError) {
+  const scope = createSubscriptionScope(onError);
+  const sourceListeners = new Map();
+  let saveDocuments = [];
+  const publish = () => {
+    if (!scope.active) return;
+    const saved = [];
+    for (const entry of saveDocuments) {
+      const key = JSON.stringify([entry.sourceOwnerId, entry.sourcePlaylistId]);
+      const source = sourceListeners.get(key)?.playlist;
+      if (source) saved.push({ ...source, saveId: entry.saveId, saved: true });
+    }
+    onNext(saved.sort(compareSavedPlaylistNames));
+  };
+  (async () => {
+    try {
+      const user = getCurrentUser();
+      if (!user) throw new Error('Entre com Google para ver playlists salvas.');
+      const myId = await getMyRitmixelId(user);
+      const targetId = viewerId || myId;
+      validSubscriptionId(targetId);
+      if (!scope.active) return;
+      const ref = savedPlaylistCollection(targetId);
+      const savedQuery = targetId === myId ? ref : query(ref, where('visibility', '==', 'public'));
+      scope.track(onSnapshot(savedQuery, (snapshot) => {
+        if (!scope.active) return;
+        saveDocuments = snapshot.docs.flatMap((savedSnapshot) => {
+          const data = savedSnapshot.data();
+          if (!RITMIXEL_ID_PATTERN.test(data.sourceOwnerId || '') || !isPlaylistId(data.sourcePlaylistId)) return [];
+          return [{ saveId: savedSnapshot.id, sourceOwnerId: data.sourceOwnerId, sourcePlaylistId: data.sourcePlaylistId }];
+        });
+        const desired = new Map();
+        for (const entry of saveDocuments) {
+          const key = JSON.stringify([entry.sourceOwnerId, entry.sourcePlaylistId]);
+          if (!desired.has(key)) desired.set(key, entry);
+        }
+        for (const [key, listener] of sourceListeners) {
+          if (!desired.has(key)) {
+            listener.stop();
+            sourceListeners.delete(key);
+          }
+        }
+        for (const [key, entry] of desired) {
+          if (sourceListeners.has(key)) continue;
+          const listener = { playlist: null, stop: () => {} };
+          sourceListeners.set(key, listener);
+          listener.stop = scope.track(onSnapshot(playlistDoc(entry.sourceOwnerId, entry.sourcePlaylistId), (sourceSnapshot) => {
+            if (!scope.active || sourceListeners.get(key) !== listener) return;
+            listener.playlist = sourceSnapshot.exists() && sourceSnapshot.data().visibility === 'public'
+              ? playlistFromSnapshot(sourceSnapshot)
+              : null;
+            publish();
+          }, (error) => {
+            if (sourceListeners.get(key) !== listener) return;
+            listener.playlist = null;
+            scope.fail(error);
+            publish();
+          }));
+        }
+        publish();
+      }, (error) => scope.fail(error)));
+    } catch (error) { scope.fail(error); }
+  })();
+  return scope.unsubscribe;
+}
+
+export function subscribeToGlobalVideoRanking(period = 'all-time', onNext, onError) {
+  const selectedPeriod = period === 'all-time' ? 'all-time' : String(period);
+  if (selectedPeriod !== 'all-time' && !/^20\d{2}$/.test(selectedPeriod)) throw new Error('Período do ranking inválido.');
+  const scope = createSubscriptionScope(onError);
+  const rankingCollection = collection(db, 'globalVideoRankings', selectedPeriod, 'videos');
+  scope.track(onSnapshot(query(rankingCollection, orderBy('playCount', 'desc'), limit(10)), (snapshot) => {
+    if (!scope.active) return;
+    const ranking = snapshot.docs.map((item) => {
+      const data = item.data();
+      const videoId = item.id;
+      if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
+      const playCount = Math.max(0, Math.floor(Number(data.playCount) || 0));
+      if (!playCount) return null;
+      return {
+        videoId,
+        title: typeof data.title === 'string' ? data.title.slice(0, 160) : 'Vídeo do YouTube',
+        artist: typeof data.artist === 'string' ? data.artist.slice(0, 120) : '',
+        playCount,
+      };
+    }).filter(Boolean);
+    onNext(ranking);
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
 }
