@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -73,6 +73,7 @@ const elements = {
   profileSearchForm: $('#profile-search-form'),
   searchUserId: $('#search-user-id'),
   friendList: $('#friend-list'),
+  friendSuggestions: $('#friend-suggestions'),
   socialStatus: $('#social-status'),
   globalRankingNav: $('.global-ranking-nav'),
   friendsNav: $('.friends-nav'),
@@ -208,6 +209,11 @@ let activePublicProfileSavedPlaylists = [];
 let activePublicProfileReturnToFriends = false;
 let ownProfileUnsubscribe = null;
 let friendProfilesUnsubscribe = null;
+let friendSuggestions = [];
+let friendSuggestionsLoading = false;
+let friendSuggestionsError = '';
+let friendSuggestionsRequestId = 0;
+let friendSuggestionsFriendKey = '';
 let notificationsUnsubscribe = null;
 let ownedPlaylistsUnsubscribe = null;
 let savedPlaylistsUnsubscribe = null;
@@ -501,6 +507,53 @@ function renderFriendProfiles() {
   }).join('') || '<p>Ainda não tem amizades aceitas.</p>';
 }
 
+function renderFriendSuggestions() {
+  if (!elements.friendSuggestions) return;
+  if (!profile) {
+    elements.friendSuggestions.hidden = true;
+    return;
+  }
+  elements.friendSuggestions.hidden = false;
+  if (friendSuggestionsLoading) {
+    elements.friendSuggestions.innerHTML = '<p class="friend-suggestions-empty">Procurando conexões para você…</p>';
+    return;
+  }
+  if (friendSuggestionsError) {
+    elements.friendSuggestions.innerHTML = '<p class="friend-suggestions-empty">Não foi possível carregar sugestões agora.</p>';
+    return;
+  }
+  if (!friendProfilesLoaded || !friendProfiles.length) {
+    elements.friendSuggestions.innerHTML = '<p class="friend-suggestions-empty">Adicione amigos para descobrir novas conexões.</p>';
+    return;
+  }
+  elements.friendSuggestions.innerHTML = friendSuggestions.map((suggestion) => {
+    const mutualLabel = `${suggestion.mutualCount} ${suggestion.mutualCount === 1 ? 'amigo em comum' : 'amigos em comum'}`;
+    const mutualNames = suggestion.mutualFriends?.join(', ') || 'Sua rede Ritmixel';
+    return `<article class="friend-suggestion-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(suggestion.ritmixelId || '')}"><img src="${escapeHtml(suggestion.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(suggestion.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(suggestion.ritmixelId || '')}</code><small>${escapeHtml(mutualLabel)} · ${escapeHtml(mutualNames)}</small></span></button><button class="friend-suggestion-add" type="button" data-add-suggestion="${escapeHtml(suggestion.ritmixelId || '')}">Adicionar</button></article>`;
+  }).join('') || '<p class="friend-suggestions-empty">Nenhuma sugestão nova por enquanto.</p>';
+}
+
+async function refreshFriendSuggestions(ownerId) {
+  const requestId = ++friendSuggestionsRequestId;
+  friendSuggestionsLoading = true;
+  friendSuggestionsError = '';
+  renderFriendSuggestions();
+  try {
+    const suggestions = await loadFriendSuggestions(ownerId, friendProfiles);
+    if (requestId !== friendSuggestionsRequestId || getCurrentUser()?.uid !== signedInUser?.uid) return;
+    friendSuggestions = suggestions;
+  } catch (error) {
+    if (requestId !== friendSuggestionsRequestId) return;
+    friendSuggestions = [];
+    friendSuggestionsError = error.message || 'Não foi possível carregar sugestões.';
+  } finally {
+    if (requestId === friendSuggestionsRequestId) {
+      friendSuggestionsLoading = false;
+      renderFriendSuggestions();
+    }
+  }
+}
+
 function profileDateLabel(value) {
   const date = profileDate(value);
   return date ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(date) : 'Não informado';
@@ -723,6 +776,7 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
   };
 
   renderFriendProfiles();
+  renderFriendSuggestions();
   renderNotifications();
 
   ownProfileUnsubscribe = subscribeToOwnProfile(ownerId, user, (nextProfile) => {
@@ -754,10 +808,17 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
     friendProfilesLoaded = true;
     friendProfilesError = false;
     renderFriendProfiles();
+    const suggestionSourceKey = friends.map((friend) => friend.ritmixelId).sort().join('|');
+    if (suggestionSourceKey !== friendSuggestionsFriendKey) {
+      friendSuggestionsFriendKey = suggestionSourceKey;
+      void refreshFriendSuggestions(ownerId);
+    }
   }, onError('Não foi possível acompanhar amigos em tempo real.', () => {
     friendProfilesError = true;
     friendProfilesLoaded = true;
     renderFriendProfiles();
+    friendSuggestionsError = 'Não foi possível acompanhar seus amigos.';
+    renderFriendSuggestions();
   }));
 
   notificationsUnsubscribe = subscribeToNotifications(ownerId, (items) => {
@@ -1823,6 +1884,28 @@ elements.friendList.addEventListener('click', (event) => {
   void showProfileByShortId(button.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
 });
 
+elements.friendSuggestions?.addEventListener('click', async (event) => {
+  const addButton = event.target.closest('[data-add-suggestion]');
+  if (addButton) {
+    addButton.disabled = true;
+    try {
+      const found = await sendFriendRequest(addButton.dataset.addSuggestion);
+      friendSuggestions = friendSuggestions.filter((suggestion) => suggestion.ritmixelId !== addButton.dataset.addSuggestion);
+      renderFriendSuggestions();
+      elements.socialStatus.textContent = `Solicitação enviada para ${found.displayName || 'esse perfil'}.`;
+      showToast('Solicitação de amizade enviada.');
+    } catch (error) {
+      addButton.disabled = false;
+      elements.socialStatus.textContent = error.message || 'Não foi possível enviar a solicitação.';
+    }
+    return;
+  }
+  const profileButton = event.target.closest('[data-view-profile]');
+  if (profileButton?.dataset.viewProfile) {
+    void showProfileByShortId(profileButton.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
+  }
+});
+
 elements.notificationList.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-answer-request]');
   if (!button) return;
@@ -2444,6 +2527,11 @@ watchAuth(async (user) => {
   friendProfiles = [];
   friendProfilesLoaded = false;
   friendProfilesError = false;
+  friendSuggestionsRequestId += 1;
+  friendSuggestions = [];
+  friendSuggestionsLoading = false;
+  friendSuggestionsError = '';
+  friendSuggestionsFriendKey = '';
   notifications = [];
   notificationsLoaded = false;
   notificationsError = '';
@@ -2451,6 +2539,7 @@ watchAuth(async (user) => {
   favoriteItemKeys = new Set();
   favoriteItemsLoaded = false;
   elements.friendList.innerHTML = '';
+  if (elements.friendSuggestions) elements.friendSuggestions.innerHTML = '';
   elements.notificationCount.hidden = true;
   elements.favoriteGenreStatus.textContent = '';
   if (user) elements.queueLoginNotice.hidden = true;
