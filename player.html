@@ -182,7 +182,7 @@
             <div>
               <span class="section-kicker">SEU ESPAÇO NO RITMIXEL</span>
               <h2 id="profile-title">Meu perfil</h2>
-              <p>Veja seus dados de conta e escolha uma preferência musical.</p>
+              <p>Veja seus dados, o que você está ouvindo agora e suas preferências musicais.</p>
             </div>
             <div class="profile-heading-actions">
               <div class="profile-account-slot" id="profile-account-slot"></div>
@@ -209,6 +209,11 @@
               <div><dt>Vídeos / playlists</dt><dd><span id="profile-video-count">0</span> / <span id="profile-playlist-count">0</span></dd></div>
             </dl>
           </div>
+
+          <section class="listening-card profile-now-playing" id="profile-now-playing" hidden aria-live="polite" aria-label="Música que você está ouvindo">
+            <div class="listening-card-heading"><div class="listening-title-group"><span class="listening-icon">♫</span><div><span class="section-kicker">SUA FREQUÊNCIA</span><h3>Ouvindo agora</h3></div></div><span class="listening-live-indicator"><i class="listening-dot is-active"></i> AO VIVO</span></div>
+            <div class="profile-now-playing-track" id="profile-now-playing-track"></div>
+          </section>
 
           <section class="profile-badges-section" aria-labelledby="profile-badges-title">
             <div><h3 id="profile-badges-title">Insígnias</h3><p>Marcas da sua jornada no Ritmixel.</p></div>
