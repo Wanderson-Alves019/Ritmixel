@@ -473,6 +473,13 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .listening-stat > span { color: #8d95b0; font-size: 9px; }
 .listening-stat strong { color: #f6f2ff; font: 600 20px/1 var(--font-heading); letter-spacing: -.04em; }
 .listening-stat-total strong { color: #c7b5ff; }
+.profile-now-playing { margin-top: 15px; }
+.profile-now-playing-track { display: grid; grid-template-columns: 52px minmax(0,1fr); align-items: center; gap: 11px; }
+.profile-now-playing-track > img, .profile-now-playing-track > .friend-note { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 12px; background: #24183d; color: #d59aff; object-fit: cover; font-size: 20px; }
+.profile-now-playing-track > div { display: grid; min-width: 0; gap: 5px; }
+.profile-now-playing-track strong, .profile-now-playing-track small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-now-playing-track strong { color: #f6f2ff; font: 600 15px/1.2 var(--font-heading); }
+.profile-now-playing-track small { color: #979fba; font-size: 11px; }
 @media (max-width: 760px) { .profile-tools { grid-template-columns: 1fr; } }
 
 .notification-modal { position: relative; width: min(100%, 560px); max-height: min(84vh, 720px); overflow: auto; padding: 28px; }
@@ -1931,4 +1938,37 @@ body.modal-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vip-header-link, .vip-back-link { transition: none; }
+}
+
+
+/* Agora ouvindo: presença musical compartilhada entre amigos e perfis. */
+.friend-row { display: grid; gap: 8px; padding: 10px; }
+.friend-row-main { display: flex; align-items: center; gap: 9px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.friend-row-main span { display: grid; min-width: 0; gap: 3px; }
+.friend-now-playing { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; padding: 7px; border: 1px solid rgba(177,170,221,.1); border-radius: 9px; background: rgba(8,12,27,.35); }
+.friend-now-playing > img, .friend-note { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; background: #24183d; color: #d59aff; object-fit: cover; font-size: 15px; }
+.friend-now-playing > span:not(.friend-note) { display: grid; min-width: 0; gap: 2px; }
+.friend-now-playing small { color: #83e8bd; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
+.friend-now-playing strong, .friend-now-playing em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friend-now-playing strong { color: #eeeaff; font-size: 10px; }
+.friend-now-playing em { color: #8e96b2; font-size: 9px; font-style: normal; }
+.friend-now-playing[data-playing="false"] small { color: #858ca7; }
+.friend-queue-button, .public-now-playing-track button { min-height: 30px; padding: 0 8px; border: 1px solid rgba(244,142,255,.2); border-radius: 8px; background: rgba(219,0,201,.14); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
+.public-now-playing { padding: 14px; border: 1px solid rgba(99,230,166,.18); border-radius: 13px; background: linear-gradient(120deg, rgba(99,230,166,.08), rgba(219,0,201,.07)); }
+.public-now-playing-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.public-now-playing-heading h3 { margin: 0; }
+.public-now-playing-heading > span { color: #83e8bd; font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.public-now-playing-heading i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #63e6a6; box-shadow: 0 0 8px #63e6a6; }
+.public-now-playing-track { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: 10px; margin-top: 9px; }
+.public-now-playing-track > img, .public-now-playing-track > .friend-note { width: 42px; height: 42px; border-radius: 10px; }
+.public-now-playing-track > div { display: grid; min-width: 0; gap: 4px; }
+.public-now-playing-track strong, .public-now-playing-track small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-now-playing-track strong { color: #f4efff; font-size: 11px; }
+.public-now-playing-track small { color: #969db7; font-size: 10px; }
+.now-playing-empty { margin: 9px 0 0; color: #9299b2; font-size: 11px; }
+@media (max-width: 520px) {
+  .friend-now-playing { grid-template-columns: 30px minmax(0,1fr); }
+  .friend-queue-button { grid-column: 2; justify-self: start; }
+  .public-now-playing-track { grid-template-columns: 42px minmax(0,1fr); }
+  .public-now-playing-track button { grid-column: 2; justify-self: start; }
 }
