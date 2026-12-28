@@ -178,6 +178,7 @@ let idleArtworkVisible = true;
 let lastArtistTrackKey = '';
 let currentListeningPublishedKey = '';
 let currentListeningPublishTimer = 0;
+let currentListeningWriteChain = Promise.resolve();
 let artistVisualTimer;
 let playerBackdropVideoId = '';
 let playerBackdropRequest = 0;
@@ -472,6 +473,7 @@ function applySavedListeningInterval(interval) {
 }
 
 async function stopListening() {
+  clearCurrentListening();
   if (!listeningStartedAt) return;
   const now = Date.now();
   const seconds = Math.floor((now - listeningLastSyncAt) / 1000);
@@ -789,6 +791,8 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
     }
     profile = nextProfile;
     profileLoadError = false;
+    const localPlayerState = getPlayer()?.getPlayerState?.();
+    if (nextProfile.currentListening && localPlayerState !== YT_STATE.PLAYING) clearCurrentListening(true);
     setRetrospectiveYearOptions(Object.keys(profile.listenSecondsByYear || {}));
     renderProfile();
     if (elements.retrospectiveModal && !elements.retrospectiveModal.hidden) {
@@ -1400,6 +1404,10 @@ function setPlayerBackdrop(videoId = '') {
 }
 
 function publishCurrentListening(entry, videoData = {}, isPlaying = true) {
+  if (!isPlaying) {
+    clearCurrentListening();
+    return;
+  }
   if (!signedInUser || !profile || !entry) return;
   const title = videoData.title || entry.title || 'Faixa do YouTube';
   const artist = videoData.author || entry.artist || '';
@@ -1410,8 +1418,23 @@ function publishCurrentListening(entry, videoData = {}, isPlaying = true) {
   currentListeningPublishedKey = key;
   window.clearTimeout(currentListeningPublishTimer);
   currentListeningPublishTimer = window.setTimeout(() => {
-    void updateCurrentListening(isPlaying ? { kind: entry.kind, source, title, artist, videoId, thumbnail: entry.thumbnail || (videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : '') } : null)
-      .catch((error) => console.warn('Não foi possível atualizar o agora ouvindo.', error));
+    enqueueCurrentListeningUpdate({ kind: entry.kind, source, title, artist, videoId, thumbnail: entry.thumbnail || (videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : '') });
+  }, 80);
+}
+
+function enqueueCurrentListeningUpdate(value) {
+  currentListeningWriteChain = currentListeningWriteChain
+    .catch(() => {})
+    .then(() => updateCurrentListening(value))
+    .catch((error) => console.warn('Não foi possível atualizar o agora ouvindo.', error));
+}
+
+function clearCurrentListening(force = false) {
+  if (!signedInUser || !profile || (!force && currentListeningPublishedKey === 'idle')) return;
+  currentListeningPublishedKey = 'idle';
+  window.clearTimeout(currentListeningPublishTimer);
+  currentListeningPublishTimer = window.setTimeout(() => {
+    enqueueCurrentListeningUpdate(null);
   }, 80);
 }
 
@@ -1487,7 +1510,7 @@ async function ensurePlayer() {
       }
       const videoMatchesQueue = entry.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
       if (!videoMatchesQueue) {
-        if (state === YT_STATE.PLAYING) void stopListening();
+        void stopListening();
         return;
       }
       if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) {
@@ -1526,6 +1549,7 @@ async function ensurePlayer() {
       else if (!activeEntry()) setPlayerStatus('PRONTO PARA SINTONIZAR');
     },
     onError(code) {
+      void stopListening();
       const messages = {
         2: 'Esse link do YouTube parece inválido.',
         5: 'O vídeo não pôde ser reproduzido neste player.',
