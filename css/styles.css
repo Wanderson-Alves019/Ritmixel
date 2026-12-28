@@ -469,12 +469,12 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .friend-suggestions-note { color: #9b91bd; font-size: 8px; }
 .friend-suggestions-list { display: grid; gap: 5px; }
 .friend-suggestions-empty { margin: 0; color: #9299b2; font-size: 10px; line-height: 1.45; }
-.friend-suggestion-row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 7px; border: 1px solid rgba(177,170,221,.1); border-radius: 9px; background: rgba(8,12,27,.34); }
+.friend-suggestion-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px; border: 1px solid rgba(177,170,221,.1); border-radius: 10px; background: rgba(8,12,27,.34); }
 .friend-suggestion-row .friend-row-main { width: auto; min-width: 0; flex: 1 1 auto; }
-.friend-suggestion-row .friend-row-main img { width: 30px; height: 30px; flex-basis: 30px; border-radius: 9px; }
+.friend-suggestion-row .friend-row-main img { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
 .friend-suggestion-row .friend-row-main span { gap: 2px; }
-.friend-suggestion-row .friend-row-main small { overflow: hidden; color: #9d91bf; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-.friend-suggestion-add { min-height: 27px; flex: 0 0 auto; padding: 0 8px; border: 1px solid rgba(244,142,255,.24); border-radius: 7px; background: rgba(219,0,201,.16); color: #eee9ff; font-size: 8px; font-weight: 700; cursor: pointer; }
+.friend-suggestion-row .friend-row-main small { overflow: hidden; color: #9d91bf; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.friend-suggestion-add { min-height: 30px; flex: 0 0 auto; padding: 0 9px; border: 1px solid rgba(244,142,255,.24); border-radius: 8px; background: rgba(219,0,201,.16); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
 .friend-suggestion-add:hover:not(:disabled) { border-color: rgba(244,142,255,.55); background: rgba(219,0,201,.26); }
 .friend-suggestion-add:disabled { opacity: .6; cursor: wait; }
 .tool-status { min-height: 14px; margin: 8px 0 0 !important; color: #b5a6ed !important; font-size: 10px !important; }
@@ -1989,8 +1989,7 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 520px) {
   .friend-suggestions-heading { align-items: start; flex-direction: column; gap: 3px; }
   .friend-suggestion-row { align-items: flex-start; }
-  .friend-suggestion-row .friend-row-main img { width: 28px; height: 28px; flex-basis: 28px; }
-  .friend-suggestion-add { min-height: 26px; margin-left: auto; padding-inline: 7px; font-size: 8px; }
+  .friend-suggestion-add { min-height: 30px; margin-left: auto; padding-inline: 8px; font-size: 9px; }
   .friend-now-playing { grid-template-columns: 30px minmax(0,1fr); }
   .friend-queue-button { grid-column: 2; justify-self: start; }
   .public-now-playing-track { grid-template-columns: 42px minmax(0,1fr); }
