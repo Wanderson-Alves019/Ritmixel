@@ -189,6 +189,10 @@ let savedPlaylistsError = '';
 let selectedRitmixelPlaylistId = 'favorites';
 let favoriteItemKeys = new Set();
 let favoriteItemsLoaded = false;
+let globalTopVideoIds = new Set();
+let annualTopVideoIds = new Set();
+let queueGlobalRankingUnsubscribe = null;
+let queueAnnualRankingUnsubscribe = null;
 let cassetteCatalog = {};
 let selectedCassetteYear = '';
 let cassetteCatalogLoading = true;
@@ -809,15 +813,26 @@ function renderQueue() {
   const rows = queue.map((entry, index) => {
     const active = entry.queueId === currentQueueId;
     const isFavorited = favoriteItemsLoaded && favoriteItemKeys.has(youtubeItemKey(entry.source));
+    const parsedEntry = entry.kind === 'video' ? parseYouTubeLink(entry.source || '') : null;
+    const videoId = parsedEntry?.kind === 'video' ? parsedEntry.videoId : '';
+    const isGlobalTop10 = Boolean(videoId && globalTopVideoIds.has(videoId));
+    const isAnnualTop10 = Boolean(videoId && annualTopVideoIds.has(videoId));
+    const top10Label = isGlobalTop10 && isAnnualTop10
+      ? ' — Top 10 global e anual'
+      : isGlobalTop10
+        ? ' — Top 10 global'
+        : isAnnualTop10
+          ? ' — Top 10 anual'
+          : '';
     const title = entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
     const subtitle = entry.kind === 'playlist' ? `Playlist externa${entry.artist ? ` · ${entry.artist}` : ''}` : (entry.artist || 'Buscando canal…');
     const thumbnail = entry.thumbnail
       ? `<img src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy" />`
       : '<span aria-hidden="true">♫</span>';
-    return `<div class="queue-item${active ? ' is-current' : ''}${isFavorited ? ' is-favorited' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
+    return `<div class="queue-item${active ? ' is-current' : ''}${isFavorited ? ' is-favorited' : ''}${isGlobalTop10 ? ' is-top10-global' : ''}${isAnnualTop10 ? ' is-top10-annual' : ''}" data-queue-id="${escapeHtml(entry.queueId)}">
       <span class="queue-position">${String(index + 1).padStart(2, '0')}</span>
       <span class="queue-thumb">${thumbnail}</span>
-      <button class="queue-track" type="button" data-action="play-entry" aria-current="${active ? 'true' : 'false'}" aria-label="${active ? 'Tocando agora: ' : 'Tocar '}${escapeHtml(title)}${isFavorited ? ' — está nos Favoritos' : ''}">
+      <button class="queue-track" type="button" data-action="play-entry" aria-current="${active ? 'true' : 'false'}" aria-label="${active ? 'Tocando agora: ' : 'Tocar '}${escapeHtml(title)}${isFavorited ? ' — está nos Favoritos' : ''}${top10Label}">
         <strong>${escapeHtml(title)}${isFavorited ? '<span class="queue-favorite-indicator" title="Está nos seus Favoritos" aria-hidden="true">♥</span>' : ''}</strong><small>${escapeHtml(subtitle)}</small>
       </button>
       ${active ? '<span class="queue-now">TOCANDO</span>' : '<span class="queue-spacer" aria-hidden="true"></span>'}
@@ -1907,6 +1922,25 @@ function closeRetrospectiveModal() {
   elements.retrospectiveNav.focus({ preventScroll: true });
 }
 
+function updateQueueRankingIds(entries, period) {
+  const ids = new Set(entries.map((entry) => String(entry.videoId || '')).filter(Boolean));
+  if (period === 'all-time') globalTopVideoIds = ids;
+  else annualTopVideoIds = ids;
+  renderQueue();
+}
+
+function startQueueRankingRealtimeSubscriptions() {
+  const annualPeriod = String(new Date().getFullYear());
+  stopRealtimeSubscription(queueGlobalRankingUnsubscribe);
+  stopRealtimeSubscription(queueAnnualRankingUnsubscribe);
+  queueGlobalRankingUnsubscribe = subscribeToGlobalVideoRanking('all-time', (entries) => {
+    updateQueueRankingIds(entries, 'all-time');
+  }, (error) => console.warn('Não foi possível acompanhar os Top 10 globais da fila.', error));
+  queueAnnualRankingUnsubscribe = subscribeToGlobalVideoRanking(annualPeriod, (entries) => {
+    updateQueueRankingIds(entries, annualPeriod);
+  }, (error) => console.warn('Não foi possível acompanhar os Top 10 anuais da fila.', error));
+}
+
 function syncGlobalRankingQueueButtons() {
   elements.globalRankingList.querySelectorAll('[data-global-ranking-add-video]').forEach((button) => {
     const videoId = button.dataset.globalRankingAddVideo || '';
@@ -2379,6 +2413,8 @@ async function ensureCurrentLegalAcceptance(user, acceptance, sequence) {
     }, () => resolve(false));
   });
 }
+
+startQueueRankingRealtimeSubscriptions();
 
 watchAuth(async (user) => {
   const sequence = ++authStateSequence;
