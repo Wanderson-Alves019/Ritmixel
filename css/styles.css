@@ -463,6 +463,19 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .friend-row strong, .searched-profile strong { display: block; font-size: 11px; }
 .friend-row code, .searched-profile code { color: #9d91bf; font-size: 9px; overflow-wrap: anywhere; }
 .searched-profile { margin-top: 12px; }
+.friend-suggestions-card { display: grid; gap: 10px; margin-top: 14px; padding: 13px; border: 1px solid rgba(177,170,221,.13); border-radius: 13px; background: linear-gradient(120deg, rgba(219,0,201,.08), rgba(8,12,27,.38)); }
+.friend-suggestions-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.friend-suggestions-heading h3 { margin: 3px 0 0; font: 600 15px/1.2 var(--font-heading); }
+.friend-suggestions-note { color: #9b91bd; font-size: 9px; }
+.friend-suggestions-list { display: grid; gap: 7px; }
+.friend-suggestions-empty { margin: 0; color: #9299b2; font-size: 10px; line-height: 1.45; }
+.friend-suggestion-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px; border: 1px solid rgba(177,170,221,.1); border-radius: 10px; background: rgba(8,12,27,.34); }
+.friend-suggestion-row .friend-row-main { min-width: 0; }
+.friend-suggestion-row .friend-row-main span { gap: 2px; }
+.friend-suggestion-row .friend-row-main small { overflow: hidden; color: #9d91bf; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.friend-suggestion-add { min-height: 30px; flex: 0 0 auto; padding: 0 10px; border: 1px solid rgba(244,142,255,.24); border-radius: 8px; background: rgba(219,0,201,.16); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
+.friend-suggestion-add:hover:not(:disabled) { border-color: rgba(244,142,255,.55); background: rgba(219,0,201,.26); }
+.friend-suggestion-add:disabled { opacity: .6; cursor: wait; }
 .tool-status { min-height: 14px; margin: 8px 0 0 !important; color: #b5a6ed !important; font-size: 10px !important; }
 .listening-card { display: grid; gap: 13px; margin: 13px 0 12px; padding: 15px 16px; border: 1px solid rgba(177,170,221,.13); border-radius: 15px; background: linear-gradient(115deg, rgba(219, 0, 201,.1), rgba(14,18,35,.78) 58%, rgba(99,230,166,.045)); }
 .listening-card[hidden] { display: none; }
@@ -1973,6 +1986,9 @@ body.modal-open { overflow: hidden; }
 .public-now-playing-track small { color: #969db7; font-size: 10px; }
 .now-playing-empty { margin: 9px 0 0; color: #9299b2; font-size: 11px; }
 @media (max-width: 520px) {
+  .friend-suggestions-heading { align-items: start; flex-direction: column; gap: 3px; }
+  .friend-suggestion-row { align-items: flex-start; }
+  .friend-suggestion-add { margin-left: auto; }
   .friend-now-playing { grid-template-columns: 30px minmax(0,1fr); }
   .friend-queue-button { grid-column: 2; justify-self: start; }
   .public-now-playing-track { grid-template-columns: 42px minmax(0,1fr); }
