@@ -440,6 +440,59 @@ export async function loadFriendProfiles() {
   return friends.filter(Boolean);
 }
 
+export async function loadFriendSuggestions(ownerId, knownFriends = []) {
+  const user = getCurrentUser();
+  if (!user) return [];
+  const myId = await getMyRitmixelId(user);
+  if (myId !== ownerId) throw new Error('A sessão do usuário mudou.');
+
+  const friends = knownFriends.length
+    ? knownFriends.filter((friend) => friend?.ritmixelId)
+    : await loadFriendProfiles();
+  const directFriendIds = new Set(friends.map((friend) => friend.ritmixelId));
+  if (!directFriendIds.size) return [];
+
+  const [sentRequests, receivedRequests] = await Promise.all([
+    getDocs(query(collection(db, REQUESTS), where('requesterId', '==', myId))),
+    getDocs(query(collection(db, REQUESTS), where('recipientId', '==', myId))),
+  ]);
+  const excludedIds = new Set([myId, ...directFriendIds]);
+  [...sentRequests.docs, ...receivedRequests.docs].forEach((requestSnapshot) => {
+    const request = requestSnapshot.data();
+    if (request.status === 'pending' || request.status === 'accepted') {
+      if (request.requesterId) excludedIds.add(request.requesterId);
+      if (request.recipientId) excludedIds.add(request.recipientId);
+    }
+  });
+
+  const candidates = new Map();
+  friends.forEach((friend) => {
+    const mutualName = friend.displayName || friend.ritmixelId;
+    const friendIds = Array.isArray(friend.friends) ? friend.friends : [];
+    friendIds.forEach((candidateId) => {
+      if (!RITMIXEL_ID_PATTERN.test(candidateId) || excludedIds.has(candidateId)) return;
+      const candidate = candidates.get(candidateId) || { mutualCount: 0, mutualFriends: [] };
+      candidate.mutualCount += 1;
+      candidate.mutualFriends.push(mutualName);
+      candidates.set(candidateId, candidate);
+    });
+  });
+  const rankedCandidates = [...candidates.entries()]
+    .sort(([, a], [, b]) => b.mutualCount - a.mutualCount)
+    .slice(0, 12);
+  const profiles = await Promise.all(rankedCandidates.map(async ([ritmixelId, metadata]) => {
+    const snapshot = await getDoc(userDoc(ritmixelId));
+    if (!snapshot.exists()) return null;
+    return {
+      ...snapshot.data(),
+      ritmixelId,
+      mutualCount: metadata.mutualCount,
+      mutualFriends: metadata.mutualFriends.slice(0, 3),
+    };
+  }));
+  return profiles.filter(Boolean).slice(0, 8);
+}
+
 const listeningStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'listeningStats', String(year));
 const listeningDaysCollection = (ownerId, year) => collection(db, 'users', ownerId, 'listeningStats', String(year), 'days');
 const listeningDayDoc = (ownerId, year, date) => doc(db, 'users', ownerId, 'listeningStats', String(year), 'days', date);
