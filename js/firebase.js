@@ -65,6 +65,20 @@ const notificationCollection = () => collection(db, 'notifications');
 const REQUESTS = 'friendRequests';
 const NOTIFICATIONS = 'notifications';
 
+function serializeCurrentListening(value) {
+  if (!value || typeof value !== 'object' || !value.isPlaying || typeof value.source !== 'string') return null;
+  return {
+    kind: value.kind === 'playlist' ? 'playlist' : 'video',
+    source: value.source,
+    title: typeof value.title === 'string' ? value.title.slice(0, 160) : 'Faixa do YouTube',
+    artist: typeof value.artist === 'string' ? value.artist.slice(0, 120) : '',
+    videoId: typeof value.videoId === 'string' ? value.videoId : '',
+    thumbnail: typeof value.thumbnail === 'string' ? value.thumbnail : '',
+    isPlaying: true,
+    updatedAt: value.updatedAt || null,
+  };
+}
+
 export const DEFAULT_AVATAR = './assets/avatars/maguinho_roxo.png';
 export const AVATARS = [
  { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
@@ -119,6 +133,7 @@ function serializeProfile(data, user, ritmixelId) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
     favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
+    currentListening: serializeCurrentListening(data.currentListening),
   };
 }
 
@@ -231,6 +246,23 @@ export async function loadOrCreateProfile(user) {
       legalAcceptedAt: data.legalAcceptedAt || null,
     },
   };
+}
+
+export async function updateCurrentListening(currentListening) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const ritmixelId = await getMyRitmixelId(user);
+  const next = currentListening ? {
+    kind: currentListening.kind === 'playlist' ? 'playlist' : 'video',
+    source: String(currentListening.source || '').slice(0, 500),
+    title: String(currentListening.title || 'Faixa do YouTube').slice(0, 160),
+    artist: String(currentListening.artist || '').slice(0, 120),
+    videoId: String(currentListening.videoId || '').slice(0, 30),
+    thumbnail: String(currentListening.thumbnail || '').slice(0, 500),
+    isPlaying: true,
+    updatedAt: serverTimestamp(),
+  } : null;
+  await updateDoc(userDoc(ritmixelId), { currentListening: next, updatedAt: serverTimestamp() });
 }
 
 export async function saveLegalAcceptance(termsVersion, privacyVersion) {
@@ -921,7 +953,7 @@ export function subscribeToPublicProfile(ritmixelId, onNext, onError) {
   const scope = createSubscriptionScope(onError);
   scope.track(onSnapshot(userDoc(id), (snapshot) => {
     if (!scope.active) return;
-    onNext(snapshot.exists() ? { ...snapshot.data(), ritmixelId: id } : null);
+    onNext(snapshot.exists() ? { ...snapshot.data(), currentListening: serializeCurrentListening(snapshot.data().currentListening), ritmixelId: id } : null);
   }, (error) => scope.fail(error)));
   return scope.unsubscribe;
 }
@@ -952,7 +984,7 @@ export function subscribeToFriendProfiles(ownerId, onNext, onError) {
       friendStops.set(id, listener);
       listener.stop = scope.track(onSnapshot(userDoc(id), (friendSnapshot) => {
         if (!scope.active || friendStops.get(id) !== listener) return;
-        friendProfiles.set(id, friendSnapshot.exists() ? { ...friendSnapshot.data(), ritmixelId: id } : null);
+        friendProfiles.set(id, friendSnapshot.exists() ? { ...friendSnapshot.data(), currentListening: serializeCurrentListening(friendSnapshot.data().currentListening), ritmixelId: id } : null);
         publish();
       }, (error) => {
         if (friendStops.get(id) === listener) scope.fail(error);
