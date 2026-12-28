@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -137,6 +137,8 @@ const elements = {
   profileQueueCount: $('#profile-queue-count'),
   profileVideoCount: $('#profile-video-count'),
   profilePlaylistCount: $('#profile-playlist-count'),
+  profileNowPlaying: $('#profile-now-playing'),
+  profileNowPlayingTrack: $('#profile-now-playing-track'),
   profileLogin: $('#profile-login'),
   favoriteGenreForm: $('#favorite-genre-form'),
   favoriteGenre: $('#favorite-genre'),
@@ -173,6 +175,8 @@ let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
 let badgeCatalog = [];
 let idleArtworkVisible = true;
 let lastArtistTrackKey = '';
+let currentListeningPublishedKey = '';
+let currentListeningPublishTimer = 0;
 let artistVisualTimer;
 let playerBackdropVideoId = '';
 let playerBackdropRequest = 0;
@@ -483,7 +487,14 @@ function renderFriendProfiles() {
     elements.friendList.innerHTML = '<p>Carregando amigos…</p>';
     return;
   }
-  elements.friendList.innerHTML = friendProfiles.map((friend) => `<button class="friend-row" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button>`).join('') || '<p>Ainda não tem amizades aceitas.</p>';
+  elements.friendList.innerHTML = friendProfiles.map((friend) => {
+    const listening = friend.currentListening;
+    const hasTrack = Boolean(listening?.source);
+    const trackTitle = listening?.title || 'Nenhuma faixa agora';
+    const trackArtist = listening?.artist || (hasTrack ? 'YouTube' : 'Quando começar a ouvir, aparece aqui.');
+    const thumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
+    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'SEM FAIXA ATIVA'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>` : ''}</div></article>`;
+  }).join('') || '<p>Ainda não tem amizades aceitas.</p>';
 }
 
 function profileDateLabel(value) {
@@ -499,9 +510,12 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
   const playlistCards = playlists.map((playlist) => `<article class="public-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>${playlist.items.length} ${playlist.items.length === 1 ? 'faixa' : 'faixas'} · ${playlist.saved ? 'Salva no perfil' : 'Playlist pública'}</small></div><button type="button" data-public-play-owner="${escapeHtml(playlist.ownerId)}" data-public-play-id="${escapeHtml(playlist.playlistId)}" ${playlist.items.length ? '' : 'disabled'}>Reproduzir</button></article>`).join('') || '<p class="playlist-empty">Este perfil não tem playlists públicas.</p>';
   const returnButton = returnToFriends ? '<button class="profile-public-back" type="button" data-return-to-friends>← Voltar para Amigos e perfis</button>' : '';
+  const listening = publicProfile.currentListening;
+  const listeningThumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
+  const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || 'YouTube')}</small></div><button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button></div>` : '<p class="now-playing-empty">Este perfil não está ouvindo uma faixa neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
-    <section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
+    ${listeningCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
     <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>`;
 }
@@ -669,6 +683,14 @@ function renderProfile() {
   elements.profileQueueCount.textContent = String(queue.length);
   elements.profileVideoCount.textContent = String(queue.filter((entry) => entry.kind === 'video').length);
   elements.profilePlaylistCount.textContent = String(queue.filter((entry) => entry.kind === 'playlist').length);
+  const currentListening = profile?.currentListening;
+  if (elements.profileNowPlaying) {
+    elements.profileNowPlaying.hidden = !profileLoaded || !currentListening;
+    if (currentListening && elements.profileNowPlayingTrack) {
+      const thumbnail = currentListening.thumbnail || (currentListening.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(currentListening.videoId)}/hqdefault.jpg` : '');
+      elements.profileNowPlayingTrack.innerHTML = `${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(currentListening.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(currentListening.artist || 'YouTube')}</small></div>`;
+    }
+  }
 
   elements.profileLogin.hidden = isLoggedIn;
   elements.favoriteGenreForm.hidden = !isLoggedIn;
@@ -1292,6 +1314,22 @@ function setPlayerBackdrop(videoId = '') {
   thumbnail.src = thumbnailUrl;
 }
 
+function publishCurrentListening(entry, videoData = {}, isPlaying = true) {
+  if (!signedInUser || !profile || !entry) return;
+  const title = videoData.title || entry.title || 'Faixa do YouTube';
+  const artist = videoData.author || entry.artist || '';
+  const videoId = videoData.video_id || entry.videoId || '';
+  const source = entry.source || '';
+  const key = isPlaying ? `${source}|${videoId}|${title}|${artist}` : 'idle';
+  if (key === currentListeningPublishedKey) return;
+  currentListeningPublishedKey = key;
+  window.clearTimeout(currentListeningPublishTimer);
+  currentListeningPublishTimer = window.setTimeout(() => {
+    void updateCurrentListening(isPlaying ? { kind: entry.kind, source, title, artist, videoId, thumbnail: entry.thumbnail || (videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : '') } : null)
+      .catch((error) => console.warn('Não foi possível atualizar o agora ouvindo.', error));
+  }, 80);
+}
+
 function updateNowPlaying(entry, videoData = {}) {
   if (!entry) return;
   const title = videoData.title || entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
@@ -1367,7 +1405,12 @@ async function ensurePlayer() {
         if (state === YT_STATE.PLAYING) void stopListening();
         return;
       }
-      if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) updateNowPlaying(entry, data);
+      if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) {
+        updateNowPlaying(entry, data);
+        publishCurrentListening(entry, data, state === YT_STATE.PLAYING);
+      } else if (state === YT_STATE.PAUSED || state === YT_STATE.ENDED) {
+        publishCurrentListening(entry, data, false);
+      }
       const playing = state === YT_STATE.PLAYING;
       if (canCountListeningTime({ entry, isPlaying: playing, matchesQueue: videoMatchesQueue })) {
         startListening();
@@ -1749,6 +1792,8 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
 });
 
 elements.friendList.addEventListener('click', (event) => {
+  const addTrack = event.target.closest('[data-add-friend-track]');
+  if (addTrack) { addLink(addTrack.dataset.addFriendTrack); return; }
   const button = event.target.closest('[data-view-profile]');
   if (!button || !button.dataset.viewProfile) return;
   void showProfileByShortId(button.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
@@ -2222,6 +2267,8 @@ elements.profileModalContent.addEventListener('click', async (event) => {
     openFriendsModal();
     return;
   }
+  const addTrack = event.target.closest('[data-add-public-track]');
+  if (addTrack) { addLink(addTrack.dataset.addPublicTrack); return; }
   const play = event.target.closest('[data-public-play-owner]');
   if (!play) return;
   try {
@@ -2337,6 +2384,8 @@ watchAuth(async (user) => {
   const sequence = ++authStateSequence;
   clearSessionRealtimeSubscriptions();
   signedInUser = user;
+  currentListeningPublishedKey = '';
+  window.clearTimeout(currentListeningPublishTimer);
   profile = null;
   retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
   void refreshRetrospective();
