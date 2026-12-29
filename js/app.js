@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -107,6 +107,28 @@ const elements = {
   globalRankingModalClose: $('#global-ranking-modal-close'),
   globalRankingStatus: $('#global-ranking-status'),
   globalRankingList: $('#global-ranking-list'),
+  djNav: $('.dj-nav'),
+  djModal: $('#dj-modal'),
+  djModalClose: $('#dj-modal-close'),
+  djLoginNotice: $('#dj-login-notice'),
+  djLoginAction: $('#dj-login-action'),
+  djContent: $('#dj-content'),
+  djCreateButton: $('#dj-create-button'),
+  djJoinForm: $('#dj-join-form'),
+  djJoinInput: $('#dj-join-input'),
+  djStatus: $('#dj-status'),
+  djStatusBadge: $('#dj-status-badge'),
+  djSetup: $('#dj-setup'),
+  djWorkspace: $('#dj-workspace'),
+  djRoomCode: $('#dj-room-code'),
+  djRoomLink: $('#dj-room-link'),
+  djCopyLink: $('#dj-copy-link'),
+  djParticipants: $('#dj-participants'),
+  djQueue: $('#dj-queue'),
+  djPlayButton: $('#dj-play-button'),
+  djPauseButton: $('#dj-pause-button'),
+  djNextButton: $('#dj-next-button'),
+  djLeaveButton: $('#dj-leave-button'),
   playlistModal: $('#playlist-modal'),
   playlistSection: $('#playlist-section'),
   playlistModalClose: $('#playlist-modal-close'),
@@ -220,6 +242,10 @@ let ownedPlaylistsUnsubscribe = null;
 let savedPlaylistsUnsubscribe = null;
 let publicProfileUnsubscribers = [];
 let globalRankingUnsubscribe = null;
+let djRoomUnsubscribe = null;
+let djRoomId = '';
+let djRoom = null;
+let djRoomSyncing = false;
 
 function stopRealtimeSubscription(unsubscribe) {
   if (typeof unsubscribe !== 'function') return;
@@ -232,18 +258,141 @@ function clearSessionRealtimeSubscriptions() {
   stopRealtimeSubscription(notificationsUnsubscribe);
   stopRealtimeSubscription(ownedPlaylistsUnsubscribe);
   stopRealtimeSubscription(savedPlaylistsUnsubscribe);
+  stopRealtimeSubscription(djRoomUnsubscribe);
   publicProfileUnsubscribers.forEach(stopRealtimeSubscription);
   ownProfileUnsubscribe = null;
   friendProfilesUnsubscribe = null;
   notificationsUnsubscribe = null;
   ownedPlaylistsUnsubscribe = null;
   savedPlaylistsUnsubscribe = null;
+  djRoomUnsubscribe = null;
   publicProfileUnsubscribers = [];
   publicProfileRequestId += 1;
   activePublicProfile = null;
   activePublicProfilePlaylists = [];
   activePublicProfileOwnPlaylists = [];
   activePublicProfileSavedPlaylists = [];
+}
+
+function djRoomLink(roomId = djRoomId) {
+  return `${window.location.origin}${window.location.pathname}#dj-room=${encodeURIComponent(roomId)}`;
+}
+
+function extractDjRoomId(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  const match = raw.match(/(?:#?DJ-ROOM=|DJ-ROOM\/)([A-Z0-9_-]{8,40})$/i);
+  return match ? match[1] : raw.replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
+}
+
+function isDjHost() { return Boolean(djRoom && profile && djRoom.hostId === profile.ritmixelId); }
+
+function renderDjRoom() {
+  if (!elements.djContent) return;
+  const signedIn = Boolean(signedInUser && profile);
+  elements.djLoginNotice.hidden = signedIn;
+  elements.djContent.hidden = !signedIn;
+  if (!signedIn) return;
+  if (!djRoom) {
+    elements.djSetup.hidden = false;
+    elements.djWorkspace.hidden = true;
+    return;
+  }
+  elements.djSetup.hidden = true;
+  elements.djWorkspace.hidden = false;
+  const host = isDjHost();
+  const statusLabel = djRoom.status === 'playing' ? 'TOCANDO AGORA' : djRoom.status === 'paused' ? 'PAUSADA' : 'PRONTA PARA COMEÇAR';
+  elements.djStatus.textContent = `${statusLabel} · ${host ? 'Você é o DJ' : `DJ: ${djRoom.hostName || djRoom.hostId}`}`;
+  if (elements.djStatusBadge) {
+    elements.djStatusBadge.textContent = djRoom.status === 'playing' ? '● AO VIVO' : djRoom.status === 'paused' ? '● PAUSADA' : '● PRONTA';
+    elements.djStatusBadge.dataset.status = djRoom.status;
+  }
+  elements.djRoomCode.textContent = djRoom.roomId;
+  elements.djRoomLink.value = djRoomLink();
+  elements.djParticipants.innerHTML = (djRoom.memberIds || []).map((id) => `<span class="dj-participant-chip${id === djRoom.hostId ? ' is-host' : ''}">${escapeHtml(id === djRoom.hostId ? `DJ ${id}` : id)}</span>`).join('') || '<span>Nenhum participante ainda.</span>';
+  elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
+  elements.djPlayButton.disabled = !host || !(djRoom.queue || []).length;
+  elements.djPauseButton.disabled = !host || djRoom.status !== 'playing';
+  elements.djNextButton.disabled = !host || !(djRoom.queue || []).length;
+  elements.djCopyLink.disabled = false;
+}
+
+async function applyDjRoomSnapshot(room) {
+  if (!room || djRoomSyncing) return;
+  djRoomSyncing = true;
+  try {
+    djRoom = room;
+    const nextQueue = Array.isArray(room.queue) ? room.queue : [];
+    const nextEntry = nextQueue[room.currentIndex];
+    queue = nextQueue;
+    currentQueueId = nextEntry?.queueId || null;
+    persistQueue();
+    renderQueue();
+    if (room.status === 'playing' && nextEntry) {
+      if (activeEntry()?.queueId !== nextEntry.queueId) currentQueueId = nextEntry.queueId;
+      await playQueueEntry(nextEntry.queueId);
+    } else if (room.status === 'paused') {
+      getPlayer()?.pauseVideo?.();
+      await stopListening();
+    } else if (room.status === 'idle') {
+      getPlayer()?.stopVideo?.();
+      await stopListening();
+    }
+    renderDjRoom();
+  } finally {
+    djRoomSyncing = false;
+  }
+}
+
+function subscribeToDjRoomInApp(roomId) {
+  stopRealtimeSubscription(djRoomUnsubscribe);
+  djRoomUnsubscribe = null;
+  djRoomId = roomId;
+  djRoom = null;
+  renderDjRoom();
+  djRoomUnsubscribe = subscribeToDjRoom(roomId, (room) => {
+    if (!room) { djRoom = null; elements.djStatus.textContent = 'Esta sala não existe mais.'; renderDjRoom(); return; }
+    void applyDjRoomSnapshot(room);
+  }, (error) => {
+    elements.djStatus.textContent = error.code === 'permission-denied' ? 'Você precisa entrar com Google para acompanhar esta sala.' : 'Não foi possível acompanhar a sala DJ.';
+  });
+}
+
+async function createDjRoomFromQueue() {
+  if (!signedInUser) return elements.djLoginAction?.click();
+  elements.djStatus.textContent = 'Criando sua sala DJ…';
+  try {
+    const roomId = await createDjRoom(queue);
+    subscribeToDjRoomInApp(roomId);
+    showToast('Sala DJ criada. Compartilhe o link com seus amigos.');
+  } catch (error) { elements.djStatus.textContent = error.message || 'Não foi possível criar a sala DJ.'; }
+}
+
+async function joinDjRoomFromInput(value) {
+  const roomId = extractDjRoomId(value);
+  elements.djStatus.textContent = 'Entrando na sala DJ…';
+  try {
+    const joinedId = await joinDjRoom(roomId);
+    subscribeToDjRoomInApp(joinedId);
+    showToast('Você entrou na sala DJ.');
+  } catch (error) { elements.djStatus.textContent = error.message || 'Não foi possível entrar na sala.'; }
+}
+
+async function updateDjPlayback(status, currentIndex = djRoom?.currentIndex || 0) {
+  if (!isDjHost() || !djRoomId) return;
+  const entry = djRoom.queue?.[currentIndex];
+  if (!entry) return;
+  const player = getPlayer();
+  const positionSeconds = status === 'paused' ? Number(player?.getCurrentTime?.() || 0) : 0;
+  await updateDjRoom(djRoomId, { status, currentIndex, startedAt: status === 'playing' ? Date.now() : null, positionSeconds });
+}
+
+async function syncDjQueueIfHost() {
+  if (!isDjHost() || !djRoomId || djRoomSyncing) return;
+  try {
+    await updateDjRoom(djRoomId, { queue });
+  } catch (error) {
+    console.warn('Não foi possível atualizar a fila compartilhada.', error);
+  }
 }
 
 loadMusicArtCatalog().then((catalog) => {
@@ -793,6 +942,7 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
     profileLoadError = false;
     const localPlayerState = getPlayer()?.getPlayerState?.();
     if (nextProfile.currentListening && localPlayerState !== YT_STATE.PLAYING) clearCurrentListening(true);
+    renderDjRoom();
     setRetrospectiveYearOptions(Object.keys(profile.listenSecondsByYear || {}));
     renderProfile();
     if (elements.retrospectiveModal && !elements.retrospectiveModal.hidden) {
@@ -1642,6 +1792,7 @@ function addLink(rawValue) {
   elements.linkInput.value = '';
   syncClearButton(elements.linkInput);
   showToast(parsed.kind === 'playlist' ? 'Playlist adicionada à fila.' : 'Faixa adicionada à fila.');
+  void syncDjQueueIfHost();
 
   if (!currentQueueId) void playQueueEntry(entry.queueId);
 }
@@ -1723,6 +1874,7 @@ function removeEntry(queueId) {
     }
   }
   renderQueue();
+  void syncDjQueueIfHost();
 }
 
 function renderInitialQueue() {
@@ -1786,6 +1938,7 @@ elements.clearQueue.addEventListener('click', () => {
   renderQueue();
   announce('Fila limpa.');
   showToast('Fila limpa. Hora de começar outra sequência.');
+  void syncDjQueueIfHost();
 });
 
 elements.playButton.addEventListener('click', () => {
@@ -2156,6 +2309,21 @@ function closeGlobalRankingModal() {
   restoreNavigationFocus(elements.globalRankingNav);
 }
 
+function openDjModal() {
+  elements.djModal.hidden = false;
+  elements.djNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.djModalClose.focus();
+  renderDjRoom();
+}
+
+function closeDjModal() {
+  elements.djModal.hidden = true;
+  elements.djNav.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  restoreNavigationFocus(elements.djNav);
+}
+
 function setMobileMenuOpen(isOpen, restoreFocus = false) {
   const wasOpen = elements.mobileMenuToggle.getAttribute('aria-expanded') === 'true';
   if (wasOpen === isOpen) return;
@@ -2175,7 +2343,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .global-ranking-nav');
+  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .global-ranking-nav, .dj-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -2222,6 +2390,10 @@ elements.friendsNav.addEventListener('click', (event) => {
   event.preventDefault();
   openFriendsModal();
 });
+elements.djNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openDjModal();
+});
 elements.notificationModalClose.addEventListener('click', closeNotificationsModal);
 elements.notificationModal.addEventListener('click', (event) => {
   if (event.target === elements.notificationModal) closeNotificationsModal();
@@ -2252,6 +2424,41 @@ elements.globalRankingModal.addEventListener('click', (event) => {
     : String(new Date().getFullYear());
   void refreshGlobalRanking();
 });
+elements.djModalClose.addEventListener('click', closeDjModal);
+elements.djModal.addEventListener('click', (event) => {
+  if (event.target === elements.djModal) closeDjModal();
+});
+elements.djLoginAction.addEventListener('click', () => elements.authAction.click());
+elements.djCreateButton.addEventListener('click', () => void createDjRoomFromQueue());
+elements.djJoinForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void joinDjRoomFromInput(elements.djJoinInput.value);
+});
+elements.djCopyLink.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(elements.djRoomLink.value);
+  } catch {
+    elements.djRoomLink.select();
+    document.execCommand('copy');
+  }
+  showToast('Link da sala copiado.');
+});
+elements.djPlayButton.addEventListener('click', () => void updateDjPlayback('playing'));
+elements.djPauseButton.addEventListener('click', () => void updateDjPlayback('paused'));
+elements.djNextButton.addEventListener('click', () => {
+  const nextIndex = Math.min((djRoom?.queue?.length || 1) - 1, (djRoom?.currentIndex || 0) + 1);
+  void updateDjPlayback('playing', nextIndex);
+});
+elements.djLeaveButton.addEventListener('click', async () => {
+  if (!djRoomId) return;
+  try { await leaveDjRoom(djRoomId); } catch (error) { console.warn('Não foi possível sair da sala DJ.', error); }
+  stopRealtimeSubscription(djRoomUnsubscribe);
+  djRoomUnsubscribe = null;
+  djRoomId = '';
+  djRoom = null;
+  renderDjRoom();
+  showToast('Você saiu da sala DJ.');
+});
 elements.globalRankingList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-global-ranking-add-video]');
   if (!button) return;
@@ -2275,6 +2482,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager();
   if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
   if (event.key === 'Escape' && !elements.globalRankingModal.hidden) closeGlobalRankingModal();
+  if (event.key === 'Escape' && !elements.djModal.hidden) closeDjModal();
 });
 
 document.addEventListener('keydown', (event) => {
@@ -2536,9 +2744,13 @@ watchAuth(async (user) => {
   const sequence = ++authStateSequence;
   clearSessionRealtimeSubscriptions();
   signedInUser = user;
+  djRoom = null;
+  djRoomId = '';
+  djRoomSyncing = false;
   currentListeningPublishedKey = '';
   window.clearTimeout(currentListeningPublishTimer);
   profile = null;
+  renderDjRoom();
   retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
   void refreshRetrospective();
   profileLoadError = false;
@@ -2591,6 +2803,11 @@ watchAuth(async (user) => {
         elements.favoriteGenreStatus.textContent = '';
         renderAuth();
         renderProfile();
+        const invitedRoomId = extractDjRoomId(window.location.hash);
+        if (invitedRoomId.length >= 8 && window.location.hash.toLowerCase().includes('dj-room=')) {
+          openDjModal();
+          if (!djRoomId) void joinDjRoomFromInput(invitedRoomId);
+        }
       }
     } catch (error) {
       if (sequence === authStateSequence && getCurrentUser()?.uid === user.uid) {
