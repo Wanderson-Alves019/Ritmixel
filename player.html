@@ -48,6 +48,7 @@
           <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false">Playlists</a>
           <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
           <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
+          <a class="nav-link dj-nav" href="#dj-section" aria-haspopup="dialog" aria-controls="dj-modal" aria-expanded="false">Sala DJ</a>
         </nav>
         <div class="mobile-sidebar-backdrop" id="mobile-sidebar-backdrop" hidden></div>
 
@@ -329,6 +330,34 @@
             <p class="global-ranking-status" id="global-ranking-status" role="status" aria-live="polite" aria-atomic="true">Carregando o Top 10…</p>
             <ol class="global-ranking-list" id="global-ranking-list" aria-label="Dez vídeos mais reproduzidos"></ol>
             <p class="global-ranking-note">Conta apenas o início de reprodução de links individuais de vídeo. Playlists e faixas tocadas dentro delas ficam de fora. Os totais são globais e não identificam usuários. Dados históricos só são incluídos após o aceite da Política de Privacidade atual.</p>
+          </section>
+        </div>
+        <div class="profile-modal-backdrop" id="dj-modal" hidden>
+          <section class="notification-modal dj-modal panel" id="dj-section" role="dialog" aria-modal="true" aria-labelledby="dj-title" aria-describedby="dj-description">
+            <button class="profile-modal-close" id="dj-modal-close" type="button" aria-label="Fechar Sala DJ">×</button>
+            <span class="section-kicker">OUVINDO JUNTOS EM TEMPO REAL</span>
+            <h2 id="dj-title">Sala DJ</h2>
+            <p id="dj-description">Crie uma sala, escolha a fila e convide seus amigos para acompanhar a mesma sequência.</p>
+            <div class="friends-login-notice" id="dj-login-notice">
+              <p>Entre com Google para criar ou acompanhar uma sala DJ.</p>
+              <button class="friends-login-action" id="dj-login-action" type="button">Entrar com Google</button>
+            </div>
+            <section class="dj-content" id="dj-content" hidden>
+              <div class="dj-setup" id="dj-setup">
+                <button class="dj-primary-button" id="dj-create-button" type="button">Criar sala com minha fila</button>
+                <form class="id-search-form" id="dj-join-form">
+                  <label for="dj-join-input">Entrar por código ou link</label>
+                  <div class="id-input-row"><input id="dj-join-input" autocomplete="off" placeholder="Ex.: A7K9P2QW" maxlength="80" /><button type="submit">Entrar</button></div>
+                </form>
+              </div>
+              <p class="tool-status dj-status" id="dj-status" role="status" aria-live="polite">Crie uma sala para começar.</p>
+              <div class="dj-workspace" id="dj-workspace" hidden>
+                <div class="dj-room-header"><div><span class="section-kicker">SALA ATIVA</span><h3>Código <code id="dj-room-code">—</code></h3></div><span class="dj-room-status" id="dj-status-badge">● AO VIVO</span></div>
+                <div class="dj-share-row"><input id="dj-room-link" type="text" readonly aria-label="Link da sala DJ" /><button id="dj-copy-link" type="button">Copiar link</button></div>
+                <div class="dj-control-row"><button id="dj-play-button" type="button">▶ Tocar</button><button id="dj-pause-button" type="button">Ⅱ Pausar</button><button id="dj-next-button" type="button">Próxima →</button><button id="dj-leave-button" type="button">Sair</button></div>
+                <div class="dj-grid"><section><h3>Fila compartilhada</h3><div class="dj-queue" id="dj-queue"></div></section><section><h3>Participantes</h3><div class="dj-participants" id="dj-participants"></div></section></div>
+              </div>
+            </section>
           </section>
         </div>
         <footer class="site-footer"><a class="footer-brand" href="./index.html" aria-label="Ritmixel, início">ritmi<span>x</span>el</a><span>Feito para deixar a música fluir.</span><div class="footer-legal-links"><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos do YouTube ↗</a><a href="./termos.html">Termos do Ritmixel</a><a href="./privacidade.html">Política de Privacidade</a></div></footer>
