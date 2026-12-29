@@ -125,9 +125,6 @@ const elements = {
   djCopyCode: $('#dj-copy-code'),
   djParticipants: $('#dj-participants'),
   djQueue: $('#dj-queue'),
-  djPlayButton: $('#dj-play-button'),
-  djPauseButton: $('#dj-pause-button'),
-  djNextButton: $('#dj-next-button'),
   djLeaveButton: $('#dj-leave-button'),
   playlistModal: $('#playlist-modal'),
   playlistSection: $('#playlist-section'),
@@ -308,11 +305,15 @@ function renderDjRoom() {
   }
   elements.djRoomCode.textContent = djRoom.roomId;
   elements.djShareCode.textContent = djRoom.roomId;
-  elements.djParticipants.innerHTML = (djRoom.memberIds || []).map((id) => `<span class="dj-participant-chip${id === djRoom.hostId ? ' is-host' : ''}">${escapeHtml(id === djRoom.hostId ? `DJ ${id}` : id)}</span>`).join('') || '<span>Nenhum participante ainda.</span>';
+  const participantData = djRoom.participants || {};
+  elements.djParticipants.innerHTML = (djRoom.memberIds || []).map((id) => {
+    const participant = participantData[id] || {};
+    const isHost = id === djRoom.hostId;
+    const name = participant.displayName || (isHost ? djRoom.hostName : id) || 'Ouvinte Ritmixel';
+    const photoURL = participant.photoURL || (isHost ? djRoom.hostPhotoURL : DEFAULT_AVATAR) || DEFAULT_AVATAR;
+    return `<article class="dj-participant-card${isHost ? ' is-host' : ''}"><img class="dj-participant-avatar" src="${escapeHtml(photoURL)}" alt="" /><div class="dj-participant-info"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(id)}</small></div><span class="dj-participant-role">${isHost ? 'DJ' : 'OUVINTE'}</span></article>`;
+  }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
-  elements.djPlayButton.disabled = !host || !(djRoom.queue || []).length;
-  elements.djPauseButton.disabled = !host || djRoom.status !== 'playing';
-  elements.djNextButton.disabled = !host || !(djRoom.queue || []).length;
   elements.djCopyCode.disabled = false;
 }
 
@@ -392,6 +393,24 @@ async function syncDjQueueIfHost() {
     await updateDjRoom(djRoomId, { queue });
   } catch (error) {
     console.warn('Não foi possível atualizar a fila compartilhada.', error);
+  }
+}
+
+async function syncDjPlaybackFromPlayer(status) {
+  if (!isDjHost() || !djRoomId || djRoomSyncing || !djRoom?.queue?.length) return;
+  const currentIndex = djRoom.queue.findIndex((entry) => entry.queueId === currentQueueId);
+  if (currentIndex < 0) return;
+  const player = getPlayer();
+  const positionSeconds = status === 'paused' ? Number(player?.getCurrentTime?.() || 0) : 0;
+  try {
+    await updateDjRoom(djRoomId, {
+      status,
+      currentIndex,
+      startedAt: status === 'playing' ? Date.now() : null,
+      positionSeconds,
+    });
+  } catch (error) {
+    console.warn('Não foi possível sincronizar o estado da Sala DJ.', error);
   }
 }
 
@@ -1618,7 +1637,10 @@ function updateNowPlaying(entry, videoData = {}) {
     const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
     if (entry.thumbnail !== thumbnail) { entry.thumbnail = thumbnail; queueChanged = true; }
   }
-  if (queueChanged) persistQueue();
+  if (queueChanged) {
+    persistQueue();
+    void syncDjQueueIfHost();
+  }
   elements.title.textContent = title;
   elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist externa' : 'Buscando canal…');
   const metadataValues = [
@@ -1697,6 +1719,8 @@ async function ensurePlayer() {
       else if (state === YT_STATE.CUED) setPlayerStatus('FAIXA PRONTA');
       else if (state === YT_STATE.ENDED) handleEnded(player);
       else if (!activeEntry()) setPlayerStatus('PRONTO PARA SINTONIZAR');
+      if (state === YT_STATE.PLAYING) void syncDjPlaybackFromPlayer('playing');
+      else if (state === YT_STATE.PAUSED) void syncDjPlaybackFromPlayer('paused');
     },
     onError(code) {
       void stopListening();
@@ -2446,12 +2470,6 @@ elements.djCopyCode.addEventListener('click', async () => {
     helper.remove();
   }
   showToast('Código da sala copiado.');
-});
-elements.djPlayButton.addEventListener('click', () => void updateDjPlayback('playing'));
-elements.djPauseButton.addEventListener('click', () => void updateDjPlayback('paused'));
-elements.djNextButton.addEventListener('click', () => {
-  const nextIndex = Math.min((djRoom?.queue?.length || 1) - 1, (djRoom?.currentIndex || 0) + 1);
-  void updateDjPlayback('playing', nextIndex);
 });
 elements.djLeaveButton.addEventListener('click', async () => {
   if (!djRoomId) return;
