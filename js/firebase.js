@@ -527,11 +527,16 @@ export async function createDjRoom(queue = []) {
   const profile = await getPublicProfile(ownerId);
   const roomId = makeDjRoomId();
   const now = serverTimestamp();
+  const participant = {
+    displayName: String(profile?.displayName || user.displayName || 'DJ Ritmixel').slice(0, 120),
+    photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
+  };
   await setDoc(djRoomDoc(roomId), {
     hostId: ownerId,
     hostName: profile?.displayName || user.displayName || 'DJ Ritmixel',
     hostPhotoURL: profile?.photoURL || DEFAULT_AVATAR,
     memberIds: [ownerId],
+    participants: { [ownerId]: participant },
     queue: normalizeDjQueue(queue),
     currentIndex: 0,
     status: 'idle',
@@ -551,7 +556,15 @@ export async function joinDjRoom(roomId) {
   const snapshot = await getDoc(djRoomDoc(safeRoomId));
   if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
   const ownerId = await getMyRitmixelId(user);
-  await updateDoc(djRoomDoc(safeRoomId), { memberIds: arrayUnion(ownerId), updatedAt: serverTimestamp() });
+  const profile = await getPublicProfile(ownerId);
+  await updateDoc(djRoomDoc(safeRoomId), {
+    memberIds: arrayUnion(ownerId),
+    [`participants.${ownerId}`]: {
+      displayName: String(profile?.displayName || user.displayName || 'Ouvinte Ritmixel').slice(0, 120),
+      photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
+    },
+    updatedAt: serverTimestamp(),
+  });
   return safeRoomId;
 }
 
