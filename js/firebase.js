@@ -8,8 +8,10 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {
   addDoc,
+  arrayUnion,
   collection,
   deleteField,
+  arrayRemove,
   doc,
   deleteDoc,
   getDoc,
@@ -491,6 +493,110 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
     };
   }));
   return profiles.filter(Boolean).slice(0, 8);
+}
+
+const DJ_ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{8,40}$/;
+const DJ_ROOM_STATUSES = new Set(['idle', 'playing', 'paused']);
+
+function djRoomDoc(roomId) { return doc(db, 'djRooms', roomId); }
+
+function normalizeDjQueue(queue = []) {
+  return (Array.isArray(queue) ? queue : []).slice(0, 80).map((entry) => ({
+    queueId: String(entry.queueId || '').slice(0, 80),
+    kind: entry.kind === 'playlist' ? 'playlist' : 'video',
+    videoId: String(entry.videoId || '').slice(0, 30),
+    playlistId: String(entry.playlistId || '').slice(0, 120),
+    source: String(entry.source || '').slice(0, 500),
+    title: String(entry.title || '').slice(0, 160),
+    artist: String(entry.artist || '').slice(0, 120),
+    thumbnail: String(entry.thumbnail || '').slice(0, 500),
+  })).filter((entry) => entry.queueId && entry.source);
+}
+
+function makeDjRoomId() {
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => chars[byte % chars.length]).join('');
+}
+
+export async function createDjRoom(queue = []) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para criar uma sala DJ.');
+  const ownerId = await getMyRitmixelId(user);
+  const profile = await getPublicProfile(ownerId);
+  const roomId = makeDjRoomId();
+  const now = serverTimestamp();
+  await setDoc(djRoomDoc(roomId), {
+    hostId: ownerId,
+    hostName: profile?.displayName || user.displayName || 'DJ Ritmixel',
+    hostPhotoURL: profile?.photoURL || DEFAULT_AVATAR,
+    memberIds: [ownerId],
+    queue: normalizeDjQueue(queue),
+    currentIndex: 0,
+    status: 'idle',
+    startedAt: null,
+    positionSeconds: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return roomId;
+}
+
+export async function joinDjRoom(roomId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para entrar em uma sala DJ.');
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const snapshot = await getDoc(djRoomDoc(safeRoomId));
+  if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+  const ownerId = await getMyRitmixelId(user);
+  await updateDoc(djRoomDoc(safeRoomId), { memberIds: arrayUnion(ownerId), updatedAt: serverTimestamp() });
+  return safeRoomId;
+}
+
+export async function leaveDjRoom(roomId) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) return;
+  const ownerId = await getMyRitmixelId(user);
+  await updateDoc(djRoomDoc(safeRoomId), { memberIds: arrayRemove(ownerId), updatedAt: serverTimestamp() });
+}
+
+export async function updateDjRoom(roomId, patch = {}) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para controlar a sala DJ.');
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const next = {};
+  if (Array.isArray(patch.queue)) next.queue = normalizeDjQueue(patch.queue);
+  if (Number.isInteger(patch.currentIndex)) next.currentIndex = Math.max(0, Math.min(79, patch.currentIndex));
+  if (DJ_ROOM_STATUSES.has(patch.status)) next.status = patch.status;
+  if (patch.startedAt === null || patch.startedAt instanceof Date || typeof patch.startedAt === 'number') next.startedAt = patch.startedAt;
+  if (Number.isFinite(patch.positionSeconds)) next.positionSeconds = Math.max(0, Number(patch.positionSeconds));
+  next.updatedAt = serverTimestamp();
+  await updateDoc(djRoomDoc(safeRoomId), next);
+}
+
+export function subscribeToDjRoom(roomId, onNext, onError) {
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const scope = createSubscriptionScope(onError);
+  scope.track(onSnapshot(djRoomDoc(safeRoomId), (snapshot) => {
+    if (!scope.active) return;
+    if (!snapshot.exists()) { onNext(null); return; }
+    const data = snapshot.data();
+    onNext({
+      roomId: safeRoomId,
+      ...data,
+      queue: normalizeDjQueue(data.queue),
+      memberIds: Array.isArray(data.memberIds) ? data.memberIds : [],
+      currentIndex: Number.isInteger(data.currentIndex) ? data.currentIndex : 0,
+      positionSeconds: Number(data.positionSeconds) || 0,
+    });
+  }, (error) => scope.fail(error)));
+  return scope.unsubscribe;
 }
 
 const listeningStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'listeningStats', String(year));
