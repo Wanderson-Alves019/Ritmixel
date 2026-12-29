@@ -477,6 +477,35 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .friend-suggestion-add { min-height: 30px; flex: 0 0 auto; padding: 0 9px; border: 1px solid rgba(244,142,255,.24); border-radius: 8px; background: rgba(219,0,201,.16); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
 .friend-suggestion-add:hover:not(:disabled) { border-color: rgba(244,142,255,.55); background: rgba(219,0,201,.26); }
 .friend-suggestion-add:disabled { opacity: .6; cursor: wait; }
+.dj-modal { width: min(100% - 28px, 780px); }
+.dj-content { display: grid; gap: 12px; }
+.dj-content[hidden], .dj-setup[hidden], .dj-workspace[hidden] { display: none; }
+.dj-primary-button { min-height: 42px; padding: 0 15px; border: 0; border-radius: 10px; background: linear-gradient(115deg,#ef21cf,#7800b8); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.dj-status { margin: 0 !important; }
+.dj-workspace { display: grid; gap: 12px; }
+.dj-room-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(177,170,221,.14); border-radius: 12px; background: linear-gradient(110deg,rgba(219,0,201,.13),rgba(8,12,27,.42)); }
+.dj-room-header h3 { margin: 4px 0 0; font: 600 15px var(--font-heading); }
+.dj-room-header code { color: #d8c9ff; font-size: 12px; letter-spacing: .12em; }
+.dj-room-status { color: #83e8bd; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
+.dj-share-row { display: flex; gap: 7px; }
+.dj-share-row input { min-width: 0; flex: 1; height: 36px; padding: 0 10px; border: 1px solid rgba(177,170,221,.16); border-radius: 8px; background: rgba(6,9,21,.72); color: #aaa5c5; font-size: 10px; }
+.dj-share-row button, .dj-control-row button { min-height: 36px; padding: 0 11px; border: 1px solid rgba(244,142,255,.23); border-radius: 8px; background: rgba(219,0,201,.13); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
+.dj-control-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.dj-control-row button:disabled { opacity: .45; cursor: not-allowed; }
+.dj-control-row button:last-child { margin-left: auto; color: #ff9aa9; }
+.dj-grid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(180px,.8fr); gap: 10px; }
+.dj-grid > section { min-width: 0; padding: 12px; border: 1px solid rgba(177,170,221,.12); border-radius: 12px; background: rgba(8,12,27,.34); }
+.dj-grid h3 { margin: 0 0 9px; font: 600 13px var(--font-heading); }
+.dj-queue, .dj-participants { display: grid; gap: 5px; }
+.dj-queue-row { display: grid; grid-template-columns: 25px minmax(0,1fr) auto; align-items: center; gap: 7px; padding: 7px; border-radius: 8px; color: #8f96b2; font-size: 9px; }
+.dj-queue-row.is-current { background: rgba(219,0,201,.14); color: #f2efff; }
+.dj-queue-row > span { color: #c5a7ff; font-size: 9px; }
+.dj-queue-row strong, .dj-queue-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-queue-row strong { font-size: 10px; }
+.dj-queue-row small { color: #858ca7; }
+.dj-participant-chip { display: block; padding: 8px; border: 1px solid rgba(177,170,221,.1); border-radius: 8px; color: #a7aec8; font-size: 9px; }
+.dj-participant-chip.is-host { border-color: rgba(222,111,255,.3); background: rgba(219,0,201,.1); color: #f0dcff; }
+.dj-empty { margin: 0; color: #9299b2; font-size: 10px; line-height: 1.45; }
 .tool-status { min-height: 14px; margin: 8px 0 0 !important; color: #b5a6ed !important; font-size: 10px !important; }
 .listening-card { display: grid; gap: 13px; margin: 13px 0 12px; padding: 15px 16px; border: 1px solid rgba(177,170,221,.13); border-radius: 15px; background: linear-gradient(115deg, rgba(219, 0, 201,.1), rgba(14,18,35,.78) 58%, rgba(99,230,166,.045)); }
 .listening-card[hidden] { display: none; }
@@ -1987,6 +2016,12 @@ body.modal-open { overflow: hidden; }
 .public-now-playing-track small { color: #969db7; font-size: 10px; }
 .now-playing-empty { margin: 9px 0 0; color: #9299b2; font-size: 11px; }
 @media (max-width: 520px) {
+  .dj-modal { width: min(100% - 20px, 780px); }
+  .dj-grid { grid-template-columns: 1fr; }
+  .dj-room-header { align-items: flex-start; flex-direction: column; }
+  .dj-control-row button { flex: 1 1 100px; }
+  .dj-control-row button:last-child { margin-left: 0; }
+  .dj-share-row { align-items: stretch; flex-direction: column; }
   .friend-suggestions-heading { align-items: start; flex-direction: column; gap: 3px; }
   .friend-suggestion-row { align-items: flex-start; }
   .friend-suggestion-add { min-height: 30px; margin-left: auto; padding-inline: 8px; font-size: 9px; }
