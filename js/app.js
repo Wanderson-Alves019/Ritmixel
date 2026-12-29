@@ -121,8 +121,8 @@ const elements = {
   djSetup: $('#dj-setup'),
   djWorkspace: $('#dj-workspace'),
   djRoomCode: $('#dj-room-code'),
-  djRoomLink: $('#dj-room-link'),
-  djCopyLink: $('#dj-copy-link'),
+  djShareCode: $('#dj-share-code'),
+  djCopyCode: $('#dj-copy-code'),
   djParticipants: $('#dj-participants'),
   djQueue: $('#dj-queue'),
   djPlayButton: $('#dj-play-button'),
@@ -307,13 +307,13 @@ function renderDjRoom() {
     elements.djStatusBadge.dataset.status = djRoom.status;
   }
   elements.djRoomCode.textContent = djRoom.roomId;
-  elements.djRoomLink.value = djRoomLink();
+  elements.djShareCode.textContent = djRoom.roomId;
   elements.djParticipants.innerHTML = (djRoom.memberIds || []).map((id) => `<span class="dj-participant-chip${id === djRoom.hostId ? ' is-host' : ''}">${escapeHtml(id === djRoom.hostId ? `DJ ${id}` : id)}</span>`).join('') || '<span>Nenhum participante ainda.</span>';
   elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
   elements.djPlayButton.disabled = !host || !(djRoom.queue || []).length;
   elements.djPauseButton.disabled = !host || djRoom.status !== 'playing';
   elements.djNextButton.disabled = !host || !(djRoom.queue || []).length;
-  elements.djCopyLink.disabled = false;
+  elements.djCopyCode.disabled = false;
 }
 
 async function applyDjRoomSnapshot(room) {
@@ -2434,14 +2434,18 @@ elements.djJoinForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void joinDjRoomFromInput(elements.djJoinInput.value);
 });
-elements.djCopyLink.addEventListener('click', async () => {
+elements.djCopyCode.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(elements.djRoomLink.value);
+    await navigator.clipboard.writeText(djRoom?.roomId || '');
   } catch {
-    elements.djRoomLink.select();
+    const helper = document.createElement('textarea');
+    helper.value = djRoom?.roomId || '';
+    document.body.append(helper);
+    helper.select();
     document.execCommand('copy');
+    helper.remove();
   }
-  showToast('Link da sala copiado.');
+  showToast('Código da sala copiado.');
 });
 elements.djPlayButton.addEventListener('click', () => void updateDjPlayback('playing'));
 elements.djPauseButton.addEventListener('click', () => void updateDjPlayback('paused'));
