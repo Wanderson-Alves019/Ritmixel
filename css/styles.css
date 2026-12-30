@@ -999,9 +999,6 @@ body.modal-open { overflow: hidden; }
   .account-transition-record { animation: none !important; }
 }
 .queue-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
-.dj-queue-update-button { min-height: 32px; padding: 0 11px; border: 1px solid rgba(145,239,200,.34); border-radius: 9px; background: linear-gradient(135deg, rgba(55,190,151,.18), rgba(75,104,220,.16)); color: #b9f4dc; font-size: 9px; font-weight: 800; cursor: pointer; transition: color .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease, opacity .2s ease; }
-.dj-queue-update-button:hover:not(:disabled) { border-color: rgba(145,239,200,.75); background: linear-gradient(135deg, rgba(55,190,151,.3), rgba(75,104,220,.24)); color: #effff8; box-shadow: 0 0 16px rgba(74,210,169,.14); }
-.dj-queue-update-button:disabled { border-color: rgba(157,143,181,.2); background: rgba(138,126,158,.1); color: #8f8aa2; cursor: not-allowed; opacity: .72; }
 .repeat-queue-button { min-height: 32px; padding: 0 11px; border: 1px solid rgba(177,170,221,.16); border-radius: 9px; background: rgba(219, 0, 201,.06); color: #a6a1bc; font-size: 9px; font-weight: 700; cursor: pointer; transition: color .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
 .repeat-queue-button:hover { border-color: rgba(222, 111, 255,.45); color: #ddd3ff; }
 .repeat-queue-button.is-active { border-color: rgba(157,130,255,.62); background: linear-gradient(135deg,rgba(219, 0, 201,.24),rgba(102,76,188,.2)); color: #e5dcff; box-shadow: 0 0 13px rgba(219, 0, 201,.13); }
@@ -1009,7 +1006,6 @@ body.modal-open { overflow: hidden; }
   .queue-heading { align-items: flex-start; }
   .queue-actions { flex-direction: column; align-items: stretch; gap: 5px; }
   .queue-actions button { min-height: 30px; padding-inline: 8px; font-size: 8px; }
-  .dj-queue-update-button { width: 100%; }
 }
 
 
@@ -2049,26 +2045,4 @@ body.modal-open { overflow: hidden; }
   .friend-queue-button { grid-column: 2; justify-self: start; }
   .public-now-playing-track { grid-template-columns: 42px minmax(0,1fr); }
   .public-now-playing-track button { grid-column: 2; justify-self: start; }
-}
-
-
-/* Ação manual da Sala DJ: destaque e toque confortável no celular. */
-@media (max-width: 700px) {
-  .queue-actions .dj-queue-update-button {
-    flex: 1 1 100%;
-    order: -1;
-    min-height: 48px;
-    padding: 0 16px;
-    border-width: 1px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #287f72 0%, #4057ad 100%);
-    color: #f3fffb;
-    font-size: 12px;
-    letter-spacing: .01em;
-    box-shadow: 0 8px 22px rgba(38, 116, 148, .22), inset 0 1px 0 rgba(255,255,255,.2);
-  }
-  .queue-actions .dj-queue-update-button::before { content: '↻'; margin-right: 8px; font-size: 16px; }
-  .queue-actions .dj-queue-update-button:hover:not(:disabled),
-  .queue-actions .dj-queue-update-button:focus-visible { border-color: rgba(190,255,232,.9); background: linear-gradient(135deg, #319889 0%, #526bd0 100%); color: #fff; box-shadow: 0 10px 26px rgba(38, 116, 148, .3), inset 0 1px 0 rgba(255,255,255,.26); }
-  .queue-actions .dj-queue-update-button:disabled { background: linear-gradient(135deg, rgba(61,79,91,.55), rgba(57,61,94,.55)); color: #a8b5b6; box-shadow: none; }
 }
