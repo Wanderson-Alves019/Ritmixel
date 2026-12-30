@@ -1226,6 +1226,7 @@ function cassetteComingYearOption(year) {
 
 function renderCassetteModal() {
   if (!elements.cassettesYearPicker) return;
+  const listener = isDjListener();
   if (cassetteCatalogLoading) {
     elements.cassettesStatus.textContent = 'Carregando as músicas das fitas…';
     elements.cassettesTrackList.innerHTML = '';
@@ -1273,7 +1274,8 @@ function renderCassetteModal() {
   elements.cassettesYearSummary.textContent = `${playableTracks.length} ${playableTracks.length === 1 ? 'música disponível' : 'músicas disponíveis'}`;
   elements.cassettesStatus.textContent = `${playableTracks.length} ${playableTracks.length === 1 ? 'faixa encontrada' : 'faixas encontradas'} · Favoritos exige login Google.`;
   elements.cassettesPlayYear.dataset.cassettePlayYear = selectedCassetteYear;
-  elements.cassettesPlayYear.disabled = playableTracks.length === 0;
+  elements.cassettesPlayYear.disabled = playableTracks.length === 0 || listener;
+  elements.cassettesPlayYear.title = listener ? 'Somente o DJ pode controlar a fila da sala.' : 'Tocar esta fita';
   elements.cassettesTrackList.innerHTML = tracks.map((track, index) => {
     const parsed = parseYouTubeLink(track?.youtube_link || '');
     if (parsed?.kind !== 'video') return '';
@@ -1284,21 +1286,29 @@ function renderCassetteModal() {
     const artists = Array.isArray(track.artistas) ? track.artistas.map((artist) => String(artist).trim()).filter(Boolean).join(', ') : '';
     const title = track.titulo || 'Faixa sem título';
     const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg`;
-    const disabled = isFavorited || isPending || !signedInUser || !profile || !favoriteItemsLoaded;
+    const disabled = isFavorited || isPending || !signedInUser || !profile || !favoriteItemsLoaded || listener;
     const buttonLabel = isFavorited ? '♥ Favoritada' : isPending ? 'Salvando…' : '♡ Favoritar';
     const buttonTitle = isFavorited
       ? 'Esta faixa já está nos seus Favoritos'
       : !signedInUser || !profile
         ? 'Entre com Google para usar Favoritos'
-        : !favoriteItemsLoaded
-          ? 'Carregando seus Favoritos…'
-          : 'Adicionar aos Favoritos';
-    const queueLabel = isQueued ? '✓ Já na fila' : '＋ Adicionar à fila';
-    return `<article class="cassette-track"><img class="cassette-track-art" src="${escapeHtml(thumbnail)}" data-fallback="${escapeHtml(cassetteArtworkPath(selectedCassetteYear))}" alt="" loading="lazy" /><div class="cassette-track-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(artists || 'Artistas não informados')}</small></div><div class="cassette-track-actions"><button class="cassette-favorite-button${isFavorited ? ' is-favorited' : ''}" type="button" data-cassette-favorite="${index}" aria-pressed="${isFavorited}" title="${escapeHtml(buttonTitle)}" ${disabled ? 'disabled' : ''}>${buttonLabel}</button><button class="cassette-queue-button" type="button" data-cassette-queue="${index}" ${isQueued ? 'disabled' : ''} title="${isQueued ? 'Esta música já está na fila' : 'Adicionar esta música à fila'}">${queueLabel}</button></div></article>`;
+          : listener
+            ? 'Somente o DJ pode alterar a fila da sala'
+          : !favoriteItemsLoaded
+            ? 'Carregando seus Favoritos…'
+            : 'Adicionar aos Favoritos';
+    const queueDisabled = isQueued || listener;
+    const queueLabel = isQueued ? '✓ Já na fila' : listener ? 'DJ controla' : '＋ Adicionar à fila';
+    const queueTitle = listener ? 'Somente o DJ pode alterar a fila da sala' : isQueued ? 'Esta música já está na fila' : 'Adicionar esta música à fila';
+    return `<article class="cassette-track"><img class="cassette-track-art" src="${escapeHtml(thumbnail)}" data-fallback="${escapeHtml(cassetteArtworkPath(selectedCassetteYear))}" alt="" loading="lazy" /><div class="cassette-track-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(artists || 'Artistas não informados')}</small></div><div class="cassette-track-actions"><button class="cassette-favorite-button${isFavorited ? ' is-favorited' : ''}" type="button" data-cassette-favorite="${index}" aria-pressed="${isFavorited}" title="${escapeHtml(buttonTitle)}" ${disabled ? 'disabled' : ''}>${buttonLabel}</button><button class="cassette-queue-button" type="button" data-cassette-queue="${index}" ${queueDisabled ? 'disabled' : ''} title="${escapeHtml(queueTitle)}">${queueLabel}</button></div></article>`;
   }).join('') || '<p class="cassette-empty">Não há músicas reproduzíveis neste grupo.</p>';
 }
 
 async function favoriteCassetteTrack(track) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode alterar a fila da Sala DJ.', true);
+    return;
+  }
   if (!signedInUser || !profile) {
     showToast('Entre com Google para adicionar músicas aos Favoritos.', true);
     return;
@@ -1332,6 +1342,10 @@ async function favoriteCassetteTrack(track) {
 }
 
 function addCassetteTrackToQueue(track) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode adicionar músicas à fila da Sala DJ.', true);
+    return;
+  }
   const parsed = parseYouTubeLink(track?.youtube_link || '');
   if (!parsed || parsed.kind !== 'video') {
     showToast('Esta música não tem um link reproduzível.', true);
@@ -1368,6 +1382,10 @@ function addCassetteTrackToQueue(track) {
 }
 
 async function playCassetteYear(year) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode controlar a fila da Sala DJ.', true);
+    return;
+  }
   const entries = buildCassetteQueue(cassetteCatalog[year] || []);
   if (!entries.length) {
     showToast('Este grupo não tem faixas reproduzíveis.', true);
@@ -2300,19 +2318,20 @@ function startQueueRankingRealtimeSubscriptions() {
 }
 
 function syncGlobalRankingQueueButtons() {
+  const listener = isDjListener();
   elements.globalRankingList.querySelectorAll('[data-global-ranking-add-video]').forEach((button) => {
     const videoId = button.dataset.globalRankingAddVideo || '';
     const candidate = { kind: 'video', videoId };
     const alreadyQueued = isLinkInQueue(queue, candidate);
     const title = button.dataset.globalRankingTrackTitle || 'Este vídeo';
-    button.disabled = alreadyQueued;
-    button.setAttribute('aria-label', alreadyQueued ? `${title} já está na fila` : `Adicionar ${title} à fila`);
-    button.title = alreadyQueued ? 'Este vídeo já está na fila' : `Adicionar ${title} à fila`;
+    button.disabled = alreadyQueued || listener;
+    button.setAttribute('aria-label', listener ? 'Somente o DJ pode alterar a fila da sala' : alreadyQueued ? `${title} já está na fila` : `Adicionar ${title} à fila`);
+    button.title = listener ? 'Somente o DJ pode alterar a fila da sala' : alreadyQueued ? 'Este vídeo já está na fila' : `Adicionar ${title} à fila`;
     button.classList.toggle('is-queued', alreadyQueued);
     const icon = button.querySelector('[data-ranking-add-icon]');
     const label = button.querySelector('.global-ranking-add-label');
-    if (icon) icon.textContent = alreadyQueued ? '✓' : '＋';
-    if (label) label.textContent = alreadyQueued ? 'Na fila' : 'Fila';
+    if (icon) icon.textContent = listener ? 'DJ' : alreadyQueued ? '✓' : '＋';
+    if (label) label.textContent = listener ? 'Controle' : alreadyQueued ? 'Na fila' : 'Fila';
   });
 }
 
@@ -2558,6 +2577,10 @@ elements.djLeaveButton.addEventListener('click', async () => {
 elements.globalRankingList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-global-ranking-add-video]');
   if (!button) return;
+  if (isDjListener()) {
+    showToast('Somente o DJ pode adicionar músicas à fila da Sala DJ.', true);
+    return;
+  }
   const videoId = button.dataset.globalRankingAddVideo || '';
   const link = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   const parsed = parseYouTubeLink(link);
