@@ -419,6 +419,7 @@ function subscribeToDjRoomInApp(roomId) {
       djRoomUnsubscribe = null;
       djRoom = null;
       djRoomId = '';
+      localStorage.removeItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
       djQueueLoading = false;
       djQueueLoadingSignature = '';
       elements.djStatus.textContent = 'O DJ encerrou a sala. Você foi removido da sessão.';
@@ -434,11 +435,23 @@ function subscribeToDjRoomInApp(roomId) {
   });
 }
 
+const DJ_ACTIVE_ROOM_STORAGE_KEY = 'ritmixel-active-dj-room';
+let djPageExitCleanupStarted = false;
+function cleanupDjPresenceOnPageExit() {
+  if (djPageExitCleanupStarted || !djRoomId || !signedInUser) return;
+  djPageExitCleanupStarted = true;
+  localStorage.removeItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
+  void leaveDjRoom(djRoomId).catch((error) => console.warn('Não foi possível limpar a presença na Sala DJ ao sair da página.', error));
+}
+window.addEventListener('pagehide', cleanupDjPresenceOnPageExit);
+window.addEventListener('beforeunload', cleanupDjPresenceOnPageExit);
+
 async function createDjRoomFromQueue() {
   if (!signedInUser) return elements.djLoginAction?.click();
   elements.djStatus.textContent = 'Criando sua sala DJ…';
   try {
     const roomId = await createDjRoom(queue);
+    localStorage.setItem(DJ_ACTIVE_ROOM_STORAGE_KEY, roomId);
     subscribeToDjRoomInApp(roomId);
     showToast('Sala DJ criada. Compartilhe o link com seus amigos.');
   } catch (error) { elements.djStatus.textContent = error.message || 'Não foi possível criar a sala DJ.'; }
@@ -448,7 +461,10 @@ async function joinDjRoomFromInput(value) {
   const roomId = extractDjRoomId(value);
   elements.djStatus.textContent = 'Entrando na sala DJ…';
   try {
+    const previousRoomId = localStorage.getItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
+    if (previousRoomId) await leaveDjRoom(previousRoomId);
     const joinedId = await joinDjRoom(roomId);
+    localStorage.setItem(DJ_ACTIVE_ROOM_STORAGE_KEY, joinedId);
     subscribeToDjRoomInApp(joinedId);
     showToast('Você entrou na sala DJ.');
   } catch (error) { elements.djStatus.textContent = error.message || 'Não foi possível entrar na sala.'; }
@@ -1522,10 +1538,13 @@ async function playCassetteYear(year) {
     showToast('Este grupo não tem faixas reproduzíveis.', true);
     return;
   }
+  startDjQueueLoading();
+  await pauseDjBeforeQueueMutation();
   queue = entries;
   currentQueueId = entries[0].queueId;
   persistQueue();
   renderQueue();
+  void syncDjQueueIfHost();
   closeCassettesModal();
   await playQueueEntry(currentQueueId);
   showToast(`Reproduzindo as ${entries.length} músicas de ${cassetteYearLabel(year)}.`);
@@ -1648,10 +1667,13 @@ async function playRitmixelPlaylist(playlist) {
   }
   if (!playlist?.items?.length) { showToast('Essa playlist não tem faixas para reproduzir.', true); return; }
   const entries = playlist.items.map((item) => ({ ...item, queueId: crypto.randomUUID(), source: item.source, title: item.title || '' }));
+  startDjQueueLoading();
+  await pauseDjBeforeQueueMutation();
   queue = entries;
   currentQueueId = entries[0].queueId;
   persistQueue();
   renderQueue();
+  void syncDjQueueIfHost();
   closePlaylistManager();
   if (!elements.profileModal.hidden) closeProfileModal();
   await playQueueEntry(currentQueueId);
@@ -2737,6 +2759,7 @@ elements.djLeaveButton.addEventListener('click', async () => {
   djQueueLoadingSignature = '';
   djRoomId = '';
   djRoom = null;
+  localStorage.removeItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
   renderDjRoom();
   if (ownedPlaylistsLoaded) renderPlaylistManager();
   if (savedPlaylistsLoaded) renderSavedPlaylists();
