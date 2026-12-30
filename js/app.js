@@ -171,6 +171,7 @@ const elements = {
 let queue = readQueue();
 let repeatQueueEnabled = readRepeatQueue();
 let currentQueueId = null;
+let playerQueueId = null;
 let playerReady = false;
 let isSeeking = false;
 let signedInUser = null;
@@ -331,6 +332,12 @@ async function applyDjRoomSnapshot(room) {
     const nextEntry = nextQueue[room.currentIndex];
     queue = nextQueue;
     currentQueueId = nextEntry?.queueId || null;
+    if (playerQueueId && !nextQueue.some((entry) => entry.queueId === playerQueueId)) {
+      playerQueueId = null;
+      countedPlaybackKey = '';
+      clearCurrentListening(true);
+      void stopListening();
+    }
     persistQueue();
     renderQueue();
     renderDjRoom();
@@ -1739,9 +1746,10 @@ async function ensurePlayer() {
       player.setVolume(Number(elements.volume.value));
     },
     onStateChange(state, data, player) {
-      const entry = activeEntry();
+      const entry = queue.find((item) => item.queueId === playerQueueId) || null;
       if (!isPlayableQueueEntry(entry)) {
         if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) player.stopVideo?.();
+        clearCurrentListening(true);
         void stopListening();
         countedPlaybackKey = '';
         elements.playIcon.textContent = '▶';
@@ -1753,7 +1761,9 @@ async function ensurePlayer() {
       }
       const videoMatchesQueue = entry.kind !== 'video' || !data.video_id || data.video_id === entry.videoId;
       if (!videoMatchesQueue) {
+        clearCurrentListening(true);
         void stopListening();
+        countedPlaybackKey = '';
         return;
       }
       if (state === YT_STATE.PLAYING || state === YT_STATE.CUED || state === YT_STATE.BUFFERING) {
@@ -1832,7 +1842,10 @@ async function playQueueEntry(queueId) {
   renderQueue();
   try {
     const player = await ensurePlayer();
-    if (playerReady && activeEntry()?.queueId === entry.queueId) playEntry(player, entry);
+    if (playerReady && activeEntry()?.queueId === entry.queueId) {
+      playerQueueId = entry.queueId;
+      playEntry(player, entry);
+    }
   } catch {
     // O erro já é mostrado por ensurePlayer; a fila permanece para nova tentativa.
     if (activeEntry()?.queueId === entry.queueId) setIdleArtworkVisible(true);
@@ -2033,6 +2046,8 @@ elements.clearQueue.addEventListener('click', () => {
   queue = [];
   elements.queueLoginNotice.hidden = true;
   currentQueueId = null;
+  playerQueueId = null;
+  clearCurrentListening(true);
   void stopListening();
   countedPlaybackKey = '';
   persistQueue();
