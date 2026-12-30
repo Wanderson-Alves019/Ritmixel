@@ -17,6 +17,7 @@ const $ = (selector) => document.querySelector(selector);
 
 const elements = {
   addForm: $('#link-form'),
+  addButton: $('#link-form .add-button'),
   linkInput: $('#youtube-link'),
   status: $('#player-status'),
   title: $('#track-title'),
@@ -317,7 +318,8 @@ function renderDjRoom() {
   }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
   elements.djCopyCode.disabled = false;
-  elements.djSyncButton.disabled = !(djRoom.queue || []).length;
+  elements.djSyncButton.disabled = isDjHost() || !(djRoom.queue || []).length;
+  elements.djSyncButton.title = isDjHost() ? 'O DJ já está na fonte da reprodução.' : 'Ir para a música e o tempo atuais do DJ';
 }
 
 async function applyDjRoomSnapshot(room) {
@@ -1088,6 +1090,8 @@ function renderQueue() {
   elements.queueCount.textContent = String(queue.length);
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
   const listener = isDjListener();
+  elements.addButton.disabled = listener;
+  elements.addButton.title = listener ? 'Somente o DJ pode adicionar músicas à fila compartilhada.' : 'Adicionar à fila';
   elements.clearQueue.disabled = queue.length === 0 || listener;
   elements.clearQueue.title = listener ? 'Somente o DJ pode limpar a fila compartilhada.' : 'Limpar fila';
   elements.queueEmpty.hidden = queue.length > 0;
