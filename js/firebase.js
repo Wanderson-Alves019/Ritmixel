@@ -581,7 +581,11 @@ export async function leaveDjRoom(roomId) {
     await deleteDoc(roomRef);
     return;
   }
-  await updateDoc(roomRef, { memberIds: arrayRemove(ownerId), updatedAt: serverTimestamp() });
+  await updateDoc(roomRef, {
+    memberIds: arrayRemove(ownerId),
+    [`participants.${ownerId}`]: deleteField(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function updateDjRoom(roomId, patch = {}) {
