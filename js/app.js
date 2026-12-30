@@ -283,6 +283,7 @@ function extractDjRoomId(value) {
 }
 
 function isDjHost() { return Boolean(djRoom && profile && djRoom.hostId === profile.ritmixelId); }
+function isDjListener() { return Boolean(djRoom && !isDjHost()); }
 
 function renderDjRoom() {
   if (!elements.djContent) return;
@@ -323,10 +324,6 @@ async function applyDjRoomSnapshot(room) {
   if (!room || djRoomSyncing) return;
   djRoomSyncing = true;
   try {
-    const previousRoom = djRoom;
-    const shouldAlign = !previousRoom
-      || previousRoom.currentIndex !== room.currentIndex
-      || previousRoom.status !== room.status;
     djRoom = room;
     const nextQueue = Array.isArray(room.queue) ? room.queue : [];
     const nextEntry = nextQueue[room.currentIndex];
@@ -334,11 +331,6 @@ async function applyDjRoomSnapshot(room) {
     currentQueueId = nextEntry?.queueId || null;
     persistQueue();
     renderQueue();
-    if (nextEntry && room.status !== 'idle' && shouldAlign) await alignPlayerToDjRoom();
-    else if (room.status === 'idle') {
-      try { getPlayer()?.stopVideo?.(); } catch (error) { console.warn('Player do YouTube indisponível.', error); }
-      await stopListening();
-    }
     renderDjRoom();
   } catch (error) {
     elements.djStatus.textContent = 'A sala foi atualizada, mas o player não pôde acompanhar agora.';
@@ -355,7 +347,16 @@ function subscribeToDjRoomInApp(roomId) {
   djRoom = null;
   renderDjRoom();
   djRoomUnsubscribe = subscribeToDjRoom(roomId, (room) => {
-    if (!room) { djRoom = null; elements.djStatus.textContent = 'Esta sala não existe mais.'; renderDjRoom(); return; }
+    if (!room) {
+      stopRealtimeSubscription(djRoomUnsubscribe);
+      djRoomUnsubscribe = null;
+      djRoom = null;
+      djRoomId = '';
+      elements.djStatus.textContent = 'O DJ encerrou a sala. Você foi removido da sessão.';
+      renderDjRoom();
+      showToast('O DJ encerrou a Sala DJ.');
+      return;
+    }
     void applyDjRoomSnapshot(room);
   }, (error) => {
     elements.djStatus.textContent = error.code === 'permission-denied' ? 'Você precisa entrar com Google para acompanhar esta sala.' : 'Não foi possível acompanhar a sala DJ.';
@@ -503,10 +504,14 @@ function persistRepeatQueue() {
 }
 
 function renderRepeatQueueButton() {
+  const listener = isDjListener();
   elements.repeatQueueButton.classList.toggle('is-active', repeatQueueEnabled);
   elements.repeatQueueButton.setAttribute('aria-pressed', String(repeatQueueEnabled));
+  elements.repeatQueueButton.disabled = listener;
   elements.repeatQueueButton.textContent = repeatQueueEnabled ? '↻ Replay ativo' : '↻ Replay';
-  elements.repeatQueueButton.title = repeatQueueEnabled
+  elements.repeatQueueButton.title = listener
+    ? 'O Replay é controlado pelo DJ enquanto você estiver na sala.'
+    : repeatQueueEnabled
     ? 'Replay ativado: ao terminar a última música, a fila volta à primeira.'
     : 'Ativar replay da fila ao terminar a última música.';
 }
@@ -1082,7 +1087,9 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
 function renderQueue() {
   elements.queueCount.textContent = String(queue.length);
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
-  elements.clearQueue.disabled = queue.length === 0;
+  const listener = isDjListener();
+  elements.clearQueue.disabled = queue.length === 0 || listener;
+  elements.clearQueue.title = listener ? 'Somente o DJ pode limpar a fila compartilhada.' : 'Limpar fila';
   elements.queueEmpty.hidden = queue.length > 0;
   renderRepeatQueueButton();
 
@@ -1121,7 +1128,7 @@ function renderQueue() {
         <strong>${escapeHtml(title)}${isFavorited ? '<span class="queue-favorite-indicator" title="Está nos seus Favoritos" aria-hidden="true">♥</span>' : ''}</strong><small>${escapeHtml(subtitle)}</small>
       </button>
       ${active ? '<span class="queue-now">TOCANDO</span>' : '<span class="queue-spacer" aria-hidden="true"></span>'}
-      <button class="queue-remove" type="button" data-action="remove-entry" aria-label="Remover ${escapeHtml(title)} da fila">×</button>
+      ${listener ? '<span class="queue-remove queue-remove-locked" title="Somente o DJ pode remover músicas">DJ</span>' : `<button class="queue-remove" type="button" data-action="remove-entry" aria-label="Remover ${escapeHtml(title)} da fila">×</button>`}
     </div>`;
   }).join('');
 
@@ -1811,6 +1818,10 @@ async function playQueueEntry(queueId) {
 }
 
 function addLink(rawValue) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode alterar a fila compartilhada. Saia da sala para usar sua fila.', true);
+    return;
+  }
   const parsed = parseYouTubeLink(rawValue);
   if (!parsed) {
     showToast('Cole um link válido de vídeo, Short ou playlist do YouTube.', true);
@@ -1915,6 +1926,10 @@ function goPrevious() {
 }
 
 function removeEntry(queueId) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode remover músicas da fila compartilhada. Saia da sala para editar sua fila.', true);
+    return;
+  }
   const index = queue.findIndex((item) => item.queueId === queueId);
   if (index < 0) return;
   const wasCurrent = queueId === currentQueueId;
@@ -1976,6 +1991,10 @@ elements.queue.addEventListener('error', showThumbnailFallback, true);
 elements.playlistItemList.addEventListener('error', showThumbnailFallback, true);
 
 elements.repeatQueueButton.addEventListener('click', () => {
+  if (isDjListener()) {
+    showToast('O Replay é controlado pelo DJ enquanto você estiver na sala.', true);
+    return;
+  }
   repeatQueueEnabled = !repeatQueueEnabled;
   persistRepeatQueue();
   renderRepeatQueueButton();
@@ -1985,6 +2004,10 @@ elements.repeatQueueButton.addEventListener('click', () => {
 });
 
 elements.clearQueue.addEventListener('click', () => {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode limpar a fila compartilhada. Saia da sala para editar sua fila.', true);
+    return;
+  }
   queue = [];
   elements.queueLoginNotice.hidden = true;
   currentQueueId = null;
@@ -2523,13 +2546,14 @@ elements.djSyncButton.addEventListener('click', async () => {
 });
 elements.djLeaveButton.addEventListener('click', async () => {
   if (!djRoomId) return;
+  const wasHost = isDjHost();
   try { await leaveDjRoom(djRoomId); } catch (error) { console.warn('Não foi possível sair da sala DJ.', error); }
   stopRealtimeSubscription(djRoomUnsubscribe);
   djRoomUnsubscribe = null;
   djRoomId = '';
   djRoom = null;
   renderDjRoom();
-  showToast('Você saiu da sala DJ.');
+  showToast(wasHost ? 'A Sala DJ foi encerrada e todos os participantes foram removidos.' : 'Você saiu da sala DJ.');
 });
 elements.globalRankingList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-global-ranking-add-video]');
