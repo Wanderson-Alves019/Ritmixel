@@ -399,7 +399,7 @@ async function applyDjRoomSnapshot(room) {
     renderDjRoom();
     if (ownedPlaylistsLoaded) renderPlaylistManager();
     if (savedPlaylistsLoaded) renderSavedPlaylists();
-    if (!host && room.status === 'playing' && getPlayer()?.getPlayerState?.() === YT_STATE.ENDED) {
+    if (!host && getPlayer()?.getPlayerState?.() === YT_STATE.ENDED) {
       handleEnded(getPlayer());
     }
   } catch (error) {
@@ -2074,7 +2074,7 @@ async function addLink(rawValue) {
 }
 
 function handleEnded(player) {
-  const entry = activeEntry();
+  const entry = queue.find((item) => item.queueId === playerQueueId) || activeEntry();
   if (entry?.kind === 'playlist') {
     const playlist = player.getPlaylist?.() || [];
     const playlistIndex = player.getPlaylistIndex?.() ?? -1;
@@ -2085,7 +2085,7 @@ function handleEnded(player) {
   }
   const localIndex = entryIndex();
   const roomQueue = !isDjHost() && Array.isArray(djRoom?.queue) ? djRoom.queue : null;
-  const roomIndex = roomQueue?.findIndex((item) => item.queueId === (entry?.queueId || playerQueueId)) ?? -1;
+  const roomIndex = roomQueue?.findIndex((item) => item.queueId === (playerQueueId || entry?.queueId)) ?? -1;
   const nextIndex = roomIndex >= 0 ? roomIndex + 1 : localIndex + 1;
   const next = queue[nextIndex] || roomQueue?.[nextIndex] || null;
   if (next) void playQueueEntry(next.queueId);
