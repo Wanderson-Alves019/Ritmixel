@@ -246,6 +246,8 @@ let djRoomUnsubscribe = null;
 let djRoomId = '';
 let djRoom = null;
 let djRoomSyncing = false;
+let djQueueWriteChain = Promise.resolve();
+let djQueueExpectedSignature = '';
 
 function stopRealtimeSubscription(unsubscribe) {
   if (typeof unsubscribe !== 'function') return;
@@ -266,6 +268,7 @@ function clearSessionRealtimeSubscriptions() {
   ownedPlaylistsUnsubscribe = null;
   savedPlaylistsUnsubscribe = null;
   djRoomUnsubscribe = null;
+  djQueueExpectedSignature = '';
   publicProfileUnsubscribers = [];
   publicProfileRequestId += 1;
   activePublicProfile = null;
@@ -325,10 +328,15 @@ function renderDjRoom() {
 
 async function applyDjRoomSnapshot(room) {
   if (!room || djRoomSyncing) return;
+  const incomingQueue = Array.isArray(room.queue) ? room.queue : [];
+  const incomingSignature = incomingQueue.map((entry) => entry.queueId).join('|');
+  const localSignature = queue.map((entry) => entry.queueId).join('|');
+  if (isDjHost() && djQueueExpectedSignature && incomingSignature !== djQueueExpectedSignature && localSignature === djQueueExpectedSignature) return;
+  if (isDjHost() && incomingSignature === djQueueExpectedSignature) djQueueExpectedSignature = '';
   djRoomSyncing = true;
   try {
     djRoom = room;
-    const nextQueue = Array.isArray(room.queue) ? room.queue : [];
+    const nextQueue = incomingQueue;
     const nextEntry = nextQueue[room.currentIndex];
     queue = nextQueue;
     currentQueueId = nextEntry?.queueId || null;
@@ -403,11 +411,21 @@ async function updateDjPlayback(status, currentIndex = djRoom?.currentIndex || 0
 
 async function syncDjQueueIfHost() {
   if (!isDjHost() || !djRoomId || djRoomSyncing) return;
-  try {
-    await updateDjRoom(djRoomId, { queue });
-  } catch (error) {
-    console.warn('Não foi possível atualizar a fila compartilhada.', error);
-  }
+  const roomId = djRoomId;
+  const nextQueue = queue.map((entry) => ({ ...entry }));
+  djQueueExpectedSignature = nextQueue.map((entry) => entry.queueId).join('|');
+  djQueueWriteChain = djQueueWriteChain
+    .catch(() => {})
+    .then(async () => {
+      if (!isDjHost() || djRoomId !== roomId) return;
+      try {
+        await updateDjRoom(roomId, { queue: nextQueue });
+      } catch (error) {
+        if (djQueueExpectedSignature === nextQueue.map((entry) => entry.queueId).join('|')) djQueueExpectedSignature = '';
+        console.warn('Não foi possível atualizar a fila compartilhada.', error);
+      }
+    });
+  await djQueueWriteChain;
 }
 
 async function syncDjPlaybackFromPlayer(status) {
@@ -2588,6 +2606,7 @@ elements.djLeaveButton.addEventListener('click', async () => {
   try { await leaveDjRoom(djRoomId); } catch (error) { console.warn('Não foi possível sair da sala DJ.', error); }
   stopRealtimeSubscription(djRoomUnsubscribe);
   djRoomUnsubscribe = null;
+  djQueueExpectedSignature = '';
   djRoomId = '';
   djRoom = null;
   renderDjRoom();
