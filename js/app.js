@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, getPlayer, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -423,6 +423,7 @@ function subscribeToDjRoomInApp(roomId) {
       djRoom = null;
       djRoomId = '';
       localStorage.removeItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
+      void clearDjRoomReference().catch(() => {});
       djQueueLoading = false;
       djQueueLoadingSignature = '';
       elements.djStatus.textContent = 'O DJ encerrou a sala. Você foi removido da sessão.';
@@ -454,6 +455,7 @@ async function createDjRoomFromQueue() {
   elements.djStatus.textContent = 'Criando sua sala DJ…';
   try {
     const roomId = await createDjRoom(queue);
+    await setDjRoomReference(roomId);
     localStorage.setItem(DJ_ACTIVE_ROOM_STORAGE_KEY, roomId);
     subscribeToDjRoomInApp(roomId);
     showToast('Sala DJ criada. Compartilhe o link com seus amigos.');
@@ -467,6 +469,7 @@ async function joinDjRoomFromInput(value) {
     const previousRoomId = localStorage.getItem(DJ_ACTIVE_ROOM_STORAGE_KEY);
     if (previousRoomId) await leaveDjRoom(previousRoomId);
     const joinedId = await joinDjRoom(roomId);
+    await setDjRoomReference(joinedId);
     localStorage.setItem(DJ_ACTIVE_ROOM_STORAGE_KEY, joinedId);
     subscribeToDjRoomInApp(joinedId);
     showToast('Você entrou na sala DJ.');
@@ -3124,6 +3127,9 @@ watchAuth(async (user) => {
         if (invitedRoomId.length >= 8 && window.location.hash.toLowerCase().includes('dj-room=')) {
           openDjModal();
           if (!djRoomId) void joinDjRoomFromInput(invitedRoomId);
+        } else if (extractDjRoomId(loadedProfile.djRoomId).length >= 8) {
+          openDjModal();
+          if (!djRoomId) subscribeToDjRoomInApp(extractDjRoomId(loadedProfile.djRoomId));
         }
       }
     } catch (error) {
