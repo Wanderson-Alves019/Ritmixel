@@ -574,7 +574,14 @@ export async function leaveDjRoom(roomId) {
   const safeRoomId = String(roomId || '').trim().toUpperCase();
   if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) return;
   const ownerId = await getMyRitmixelId(user);
-  await updateDoc(djRoomDoc(safeRoomId), { memberIds: arrayRemove(ownerId), updatedAt: serverTimestamp() });
+  const roomRef = djRoomDoc(safeRoomId);
+  const snapshot = await getDoc(roomRef);
+  if (!snapshot.exists()) return;
+  if (snapshot.data().hostId === ownerId) {
+    await deleteDoc(roomRef);
+    return;
+  }
+  await updateDoc(roomRef, { memberIds: arrayRemove(ownerId), updatedAt: serverTimestamp() });
 }
 
 export async function updateDjRoom(roomId, patch = {}) {
