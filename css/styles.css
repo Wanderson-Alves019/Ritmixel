@@ -490,6 +490,8 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .dj-share-row { display: flex; gap: 7px; }
 .dj-share-row input { min-width: 0; flex: 1; height: 36px; padding: 0 10px; border: 1px solid rgba(177,170,221,.16); border-radius: 8px; background: rgba(6,9,21,.72); color: #aaa5c5; font-size: 10px; }
 .dj-share-row button, .dj-control-row button { min-height: 36px; padding: 0 11px; border: 1px solid rgba(244,142,255,.23); border-radius: 8px; background: rgba(219,0,201,.13); color: #eee9ff; font-size: 9px; font-weight: 700; cursor: pointer; }
+.dj-sync-button { min-height: 34px; padding: 0 11px; border: 1px solid rgba(137,230,190,.25); border-radius: 8px; background: rgba(99,230,166,.08); color: #a8f2d0; font-size: 9px; font-weight: 700; cursor: pointer; }
+.dj-sync-button:disabled { opacity: .5; cursor: not-allowed; }
 .dj-control-row { display: flex; flex-wrap: wrap; gap: 7px; }
 .dj-control-row button:disabled { opacity: .45; cursor: not-allowed; }
 .dj-control-row button:last-child { margin-left: auto; color: #ff9aa9; }
