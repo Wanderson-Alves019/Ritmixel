@@ -132,6 +132,7 @@ function serializeProfile(data, user, ritmixelId) {
     friends: [...new Set(safeFriends)],
     listenSecondsByYear: data.listenSecondsByYear && typeof data.listenSecondsByYear === 'object' ? data.listenSecondsByYear : {},
     listenTotalSeconds: Number(data.listenTotalSeconds) || 0,
+    djRoomId: typeof data.djRoomId === 'string' ? data.djRoomId : '',
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
     favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
@@ -159,6 +160,7 @@ function profileDocument(data, ritmixelId, user) {
       : [],
     listenSecondsByYear: data.listenSecondsByYear && typeof data.listenSecondsByYear === 'object' ? data.listenSecondsByYear : {},
     listenTotalSeconds: Number(data.listenTotalSeconds) || 0,
+    djRoomId: typeof data.djRoomId === 'string' ? data.djRoomId : '',
     createdAt: data.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
     favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
@@ -248,6 +250,22 @@ export async function loadOrCreateProfile(user) {
       legalAcceptedAt: data.legalAcceptedAt || null,
     },
   };
+}
+
+export async function setDjRoomReference(roomId) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), { djRoomId: safeRoomId, updatedAt: serverTimestamp() });
+}
+
+export async function clearDjRoomReference() {
+  const user = getCurrentUser();
+  if (!user) return;
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), { djRoomId: '', updatedAt: serverTimestamp() });
 }
 
 export async function updateCurrentListening(currentListening) {
@@ -576,9 +594,13 @@ export async function leaveDjRoom(roomId) {
   const ownerId = await getMyRitmixelId(user);
   const roomRef = djRoomDoc(safeRoomId);
   const snapshot = await getDoc(roomRef);
-  if (!snapshot.exists()) return;
+  if (!snapshot.exists()) {
+    await clearDjRoomReference().catch(() => {});
+    return;
+  }
   if (snapshot.data().hostId === ownerId) {
     await deleteDoc(roomRef);
+    await clearDjRoomReference().catch(() => {});
     return;
   }
   await updateDoc(roomRef, {
@@ -586,6 +608,7 @@ export async function leaveDjRoom(roomId) {
     [`participants.${ownerId}`]: deleteField(),
     updatedAt: serverTimestamp(),
   });
+  await clearDjRoomReference().catch(() => {});
 }
 
 export async function updateDjRoom(roomId, patch = {}) {
