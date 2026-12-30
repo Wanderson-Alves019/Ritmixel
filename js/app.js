@@ -316,6 +316,18 @@ function extractDjRoomId(value) {
 
 function isDjHost() { return Boolean(djRoom && profile && djRoom.hostId === profile.ritmixelId); }
 function isDjListener() { return Boolean(djRoom && !isDjHost()); }
+function djQueueSignature(entries) {
+  return (Array.isArray(entries) ? entries : []).map((entry) => [
+    entry?.queueId || '',
+    entry?.kind || '',
+    entry?.videoId || '',
+    entry?.playlistId || '',
+    entry?.source || '',
+    entry?.title || '',
+    entry?.artist || '',
+    entry?.thumbnail || '',
+  ].map((value) => String(value).replaceAll('|', '%7C')).join('~')).join('|');
+}
 
 function renderDjRoom() {
   if (!elements.djContent) return;
@@ -359,8 +371,8 @@ async function applyDjRoomSnapshot(room) {
   const host = isDjHost();
   const localCurrentQueueId = currentQueueId;
   const incomingQueue = Array.isArray(room.queue) ? room.queue : [];
-  const incomingSignature = incomingQueue.map((entry) => entry.queueId).join('|');
-  const localSignature = queue.map((entry) => entry.queueId).join('|');
+  const incomingSignature = djQueueSignature(incomingQueue);
+  const localSignature = djQueueSignature(queue);
   if (host && incomingSignature !== localSignature) return;
   if (host && djQueueLoading && djQueueLoadingSignature && incomingSignature === djQueueLoadingSignature) {
     djQueueLoading = false;
@@ -461,11 +473,11 @@ function syncDjQueueIfHost() {
     queue: nextQueue,
     currentIndex: optimisticCurrentIndex >= 0 ? optimisticCurrentIndex : djRoom.currentIndex,
   };
-  const nextSignature = nextQueue.map((entry) => entry.queueId).join('|');
+  const nextSignature = djQueueSignature(nextQueue);
   if (djQueueLoading) djQueueLoadingSignature = nextSignature;
   renderDjRoom();
   djQueuePendingSnapshot = { roomId: djRoomId, queue: nextQueue };
-  djQueueExpectedSignature = nextQueue.map((entry) => entry.queueId).join('|');
+  djQueueExpectedSignature = djQueueSignature(nextQueue);
   const pending = djQueuePendingSnapshot;
   djQueuePendingSnapshot = null;
   djQueueWriteChain = djQueueWriteChain
@@ -478,7 +490,7 @@ function syncDjQueueIfHost() {
         if (currentIndex >= 0) patch.currentIndex = currentIndex;
         await updateDjRoom(pending.roomId, patch);
       } catch (error) {
-        if (djQueueExpectedSignature === pending.queue.map((entry) => entry.queueId).join('|')) djQueueExpectedSignature = '';
+        if (djQueueExpectedSignature === djQueueSignature(pending.queue)) djQueueExpectedSignature = '';
         djQueueLoading = false;
         djQueueLoadingSignature = '';
         renderDjQueueLoading();
@@ -1194,8 +1206,8 @@ function renderQueue() {
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
   const listener = isDjListener();
   const queueLoading = isDjHost() && djQueueLoading;
-  const localQueueSignature = queue.map((entry) => entry.queueId).join('|');
-  const roomQueueSignature = (djRoom?.queue || []).map((entry) => entry.queueId).join('|');
+  const localQueueSignature = djQueueSignature(queue);
+  const roomQueueSignature = djQueueSignature(djRoom?.queue || []);
   const queueNeedsUpdate = isDjHost() && localQueueSignature !== roomQueueSignature;
   if (elements.djQueueUpdateButton) {
     elements.djQueueUpdateButton.hidden = !isDjHost();
@@ -2685,8 +2697,8 @@ elements.djLoginAction.addEventListener('click', () => elements.authAction.click
 elements.djCreateButton.addEventListener('click', () => void createDjRoomFromQueue());
 elements.djQueueUpdateButton?.addEventListener('click', async () => {
   if (!isDjHost()) return;
-  const localSignature = queue.map((entry) => entry.queueId).join('|');
-  const roomSignature = (djRoom?.queue || []).map((entry) => entry.queueId).join('|');
+  const localSignature = djQueueSignature(queue);
+  const roomSignature = djQueueSignature(djRoom?.queue || []);
   if (localSignature === roomSignature || djQueueLoading) {
     renderQueue();
     return;
