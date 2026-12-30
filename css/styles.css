@@ -195,6 +195,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .queue-play, .queue-remove { display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #a9aac1; cursor: pointer; }
 .queue-play:hover { background: rgba(219, 0, 201, .15); color: var(--violet-light); }
 .queue-remove { color: #777f98; font-size: 16px; }.queue-remove:hover { background: rgba(244, 91, 123, .1); color: #ff92a5; }
+.queue-remove-locked { width: auto; padding: 0 4px; color: #f0a9ff; font-size: 7px; font-weight: 800; letter-spacing: .06em; cursor: help; }
 .queue-footer { display: flex; justify-content: space-between; gap: 15px; padding-top: 11px; border-top: 1px solid rgba(156, 78, 192, .08); color: #727a94; font-size: 8px; }
 .queue-footer > span:first-child { display: flex; align-items: center; gap: 7px; }
 .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 23px 2px 27px; color: #737b96; font-size: 9px; }
