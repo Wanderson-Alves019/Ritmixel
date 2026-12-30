@@ -338,7 +338,8 @@ async function applyDjRoomSnapshot(room) {
   const localCurrentQueueId = currentQueueId;
   const incomingQueue = Array.isArray(room.queue) ? room.queue : [];
   const incomingSignature = incomingQueue.map((entry) => entry.queueId).join('|');
-  if (host && djQueueExpectedSignature && incomingSignature !== djQueueExpectedSignature) return;
+  const localSignature = queue.map((entry) => entry.queueId).join('|');
+  if (host && incomingSignature !== localSignature) return;
   if (host && incomingSignature === djQueueExpectedSignature) djQueueExpectedSignature = '';
   djRoomSyncing = true;
   try {
