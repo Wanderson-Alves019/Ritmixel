@@ -123,6 +123,7 @@ const elements = {
   djRoomCode: $('#dj-room-code'),
   djShareCode: $('#dj-share-code'),
   djCopyCode: $('#dj-copy-code'),
+  djSyncButton: $('#dj-sync-button'),
   djParticipants: $('#dj-participants'),
   djQueue: $('#dj-queue'),
   djLeaveButton: $('#dj-leave-button'),
@@ -315,12 +316,17 @@ function renderDjRoom() {
   }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
   elements.djCopyCode.disabled = false;
+  elements.djSyncButton.disabled = !(djRoom.queue || []).length;
 }
 
 async function applyDjRoomSnapshot(room) {
   if (!room || djRoomSyncing) return;
   djRoomSyncing = true;
   try {
+    const previousRoom = djRoom;
+    const shouldAlign = !previousRoom
+      || previousRoom.currentIndex !== room.currentIndex
+      || previousRoom.status !== room.status;
     djRoom = room;
     const nextQueue = Array.isArray(room.queue) ? room.queue : [];
     const nextEntry = nextQueue[room.currentIndex];
@@ -328,17 +334,15 @@ async function applyDjRoomSnapshot(room) {
     currentQueueId = nextEntry?.queueId || null;
     persistQueue();
     renderQueue();
-    if (room.status === 'playing' && nextEntry) {
-      if (activeEntry()?.queueId !== nextEntry.queueId) currentQueueId = nextEntry.queueId;
-      await playQueueEntry(nextEntry.queueId);
-    } else if (room.status === 'paused') {
-      getPlayer()?.pauseVideo?.();
-      await stopListening();
-    } else if (room.status === 'idle') {
-      getPlayer()?.stopVideo?.();
+    if (nextEntry && room.status !== 'idle' && shouldAlign) await alignPlayerToDjRoom();
+    else if (room.status === 'idle') {
+      try { getPlayer()?.stopVideo?.(); } catch (error) { console.warn('Player do YouTube indisponível.', error); }
       await stopListening();
     }
     renderDjRoom();
+  } catch (error) {
+    elements.djStatus.textContent = 'A sala foi atualizada, mas o player não pôde acompanhar agora.';
+    console.warn('Falha ao aplicar atualização da Sala DJ.', error);
   } finally {
     djRoomSyncing = false;
   }
@@ -411,6 +415,44 @@ async function syncDjPlaybackFromPlayer(status) {
     });
   } catch (error) {
     console.warn('Não foi possível sincronizar o estado da Sala DJ.', error);
+  }
+}
+
+function djRoomPositionSeconds(room) {
+  const base = Math.max(0, Number(room?.positionSeconds) || 0);
+  if (room?.status !== 'playing') return base;
+  const startedAt = profileDate(room.startedAt)?.getTime();
+  return startedAt ? base + Math.max(0, (Date.now() - startedAt) / 1000) : base;
+}
+
+async function alignPlayerToDjRoom({ seek = true } = {}) {
+  const roomEntry = djRoom?.queue?.[djRoom.currentIndex];
+  if (!roomEntry) return false;
+  currentQueueId = roomEntry.queueId;
+  if (djRoom.status === 'idle') {
+    try { getPlayer()?.stopVideo?.(); } catch (error) { console.warn('Player do YouTube indisponível.', error); }
+    await stopListening();
+    return true;
+  }
+  let player;
+  try {
+    player = await ensurePlayer();
+  } catch (error) {
+    elements.djStatus.textContent = 'O YouTube não pôde ser carregado. Desative o bloqueador para ouvir a sala.';
+    return false;
+  }
+  if (!player) return false;
+  try {
+    await playQueueEntry(roomEntry.queueId);
+    const target = djRoomPositionSeconds(djRoom);
+    if (seek && Number.isFinite(target) && target > 0) player.seekTo(target, true);
+    if (djRoom.status === 'playing') player.playVideo?.();
+    else player.pauseVideo?.();
+    return true;
+  } catch (error) {
+    elements.djStatus.textContent = 'Não foi possível sincronizar o player do YouTube nesta sessão.';
+    console.warn('Falha ao alinhar a Sala DJ.', error);
+    return false;
   }
 }
 
@@ -2470,6 +2512,14 @@ elements.djCopyCode.addEventListener('click', async () => {
     helper.remove();
   }
   showToast('Código da sala copiado.');
+});
+elements.djSyncButton.addEventListener('click', async () => {
+  if (!djRoom) return;
+  elements.djSyncButton.disabled = true;
+  elements.djStatus.textContent = 'Sincronizando com o DJ…';
+  const aligned = await alignPlayerToDjRoom({ seek: true });
+  elements.djSyncButton.disabled = false;
+  if (aligned) showToast('Player sincronizado com o DJ.');
 });
 elements.djLeaveButton.addEventListener('click', async () => {
   if (!djRoomId) return;
