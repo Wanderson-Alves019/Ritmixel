@@ -399,6 +399,9 @@ async function applyDjRoomSnapshot(room) {
     renderDjRoom();
     if (ownedPlaylistsLoaded) renderPlaylistManager();
     if (savedPlaylistsLoaded) renderSavedPlaylists();
+    if (!host && room.status === 'playing' && getPlayer()?.getPlayerState?.() === YT_STATE.ENDED) {
+      handleEnded(getPlayer());
+    }
   } catch (error) {
     elements.djStatus.textContent = 'A sala foi atualizada, mas o player não pôde acompanhar agora.';
     console.warn('Falha ao aplicar atualização da Sala DJ.', error);
@@ -2080,7 +2083,11 @@ function handleEnded(player) {
       return;
     }
   }
-  const next = queue[entryIndex() + 1];
+  const localIndex = entryIndex();
+  const roomQueue = !isDjHost() && Array.isArray(djRoom?.queue) ? djRoom.queue : null;
+  const roomIndex = roomQueue?.findIndex((item) => item.queueId === (entry?.queueId || playerQueueId)) ?? -1;
+  const nextIndex = roomIndex >= 0 ? roomIndex + 1 : localIndex + 1;
+  const next = queue[nextIndex] || roomQueue?.[nextIndex] || null;
   if (next) void playQueueEntry(next.queueId);
   else if (repeatQueueEnabled && queue.length) void playQueueEntry(queue[0].queueId);
   else {
