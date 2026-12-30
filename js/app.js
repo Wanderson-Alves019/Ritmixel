@@ -354,6 +354,8 @@ async function applyDjRoomSnapshot(room) {
     persistQueue();
     renderQueue();
     renderDjRoom();
+    if (ownedPlaylistsLoaded) renderPlaylistManager();
+    if (savedPlaylistsLoaded) renderSavedPlaylists();
   } catch (error) {
     elements.djStatus.textContent = 'A sala foi atualizada, mas o player não pôde acompanhar agora.';
     console.warn('Falha ao aplicar atualização da Sala DJ.', error);
@@ -376,6 +378,8 @@ function subscribeToDjRoomInApp(roomId) {
       djRoomId = '';
       elements.djStatus.textContent = 'O DJ encerrou a sala. Você foi removido da sessão.';
       renderDjRoom();
+      if (ownedPlaylistsLoaded) renderPlaylistManager();
+      if (savedPlaylistsLoaded) renderSavedPlaylists();
       showToast('O DJ encerrou a Sala DJ.');
       return;
     }
@@ -1490,7 +1494,10 @@ function renderPlaylistManager() {
   elements.playlistEditVisibility.value = playlist?.visibility || 'private';
   elements.playlistEditVisibility.disabled = !playlist;
   elements.playlistDeleteButton.hidden = !playlist || isFavorites;
-  elements.playlistPlayButton.disabled = !playlist?.items.length;
+  elements.playlistPlayButton.disabled = isDjListener() || !playlist?.items.length;
+  elements.playlistPlayButton.title = isDjListener()
+    ? 'Somente o DJ pode reproduzir playlists na sala compartilhada'
+    : 'Reproduzir playlist';
   elements.playlistAddItemForm.hidden = !playlist;
   elements.playlistItemHint.textContent = isFavorites
     ? `Favoritos aceita vídeos e playlists do YouTube (até ${FAVORITE_PLAYLIST_ITEM_LIMIT} links).`
@@ -1518,7 +1525,8 @@ function renderSavedPlaylists() {
     elements.savedPlaylistsList.innerHTML = '<p class="playlist-empty">Carregando playlists salvas…</p>';
     return;
   }
-  elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}">Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
+  const listener = isDjListener();
+  elements.savedPlaylistsList.innerHTML = savedPlaylists.map((playlist) => `<article class="saved-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>Playlist pública · ${playlist.items.length} itens</small></div><button type="button" data-play-saved-owner="${escapeHtml(playlist.ownerId)}" data-play-saved-id="${escapeHtml(playlist.playlistId)}"${listener ? ' disabled title="Somente o DJ pode reproduzir playlists na sala compartilhada"' : ''}>Reproduzir</button><button type="button" data-remove-saved="${escapeHtml(playlist.saveId)}" aria-label="Remover playlist salva">×</button></article>`).join('') || '<p class="playlist-empty">Você ainda não salvou playlists públicas.</p>';
 }
 
 async function openPlaylistManager() {
@@ -1547,6 +1555,10 @@ function reloadPlaylists() {
 }
 
 async function playRitmixelPlaylist(playlist) {
+  if (isDjListener()) {
+    showToast('Somente o DJ pode iniciar playlists na sala compartilhada. Saia da sala para reproduzir uma playlist.', true);
+    return;
+  }
   if (!playlist?.items?.length) { showToast('Essa playlist não tem faixas para reproduzir.', true); return; }
   const entries = playlist.items.map((item) => ({ ...item, queueId: crypto.randomUUID(), source: item.source, title: item.title || '' }));
   queue = entries;
@@ -2624,6 +2636,8 @@ elements.djLeaveButton.addEventListener('click', async () => {
   djRoomId = '';
   djRoom = null;
   renderDjRoom();
+  if (ownedPlaylistsLoaded) renderPlaylistManager();
+  if (savedPlaylistsLoaded) renderSavedPlaylists();
   showToast(wasHost ? 'A Sala DJ foi encerrada e todos os participantes foram removidos.' : 'Você saiu da sala DJ.');
 });
 elements.globalRankingList.addEventListener('click', (event) => {
