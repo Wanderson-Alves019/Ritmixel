@@ -328,7 +328,7 @@ function renderDjRoom() {
   elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
   elements.djCopyCode.disabled = false;
   elements.djSyncButton.disabled = isDjHost() || !(djRoom.queue || []).length;
-  elements.djSyncButton.title = isDjHost() ? 'O DJ já está na fonte da reprodução.' : 'Ir para a música e o tempo atuais do DJ';
+  elements.djSyncButton.title = isDjHost() ? 'O DJ já está na fonte da reprodução.' : 'Ir para a música atual do DJ';
 }
 
 async function applyDjRoomSnapshot(room) {
@@ -434,7 +434,10 @@ function syncDjQueueIfHost() {
       .then(async () => {
         if (!isDjHost() || djRoomId !== pending.roomId) return;
         try {
-          await updateDjRoom(pending.roomId, { queue: pending.queue });
+          const currentIndex = pending.queue.findIndex((entry) => entry.queueId === currentQueueId);
+          const patch = { queue: pending.queue };
+          if (currentIndex >= 0) patch.currentIndex = currentIndex;
+          await updateDjRoom(pending.roomId, patch);
         } catch (error) {
           if (djQueueExpectedSignature === pending.queue.map((entry) => entry.queueId).join('|')) djQueueExpectedSignature = '';
           console.warn('Não foi possível atualizar a fila compartilhada.', error);
@@ -468,7 +471,7 @@ function djRoomPositionSeconds(room) {
   return startedAt ? base + Math.max(0, (Date.now() - startedAt) / 1000) : base;
 }
 
-async function alignPlayerToDjRoom({ seek = true } = {}) {
+async function alignPlayerToDjRoom() {
   const roomEntry = djRoom?.queue?.[djRoom.currentIndex];
   if (!roomEntry) return false;
   currentQueueId = roomEntry.queueId;
@@ -487,8 +490,6 @@ async function alignPlayerToDjRoom({ seek = true } = {}) {
   if (!player) return false;
   try {
     await playQueueEntry(roomEntry.queueId);
-    const target = djRoomPositionSeconds(djRoom);
-    if (seek && Number.isFinite(target) && target > 0) player.seekTo(target, true);
     if (djRoom.status === 'playing') player.playVideo?.();
     else player.pauseVideo?.();
     return true;
@@ -1132,8 +1133,10 @@ function renderQueue() {
   const listener = isDjListener();
   elements.addButton.disabled = listener;
   elements.addButton.title = listener ? 'Somente o DJ pode adicionar músicas à fila compartilhada.' : 'Adicionar à fila';
-  elements.clearQueue.disabled = queue.length === 0 || listener;
-  elements.clearQueue.title = listener ? 'Somente o DJ pode limpar a fila compartilhada.' : 'Limpar fila';
+  elements.clearQueue.disabled = queue.length === 0 || Boolean(djRoom);
+  elements.clearQueue.title = djRoom
+    ? (listener ? 'A fila compartilhada é controlada pelo DJ.' : 'Limpar fila desativado durante a Sala DJ.')
+    : 'Limpar fila';
   elements.queueEmpty.hidden = queue.length > 0;
   renderRepeatQueueButton();
 
@@ -2080,8 +2083,10 @@ elements.repeatQueueButton.addEventListener('click', () => {
 });
 
 elements.clearQueue.addEventListener('click', () => {
-  if (isDjListener()) {
-    showToast('Somente o DJ pode limpar a fila compartilhada. Saia da sala para editar sua fila.', true);
+  if (djRoom) {
+    showToast(isDjHost()
+      ? 'O botão Limpar fila fica desativado durante a Sala DJ. Remova as músicas individualmente se necessário.'
+      : 'A fila compartilhada é controlada pelo DJ.', true);
     return;
   }
   queue = [];
@@ -2618,10 +2623,10 @@ elements.djCopyCode.addEventListener('click', async () => {
 elements.djSyncButton.addEventListener('click', async () => {
   if (!djRoom) return;
   elements.djSyncButton.disabled = true;
-  elements.djStatus.textContent = 'Sincronizando com o DJ…';
-  const aligned = await alignPlayerToDjRoom({ seek: true });
+  elements.djStatus.textContent = 'Indo para a música atual do DJ…';
+  const aligned = await alignPlayerToDjRoom();
   elements.djSyncButton.disabled = false;
-  if (aligned) showToast('Player sincronizado com o DJ.');
+  if (aligned) showToast('Você foi para a música atual do DJ.');
 });
 elements.djLeaveButton.addEventListener('click', async () => {
   if (!djRoomId) return;
