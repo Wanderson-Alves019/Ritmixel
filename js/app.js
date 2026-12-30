@@ -334,18 +334,22 @@ function renderDjRoom() {
 
 async function applyDjRoomSnapshot(room) {
   if (!room || djRoomSyncing) return;
+  const host = isDjHost();
+  const localCurrentQueueId = currentQueueId;
   const incomingQueue = Array.isArray(room.queue) ? room.queue : [];
   const incomingSignature = incomingQueue.map((entry) => entry.queueId).join('|');
-  const localSignature = queue.map((entry) => entry.queueId).join('|');
-  if (isDjHost() && djQueueExpectedSignature && incomingSignature !== djQueueExpectedSignature && localSignature === djQueueExpectedSignature) return;
-  if (isDjHost() && incomingSignature === djQueueExpectedSignature) djQueueExpectedSignature = '';
+  if (host && djQueueExpectedSignature && incomingSignature !== djQueueExpectedSignature) return;
+  if (host && incomingSignature === djQueueExpectedSignature) djQueueExpectedSignature = '';
   djRoomSyncing = true;
   try {
     djRoom = room;
     const nextQueue = incomingQueue;
     const nextEntry = nextQueue[room.currentIndex];
     queue = nextQueue;
-    currentQueueId = nextEntry?.queueId || null;
+    const keepLocalHostSelection = host
+      && localCurrentQueueId
+      && nextQueue.some((entry) => entry.queueId === localCurrentQueueId);
+    currentQueueId = keepLocalHostSelection ? localCurrentQueueId : nextEntry?.queueId || null;
     if (playerQueueId && !nextQueue.some((entry) => entry.queueId === playerQueueId)) {
       playerQueueId = null;
       countedPlaybackKey = '';
@@ -1890,6 +1894,13 @@ async function playQueueEntry(queueId) {
     return;
   }
   currentQueueId = queueId;
+  if (isDjHost() && djRoom?.queue?.some((item) => item.queueId === queueId)) {
+    djRoom = {
+      ...djRoom,
+      currentIndex: djRoom.queue.findIndex((item) => item.queueId === queueId),
+    };
+    renderDjRoom();
+  }
   setIdleArtworkVisible(false);
   updateNowPlaying(entry, {});
   renderQueue();
