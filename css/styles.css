@@ -2050,3 +2050,25 @@ body.modal-open { overflow: hidden; }
   .public-now-playing-track { grid-template-columns: 42px minmax(0,1fr); }
   .public-now-playing-track button { grid-column: 2; justify-self: start; }
 }
+
+
+/* Ação manual da Sala DJ: destaque e toque confortável no celular. */
+@media (max-width: 700px) {
+  .queue-actions .dj-queue-update-button {
+    flex: 1 1 100%;
+    order: -1;
+    min-height: 48px;
+    padding: 0 16px;
+    border-width: 1px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #287f72 0%, #4057ad 100%);
+    color: #f3fffb;
+    font-size: 12px;
+    letter-spacing: .01em;
+    box-shadow: 0 8px 22px rgba(38, 116, 148, .22), inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  .queue-actions .dj-queue-update-button::before { content: '↻'; margin-right: 8px; font-size: 16px; }
+  .queue-actions .dj-queue-update-button:hover:not(:disabled),
+  .queue-actions .dj-queue-update-button:focus-visible { border-color: rgba(190,255,232,.9); background: linear-gradient(135deg, #319889 0%, #526bd0 100%); color: #fff; box-shadow: 0 10px 26px rgba(38, 116, 148, .3), inset 0 1px 0 rgba(255,255,255,.26); }
+  .queue-actions .dj-queue-update-button:disabled { background: linear-gradient(135deg, rgba(61,79,91,.55), rgba(57,61,94,.55)); color: #a8b5b6; box-shadow: none; }
+}
