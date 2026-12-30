@@ -476,6 +476,25 @@ async function syncDjPlaybackFromPlayer(status) {
   }
 }
 
+async function pauseDjBeforeQueueMutation() {
+  if (!isDjHost() || !djRoomId) return;
+  const player = getPlayer();
+  const isPlaying = djRoom?.status === 'playing' || player?.getPlayerState?.() === YT_STATE.PLAYING;
+  if (!isPlaying) return;
+
+  try { player?.pauseVideo?.(); } catch (error) { console.warn('Não foi possível pausar o player antes de atualizar a fila.', error); }
+  const currentIndex = djRoom?.queue?.findIndex((entry) => entry.queueId === currentQueueId) ?? -1;
+  const positionSeconds = Number(player?.getCurrentTime?.() || 0);
+  djRoom = { ...djRoom, status: 'paused', startedAt: null, positionSeconds };
+  renderDjRoom();
+  if (currentIndex < 0) return;
+  try {
+    await updateDjRoom(djRoomId, { status: 'paused', currentIndex, startedAt: null, positionSeconds });
+  } catch (error) {
+    console.warn('Não foi possível publicar a pausa antes de atualizar a fila.', error);
+  }
+}
+
 function djRoomPositionSeconds(room) {
   const base = Math.max(0, Number(room?.positionSeconds) || 0);
   if (room?.status !== 'playing') return base;
@@ -1400,7 +1419,7 @@ async function favoriteCassetteTrack(track) {
   }
 }
 
-function addCassetteTrackToQueue(track) {
+async function addCassetteTrackToQueue(track) {
   if (isDjListener()) {
     showToast('Somente o DJ pode adicionar músicas à fila da Sala DJ.', true);
     return;
@@ -1431,6 +1450,7 @@ function addCassetteTrackToQueue(track) {
 
   const [entry] = buildCassetteQueue([track]);
   if (!entry) return;
+  await pauseDjBeforeQueueMutation();
   queue.push(entry);
   elements.queueLoginNotice.hidden = true;
   persistQueue();
@@ -1917,7 +1937,7 @@ async function playQueueEntry(queueId) {
   }
 }
 
-function addLink(rawValue) {
+async function addLink(rawValue) {
   if (isDjListener()) {
     showToast('Somente o DJ pode alterar a fila compartilhada. Saia da sala para usar sua fila.', true);
     return;
@@ -1960,6 +1980,7 @@ function addLink(rawValue) {
     thumbnail: parsed.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg` : '',
     addedAt: Date.now(),
   };
+  await pauseDjBeforeQueueMutation();
   queue.push(entry);
   elements.queueLoginNotice.hidden = true;
   persistQueue();
@@ -2070,7 +2091,7 @@ function renderInitialQueue() {
 
 elements.addForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  addLink(elements.linkInput.value);
+  void addLink(elements.linkInput.value);
 });
 
 elements.queue.addEventListener('click', (event) => {
@@ -2248,7 +2269,7 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
 
 elements.friendList.addEventListener('click', (event) => {
   const addTrack = event.target.closest('[data-add-friend-track]');
-  if (addTrack) { addLink(addTrack.dataset.addFriendTrack); return; }
+  if (addTrack) { void addLink(addTrack.dataset.addFriendTrack); return; }
   const button = event.target.closest('[data-view-profile]');
   if (!button || !button.dataset.viewProfile) return;
   void showProfileByShortId(button.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
@@ -2679,7 +2700,7 @@ elements.globalRankingList.addEventListener('click', (event) => {
   if (parsed && canAddDuplicateLink(queue, parsed) && !canAddQueueEntry(Boolean(getCurrentUser()), queue.length)) {
     closeGlobalRankingModal();
   }
-  addLink(link);
+  void addLink(link);
 });
 elements.globalRankingList.addEventListener('error', showThumbnailFallback, true);
 document.addEventListener('keydown', (event) => {
@@ -2740,7 +2761,7 @@ elements.cassettesModal.addEventListener('click', (event) => {
     if (track) void favoriteCassetteTrack(track);
   } else if (queueButton && !queueButton.disabled) {
     const track = cassetteCatalog[selectedCassetteYear]?.[Number(queueButton.dataset.cassetteQueue)];
-    if (track) addCassetteTrackToQueue(track);
+    if (track) void addCassetteTrackToQueue(track);
   } else if (playButton && !playButton.disabled) {
     void playCassetteYear(playButton.dataset.cassettePlayYear);
   }
@@ -2837,7 +2858,7 @@ elements.profileModalContent.addEventListener('click', async (event) => {
     return;
   }
   const addTrack = event.target.closest('[data-add-public-track]');
-  if (addTrack) { addLink(addTrack.dataset.addPublicTrack); return; }
+  if (addTrack) { void addLink(addTrack.dataset.addPublicTrack); return; }
   const play = event.target.closest('[data-public-play-owner]');
   if (!play) return;
   try {
