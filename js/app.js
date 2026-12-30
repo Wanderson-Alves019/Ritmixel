@@ -42,6 +42,7 @@ const elements = {
   queue: $('#queue-list'),
   queueCount: $('#queue-count'),
   queueStorage: $('#queue-storage'),
+  djQueueUpdateButton: $('#dj-queue-update-button'),
   queueEmpty: $('#queue-empty'),
   queueArtwork: $('#queue-empty-art'),
   clearQueue: $('#clear-queue'),
@@ -465,32 +466,27 @@ function syncDjQueueIfHost() {
   renderDjRoom();
   djQueuePendingSnapshot = { roomId: djRoomId, queue: nextQueue };
   djQueueExpectedSignature = nextQueue.map((entry) => entry.queueId).join('|');
-  window.clearTimeout(djQueueSyncTimer);
-  djQueueSyncTimer = window.setTimeout(() => {
-    const pending = djQueuePendingSnapshot;
-    djQueuePendingSnapshot = null;
-    djQueueSyncTimer = 0;
-    if (!pending) return;
-    djQueueWriteChain = djQueueWriteChain
-      .catch(() => {})
-      .then(async () => {
-        if (!isDjHost() || djRoomId !== pending.roomId) return;
-        try {
-          const currentIndex = pending.queue.findIndex((entry) => entry.queueId === currentQueueId);
-          const patch = { queue: pending.queue };
-          if (currentIndex >= 0) patch.currentIndex = currentIndex;
-          await updateDjRoom(pending.roomId, patch);
-        } catch (error) {
-          if (djQueueExpectedSignature === pending.queue.map((entry) => entry.queueId).join('|')) djQueueExpectedSignature = '';
-          djQueueLoading = false;
-          djQueueLoadingSignature = '';
-          renderDjQueueLoading();
-          renderQueue();
-          showToast('Não foi possível atualizar a fila compartilhada.', true);
-          console.warn('Não foi possível atualizar a fila compartilhada.', error);
-        }
-      });
-  }, 220);
+  const pending = djQueuePendingSnapshot;
+  djQueuePendingSnapshot = null;
+  djQueueWriteChain = djQueueWriteChain
+    .catch(() => {})
+    .then(async () => {
+      if (!isDjHost() || djRoomId !== pending.roomId) return;
+      try {
+        const currentIndex = pending.queue.findIndex((entry) => entry.queueId === currentQueueId);
+        const patch = { queue: pending.queue };
+        if (currentIndex >= 0) patch.currentIndex = currentIndex;
+        await updateDjRoom(pending.roomId, patch);
+      } catch (error) {
+        if (djQueueExpectedSignature === pending.queue.map((entry) => entry.queueId).join('|')) djQueueExpectedSignature = '';
+        djQueueLoading = false;
+        djQueueLoadingSignature = '';
+        renderDjQueueLoading();
+        renderQueue();
+        showToast('Não foi possível atualizar a fila compartilhada.', true);
+        console.warn('Não foi possível atualizar a fila compartilhada.', error);
+      }
+    });
 }
 
 async function syncDjPlaybackFromPlayer(status) {
@@ -1198,6 +1194,16 @@ function renderQueue() {
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
   const listener = isDjListener();
   const queueLoading = isDjHost() && djQueueLoading;
+  const localQueueSignature = queue.map((entry) => entry.queueId).join('|');
+  const roomQueueSignature = (djRoom?.queue || []).map((entry) => entry.queueId).join('|');
+  const queueNeedsUpdate = isDjHost() && localQueueSignature !== roomQueueSignature;
+  if (elements.djQueueUpdateButton) {
+    elements.djQueueUpdateButton.hidden = !isDjHost();
+    elements.djQueueUpdateButton.disabled = !queueNeedsUpdate || queueLoading;
+    elements.djQueueUpdateButton.title = queueLoading
+      ? 'Aguarde a confirmação da fila.'
+      : queueNeedsUpdate ? 'Publicar a fila atual para os ouvintes' : 'A fila da sala já está atualizada';
+  }
   elements.addButton.disabled = listener || queueLoading;
   elements.addButton.title = listener
     ? 'Somente o DJ pode adicionar músicas à fila compartilhada.'
@@ -1488,7 +1494,6 @@ async function addCassetteTrackToQueue(track) {
 
   const [entry] = buildCassetteQueue([track]);
   if (!entry) return;
-  startDjQueueLoading();
   await pauseDjBeforeQueueMutation();
   queue.push(entry);
   elements.queueLoginNotice.hidden = true;
@@ -1830,10 +1835,7 @@ function updateNowPlaying(entry, videoData = {}) {
     const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
     if (entry.thumbnail !== thumbnail) { entry.thumbnail = thumbnail; queueChanged = true; }
   }
-  if (queueChanged) {
-    persistQueue();
-    void syncDjQueueIfHost();
-  }
+  if (queueChanged) persistQueue();
   elements.title.textContent = title;
   elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist externa' : 'Buscando canal…');
   const metadataValues = [
@@ -2019,7 +2021,6 @@ async function addLink(rawValue) {
     thumbnail: parsed.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(parsed.videoId)}/hqdefault.jpg` : '',
     addedAt: Date.now(),
   };
-  startDjQueueLoading();
   await pauseDjBeforeQueueMutation();
   queue.push(entry);
   elements.queueLoginNotice.hidden = true;
@@ -2030,7 +2031,6 @@ async function addLink(rawValue) {
   elements.linkInput.value = '';
   syncClearButton(elements.linkInput);
   showToast(parsed.kind === 'playlist' ? 'Playlist adicionada à fila.' : 'Faixa adicionada à fila.');
-  void syncDjQueueIfHost();
 
   if (!currentQueueId) void playQueueEntry(entry.queueId);
 }
@@ -2116,7 +2116,6 @@ function removeEntry(queueId) {
     }
   }
   renderQueue();
-  void syncDjQueueIfHost();
 }
 
 function renderInitialQueue() {
@@ -2192,7 +2191,6 @@ elements.clearQueue.addEventListener('click', () => {
   renderQueue();
   announce('Fila limpa.');
   showToast('Fila limpa. Hora de começar outra sequência.');
-  void syncDjQueueIfHost();
 });
 
 elements.playButton.addEventListener('click', () => {
@@ -2685,6 +2683,19 @@ elements.djModal.addEventListener('click', (event) => {
 });
 elements.djLoginAction.addEventListener('click', () => elements.authAction.click());
 elements.djCreateButton.addEventListener('click', () => void createDjRoomFromQueue());
+elements.djQueueUpdateButton?.addEventListener('click', async () => {
+  if (!isDjHost()) return;
+  const localSignature = queue.map((entry) => entry.queueId).join('|');
+  const roomSignature = (djRoom?.queue || []).map((entry) => entry.queueId).join('|');
+  if (localSignature === roomSignature || djQueueLoading) {
+    renderQueue();
+    return;
+  }
+  startDjQueueLoading();
+  elements.djQueueUpdateButton.disabled = true;
+  await pauseDjBeforeQueueMutation();
+  if (isDjHost()) syncDjQueueIfHost();
+});
 elements.djJoinForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void joinDjRoomFromInput(elements.djJoinInput.value);
