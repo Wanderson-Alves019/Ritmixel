@@ -250,6 +250,7 @@ let djQueueWriteChain = Promise.resolve();
 let djQueueExpectedSignature = '';
 let djQueueSyncTimer = 0;
 let djQueuePendingSnapshot = null;
+let playRequestSequence = 0;
 
 function stopRealtimeSubscription(unsubscribe) {
   if (typeof unsubscribe !== 'function') return;
@@ -421,6 +422,13 @@ async function updateDjPlayback(status, currentIndex = djRoom?.currentIndex || 0
 function syncDjQueueIfHost() {
   if (!isDjHost() || !djRoomId) return;
   const nextQueue = queue.map((entry) => ({ ...entry }));
+  const optimisticCurrentIndex = nextQueue.findIndex((entry) => entry.queueId === currentQueueId);
+  djRoom = {
+    ...djRoom,
+    queue: nextQueue,
+    currentIndex: optimisticCurrentIndex >= 0 ? optimisticCurrentIndex : djRoom.currentIndex,
+  };
+  renderDjRoom();
   djQueuePendingSnapshot = { roomId: djRoomId, queue: nextQueue };
   djQueueExpectedSignature = nextQueue.map((entry) => entry.queueId).join('|');
   window.clearTimeout(djQueueSyncTimer);
@@ -1874,6 +1882,7 @@ async function ensurePlayer() {
 }
 
 async function playQueueEntry(queueId) {
+  const requestId = ++playRequestSequence;
   const entry = queue.find((item) => item.queueId === queueId);
   if (!entry) return;
   if (!isPlayableQueueEntry(entry)) {
@@ -1886,6 +1895,7 @@ async function playQueueEntry(queueId) {
   renderQueue();
   try {
     const player = await ensurePlayer();
+    if (requestId !== playRequestSequence) return;
     if (playerReady && activeEntry()?.queueId === entry.queueId) {
       playerQueueId = entry.queueId;
       playEntry(player, entry);
