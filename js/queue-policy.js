@@ -21,6 +21,36 @@ export function canAddQueueEntry(isAuthenticated, queueLength) {
   return Number.isFinite(queueLength) && queueLength < VISITOR_QUEUE_LIMIT;
 }
 
+/**
+ * Reduz uma fila ao limite de visitante sem interromper a faixa atual.
+ *
+ * Se currentQueueId estiver na fila, ele é mantido e os lugares restantes
+ * são preenchidos primeiro pelos próximos itens e, se eles acabarem, pelos
+ * itens anteriores mais próximos. O resultado preserva a ordem original da
+ * fila, para anterior/próxima continuarem fazendo sentido. Sem faixa atual
+ * válida, ficam os primeiros itens.
+ */
+export function trimQueueToVisitorLimit(queue, currentQueueId = '', limit = VISITOR_QUEUE_LIMIT) {
+  if (!Array.isArray(queue)) return [];
+  const normalizedLimit = Number.isFinite(limit) && limit >= 0
+    ? Math.floor(limit)
+    : VISITOR_QUEUE_LIMIT;
+  if (queue.length <= normalizedLimit) return [...queue];
+  if (normalizedLimit === 0) return [];
+
+  const currentIndex = queue.findIndex((entry) => entry?.queueId === currentQueueId);
+  if (currentIndex < 0) return queue.slice(0, normalizedLimit);
+
+  const selectedIndexes = new Set([currentIndex]);
+  for (let index = currentIndex + 1; index < queue.length && selectedIndexes.size < normalizedLimit; index += 1) {
+    selectedIndexes.add(index);
+  }
+  for (let index = currentIndex - 1; index >= 0 && selectedIndexes.size < normalizedLimit; index -= 1) {
+    selectedIndexes.add(index);
+  }
+  return queue.filter((_, index) => selectedIndexes.has(index));
+}
+
 export function linkIdentity(entry) {
   if (!entry || typeof entry !== 'object') return '';
   if (entry.kind === 'video' && isValidVideoId(entry.videoId)) {
