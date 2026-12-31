@@ -44,7 +44,8 @@
   também é recusado com essa mensagem, e as regras bloqueiam criar, reenviar
   ou aceitar solicitação havendo bloqueio em qualquer sentido. Quem bloqueou
   também não vê o bloqueado nas sugestões (e vice-versa).
-- Desbloquear fica na aba flutuante "Vinil empenado" → "Usuários bloqueados",
+- Desbloquear fica no item "Vinil empenado" da barra lateral →
+  "Usuários bloqueados",
   com confirmação.
   Desbloquear não restaura a amizade.
 
@@ -82,8 +83,16 @@
   nos seus amigos" usam só o x branco padrão dentro do campo para limpar o
   texto; o botão x roxo ao lado do campo de busca foi removido nesses três
   campos. Limpar a busca de amigos volta a mostrar a lista inteira.
-- A seção "Usuários bloqueados" saiu do Meu perfil e foi para a aba
-  flutuante "Vinil empenado", na lateral do player, visível só para usuário
-  logado, com disco de vinil torto decorativo e contagem de bloqueados.
+- A seção "Usuários bloqueados" saiu do Meu perfil e foi para o
+  "Vinil empenado", visível só para usuário logado, com disco de vinil
+  torto decorativo e contagem de bloqueados.
   Bloquear/desbloquear continua igual, com confirmação; estado vazio:
   "Nenhum usuário bloqueado. Seu vinil está tocando liso. 🎶"
+
+## Vinil empenado na barra lateral
+- O "Vinil empenado" deixou de ser uma aba flutuante na borda do player e
+  virou um item da barra lateral (gaveta de navegação), entre "Amigos e
+  perfis" e "Sala DJ", no mesmo padrão visual dos outros itens, com o
+  disquinho torto como ícone e o selo de contagem de bloqueados.
+- Só aparece para usuário logado. Ao tocar, a gaveta fecha e abre o mesmo
+  painel de usuários bloqueados de antes; bloquear/desbloquear não mudou.

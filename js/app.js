@@ -189,7 +189,7 @@ const elements = {
   invisibleModeNotice: $('#invisible-mode-notice'),
   invisibleModeStatus: $('#invisible-mode-status'),
   blockedUsersSection: $('#blocked-users-section'),
-  warpedVinylTab: $('#warped-vinyl-tab'),
+  warpedVinylNav: $('#warped-vinyl-nav'),
   warpedVinylCount: $('#warped-vinyl-count'),
   warpedVinylModal: $('#warped-vinyl-modal'),
   warpedVinylClose: $('#warped-vinyl-close'),
@@ -1276,7 +1276,7 @@ function renderBlockedUsers() {
     elements.warpedVinylCount.hidden = blockedIds.length === 0;
     elements.warpedVinylCount.textContent = String(blockedIds.length);
   }
-  elements.warpedVinylTab?.setAttribute(
+  elements.warpedVinylNav?.setAttribute(
     'aria-label',
     blockedIds.length
       ? `Vinil empenado: ${blockedIds.length} ${blockedIds.length === 1 ? 'usuário bloqueado' : 'usuários bloqueados'}`
@@ -1386,8 +1386,8 @@ function renderProfile() {
   elements.invisibleModeSwitchLabel.textContent = invisible ? 'Ativado' : 'Desativado';
   elements.invisibleModeSwitch.disabled = !profileLoaded || isSavingInvisibleMode;
   elements.invisibleModeNotice.hidden = !profileLoaded || !invisible;
-  elements.warpedVinylTab.hidden = !isLoggedIn;
-  elements.warpedVinylTab.disabled = !profileLoaded;
+  elements.warpedVinylNav.hidden = !isLoggedIn;
+  elements.warpedVinylNav.setAttribute('aria-disabled', String(!profileLoaded));
   if (profileLoaded) void refreshBlockedProfiles();
   else renderBlockedUsers();
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
@@ -3164,7 +3164,7 @@ function closeFriendsModal() {
 function openWarpedVinylModal() {
   if (!signedInUser || !profile) return;
   elements.warpedVinylModal.hidden = false;
-  elements.warpedVinylTab.setAttribute('aria-expanded', 'true');
+  elements.warpedVinylNav.setAttribute('aria-expanded', 'true');
   syncModalOpenState();
   void refreshBlockedProfiles();
   elements.warpedVinylClose.focus();
@@ -3172,9 +3172,9 @@ function openWarpedVinylModal() {
 
 function closeWarpedVinylModal() {
   elements.warpedVinylModal.hidden = true;
-  elements.warpedVinylTab.setAttribute('aria-expanded', 'false');
+  elements.warpedVinylNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
-  elements.warpedVinylTab.focus({ preventScroll: true });
+  restoreNavigationFocus(elements.warpedVinylNav);
 }
 
 let modalBodyScrollY = 0;
@@ -3389,12 +3389,12 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .global-ranking-nav, .dj-nav');
+  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .warped-vinyl-nav, .global-ranking-nav, .dj-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
   if (event.key !== 'Tab' || elements.mobileMenuToggle.getAttribute('aria-expanded') !== 'true') return;
-  const focusable = [...elements.topNav.querySelectorAll('button:not([disabled]), a[href]')];
+  const focusable = [...elements.topNav.querySelectorAll('button:not([disabled]), a[href]')].filter((item) => !item.hidden);
   const first = focusable[0];
   const last = focusable.at(-1);
   if (event.shiftKey && document.activeElement === first) {
@@ -3445,7 +3445,10 @@ elements.friendsModalClose.addEventListener('click', closeFriendsModal);
 elements.friendsModal.addEventListener('click', (event) => {
   if (event.target === elements.friendsModal) closeFriendsModal();
 });
-elements.warpedVinylTab.addEventListener('click', openWarpedVinylModal);
+elements.warpedVinylNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openWarpedVinylModal();
+});
 elements.warpedVinylClose.addEventListener('click', closeWarpedVinylModal);
 elements.warpedVinylModal.addEventListener('click', (event) => {
   if (event.target === elements.warpedVinylModal) closeWarpedVinylModal();
@@ -3858,7 +3861,7 @@ watchAuth(async (user) => {
   blockedProfilesKey = '';
   blockedProfilesRequestId += 1;
   elements.warpedVinylModal.hidden = true;
-  elements.warpedVinylTab.setAttribute('aria-expanded', 'false');
+  elements.warpedVinylNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
   pendingBlockAction = null;
   blockingUserId = '';
