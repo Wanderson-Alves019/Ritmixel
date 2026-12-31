@@ -169,6 +169,7 @@
               <div><span class="section-kicker">A PRÓXIMA SEQUÊNCIA</span><h2 id="queue-title">Sua fila <span id="queue-count">0</span></h2></div>
             </div>
             <div class="queue-actions">
+              <button class="surprise-button" id="surprise-button" type="button" title="Montar uma fila surpresa com favoritos, fitas, Top 10 e amigos">✦ Surpreenda-me</button>
               <button class="repeat-queue-button" id="repeat-queue-button" type="button" aria-pressed="false" title="Repetir a fila ao terminar">↻ Replay</button>
               <button class="clear-button" id="clear-queue" type="button" disabled>Limpar fila</button>
             </div>
@@ -176,6 +177,7 @@
           <div class="queue-list" id="queue-list" aria-live="off">
             <div class="queue-empty" id="queue-empty"><img class="queue-empty-art" id="queue-empty-art" src="./assets/cade-a-musica.webp" alt="Arte Cadê a música?" loading="lazy" decoding="async" /><span class="queue-empty-copy"><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e comece sua próxima sequência.</small></span></div>
           </div>
+          <div class="surprise-note" id="surprise-note" hidden><p id="surprise-note-text" role="status" aria-live="polite"></p><button class="surprise-undo" id="surprise-undo" type="button">Desfazer</button></div>
           <div class="queue-footer"><span><span class="secure-dot"></span> Sua fila fica salva neste navegador</span><span id="queue-storage">0 faixas adicionadas</span></div>
         </section>
 
@@ -222,6 +224,32 @@
           <section class="profile-badges-section" aria-labelledby="profile-badges-title">
             <div><h3 id="profile-badges-title">Insígnias</h3><p>Marcas da sua jornada no Ritmixel.</p></div>
             <div class="profile-badges" id="profile-badges"><p class="badges-empty">Entre com Google para ver suas insígnias.</p></div>
+          </section>
+
+          <section class="pinned-track-section" id="pinned-track-section" hidden aria-labelledby="pinned-track-title">
+            <div class="profile-section-heading"><h3 id="pinned-track-title">Música favorita fixada</h3><p>Aparece em destaque no seu perfil público, com botão para adicionar na fila.</p></div>
+            <div class="pinned-track-card" id="pinned-track-card"></div>
+            <form class="pinned-track-form" id="pinned-track-form">
+              <label for="pinned-track-link">Fixar pelo link do YouTube</label>
+              <div class="pinned-track-row"><input id="pinned-track-link" type="url" inputmode="url" placeholder="Cole o link da sua música favorita" /><button type="submit">Fixar</button></div>
+              <div class="pinned-track-actions">
+                <button class="pinned-track-current" id="pinned-track-current" type="button">Fixar a música atual</button>
+                <label class="pinned-track-favorites-label" for="pinned-track-favorites">ou escolha dos Favoritos</label>
+                <select id="pinned-track-favorites" aria-label="Escolher uma música dos Favoritos para fixar"><option value="">Favoritos…</option></select>
+                <button class="pinned-track-remove" id="pinned-track-remove" type="button" hidden>Remover música fixada</button>
+              </div>
+              <p class="tool-status" id="pinned-track-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+
+          <section class="weekly-summary-section" id="weekly-summary-section" hidden aria-labelledby="weekly-summary-title">
+            <div class="profile-section-heading"><h3 id="weekly-summary-title">Resumo da semana</h3><p id="weekly-summary-range">De segunda a domingo, na sua frequência.</p></div>
+            <div class="weekly-summary-body" id="weekly-summary-body"><p class="weekly-summary-empty">Carregando sua semana…</p></div>
+          </section>
+
+          <section class="achievements-section" id="achievements-section" hidden aria-labelledby="achievements-title">
+            <div class="profile-section-heading"><h3 id="achievements-title">Conquistas e selos</h3><p id="achievements-summary">Suas marcas no Ritmixel.</p></div>
+            <div class="achievements-grid" id="achievements-grid"></div>
           </section>
 
           <div class="profile-tools" id="profile-tools" hidden>
@@ -370,6 +398,17 @@
                 <button class="dj-sync-button" id="dj-sync-button" type="button">↻ Sincronizar com o DJ</button>
                 <div class="dj-control-row"><button id="dj-leave-button" type="button">Sair da sala</button></div>
                 <section class="dj-reactions" aria-labelledby="dj-reactions-title"><div class="dj-reactions-heading"><h3 id="dj-reactions-title">Reações à música atual</h3><span id="dj-reactions-total">Nenhuma reação ainda</span></div><div class="dj-reaction-buttons" role="group" aria-label="Reagir à música atual da sala"><button class="dj-reaction-button" type="button" data-dj-reaction="alegre" aria-pressed="false" aria-label="Reagir: alegre"><svg class="dj-reaction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.6h.01M15.4 9.6h.01"/><path d="M8.2 13.6c1 1.7 2.3 2.6 3.8 2.6s2.8-.9 3.8-2.6"/></svg><span>Alegre</span><strong data-dj-reaction-percent="alegre">0%</strong></button><button class="dj-reaction-button" type="button" data-dj-reaction="triste" aria-pressed="false" aria-label="Reagir: triste"><svg class="dj-reaction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.8h.01M15.4 9.8h.01"/><path d="M8.4 16.4c1-1.5 2.2-2.2 3.6-2.2s2.6.7 3.6 2.2"/></svg><span>Triste</span><strong data-dj-reaction-percent="triste">0%</strong></button><button class="dj-reaction-button" type="button" data-dj-reaction="neutro" aria-pressed="false" aria-label="Reagir: neutro"><svg class="dj-reaction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.8h.01M15.4 9.8h.01"/><path d="M8.8 15.2h6.4"/></svg><span>Neutro</span><strong data-dj-reaction-percent="neutro">0%</strong></button><button class="dj-reaction-button" type="button" data-dj-reaction="raiva" aria-pressed="false" aria-label="Reagir: com raiva"><svg class="dj-reaction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6"/><path d="M6.9 8.2l3.4 1.5M17.1 8.2l-3.4 1.5"/><path d="M8.8 10.6h.01M15.2 10.6h.01"/><path d="M8.6 16.6c1-1.3 2.1-1.9 3.4-1.9s2.4.6 3.4 1.9"/></svg><span>Com raiva</span><strong data-dj-reaction-percent="raiva">0%</strong></button></div><div class="dj-reaction-bars" id="dj-reaction-bars" aria-live="polite"></div><p class="dj-reactions-note">Uma reação por pessoa em cada música; toque de novo na mesma para retirar. As reações ficam guardadas por música da fila e somem se ela sair da fila.</p></section>
+                <section class="dj-suggestions" aria-labelledby="dj-suggestions-title">
+                  <div class="dj-suggestions-heading"><h3 id="dj-suggestions-title">Sugestões dos ouvintes</h3><span id="dj-suggestions-count">0/5</span></div>
+                  <form class="dj-suggestion-form" id="dj-suggestion-form" hidden>
+                    <label for="dj-suggestion-link">Sugerir uma música para a fila</label>
+                    <div class="id-input-row"><input id="dj-suggestion-link" type="url" inputmode="url" placeholder="Cole o link do YouTube" /><button type="submit" id="dj-suggestion-submit">Sugerir</button></div>
+                    <p class="dj-suggestions-hint">Até 5 sugestões pendentes na sala. O DJ escolhe entre “+ Fila” e “Ignorar”.</p>
+                  </form>
+                  <p class="dj-suggestions-hint" id="dj-suggestions-host-hint" hidden>Você é o DJ: aprove com “+ Fila” ou ignore as sugestões dos ouvintes.</p>
+                  <div class="dj-suggestions-list" id="dj-suggestions-list"></div>
+                  <p class="tool-status" id="dj-suggestions-status" role="status" aria-live="polite"></p>
+                </section>
                 <div class="dj-grid"><section><h3>Fila compartilhada</h3><div class="dj-queue" id="dj-queue"></div></section><section><h3 id="dj-participants-title">Participantes</h3><div class="dj-participants" id="dj-participants"></div></section></div>
               </div>
             </section>
@@ -408,6 +447,11 @@
             <label for="search-user-id">Ver perfil por ID</label>
             <div class="id-input-row"><input class="native-clear-input" id="search-user-id" type="search" data-native-clear autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
           </form>
+          <section class="friends-weekly-top-card" aria-labelledby="friends-weekly-top-title">
+            <div class="friend-suggestions-heading"><div><span class="section-kicker">NA FREQUÊNCIA DA GALERA</span><h3 id="friends-weekly-top-title">Top da semana dos amigos</h3></div><span class="friend-suggestions-note">Segunda a domingo</span></div>
+            <div class="friends-weekly-top-list" id="friends-weekly-top-list"></div>
+            <p class="friends-weekly-top-note">Cada pessoa publica só as 5 músicas mais ouvidas da própria semana. Sem histórico completo, e o modo invisível continua escondendo o “Ouvindo agora”.</p>
+          </section>
           <section class="friend-suggestions-card" aria-labelledby="friend-suggestions-title">
             <div class="friend-suggestions-heading"><div><span class="section-kicker">DESCUBRA NOVAS CONEXÕES</span><h3 id="friend-suggestions-title">Talvez você conheça</h3></div><span class="friend-suggestions-note">Amigos em comum</span></div>
             <div class="friend-suggestions-list" id="friend-suggestions"></div>
@@ -495,6 +539,16 @@
     </div>
 
     
+    <button class="shortcuts-tab" id="shortcuts-tab" type="button" aria-haspopup="dialog" aria-controls="shortcuts-panel" aria-expanded="false"><span aria-hidden="true">⌨</span> Atalhos</button>
+    <div class="shortcuts-backdrop" id="shortcuts-backdrop" hidden></div>
+    <aside class="shortcuts-panel" id="shortcuts-panel" role="dialog" aria-modal="false" aria-labelledby="shortcuts-title" hidden>
+      <button class="profile-modal-close" id="shortcuts-close" type="button" aria-label="Fechar atalhos de teclado">×</button>
+      <span class="section-kicker">TECLADO NA MÃO</span>
+      <h2 id="shortcuts-title">Atalhos do player</h2>
+      <p>Funcionam fora dos campos de texto e com os painéis fechados.</p>
+      <ul class="shortcuts-list" id="shortcuts-list"></ul>
+    </aside>
+
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
     <script type="module" src="./js/app.js"></script>

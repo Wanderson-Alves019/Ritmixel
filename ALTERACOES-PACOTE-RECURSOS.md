@@ -1,0 +1,72 @@
+# Pacote de recursos — atalhos, sugestões DJ, perfil, semana, Surpreenda-me, rádio na retrospectiva, top dos amigos e conquistas
+
+## O que entrou
+
+1. **Atalhos de teclado** no player: Espaço/K play-pause, ←/J faixa anterior,
+   →/L próxima, ↑/↓ volume, M mudo, F favoritar a atual, Q ir para a fila,
+   ? abrir a ajuda. Não disparam digitando em campo, com modal/gaveta abertos
+   nem com Ctrl/Meta/Alt. Em telas ≥1024px aparece uma aba lateral flutuante
+   "Atalhos" na borda direita, que abre um painel com cada atalho e as teclas
+   desenhadas (`<kbd>`); fecha com ×, Escape ou clique fora. No mobile a aba
+   não aparece.
+2. **Sugestões de links na Sala DJ**: ouvintes sugerem músicas (máximo de 5
+   pendentes na sala); o DJ não vê o formulário e decide cada sugestão com
+   "+ Fila" (entra na fila compartilhada pelo caminho normal) ou "Ignorar".
+   Quem sugeriu vê as próprias sugestões e pode retirar. Link já na fila ou
+   já sugerido avisa. Ao sair da sala, as sugestões da pessoa somem junto.
+   O sistema de sincronização da sala (fila/play/posição/host) não foi alterado.
+3. **Música favorita fixada no perfil**: em Meu perfil dá para fixar a música
+   atual, escolher dos Favoritos ou colar um link do YouTube, trocar e
+   remover. O perfil público mostra capa, título e artista com botão "+ Fila".
+4. **Resumo da semana** em Meu perfil (semana de segunda a domingo): minutos
+   ouvidos, reproduções, dias ativos, sequência atual, artista em destaque,
+   música da semana e comparação de minutos com a semana passada.
+5. **Surpreenda-me**: botão na fila que mistura favoritos, playlists, o que
+   você mais ouviu, top dos amigos, Top 10 e fitas cassetes (com o gênero
+   favorito na explicação), sem repetir o que já está na fila e respeitando o
+   limite de 3 do visitante. Mostra de onde veio a seleção e tem "Desfazer".
+   Como ouvinte na Sala DJ ele não mexe na fila compartilhada.
+6. **Rádio na retrospectiva**: ouvindo rádio logado, o tempo por emissora é
+   registrado de forma agregada e privada (total do ano + por emissora, sem
+   histórico minuto a minuto nem localização; visitante não grava). Com dados
+   de rádio no ano, a retrospectiva ganha uma 4ª página com gradiente
+   laranjado: tempo total, emissora favorita, top emissoras e participação
+   rádio vs. música. Sem dados de rádio, continuam as 3 páginas de sempre,
+   inclusive no PNG/GIF.
+7. **Top da semana dos amigos** em Amigos e perfis: cada pessoa publica no
+   próprio perfil só as 5 músicas mais ouvidas da semana atual (título,
+   artista e contagem) — sem histórico completo. A seção agrega os amigos,
+   mostra quem ouviu e tem "+ Fila" em cada música. O modo invisível continua
+   escondendo o "Ouvindo agora".
+8. **Conquistas e selos**: 12 conquistas derivadas do uso (primeira faixa,
+   100/500 reproduções, 10h de escuta, 7/30 dias de sequência, primeira Sala
+   DJ, 5 amigos, primeira rádio favorita, gênero definido, música fixada e
+   50 vídeos diferentes), com ícones SVG próprios, progresso nas bloqueadas
+   ("faltam X") em Meu perfil e selos desbloqueados no perfil público.
+
+## O que passa a ser gravado (usuário logado)
+
+- `users/{id}.pinnedTrack`: a música fixada (objeto fechado e limitado).
+- `users/{id}.weeklyTop`: só as 5 músicas mais ouvidas da semana atual
+  (título/artista/contagem), publicado ao ouvir, para o top dos amigos.
+- `users/{id}.achievementIds`: apenas os IDs dos selos desbloqueados.
+- `users/{id}.hasUsedDjRoom`: marca de já ter usado a Sala DJ (conquista).
+- `users/{id}/listeningStats/{ano}/weeks/{segunda}`: reproduções da semana,
+  privadas do dono (base do resumo e do top semanal).
+- `users/{id}/radioStats/{ano}`: tempo de rádio agregado por emissora,
+  privado do dono (base da página da rádio na retrospectiva).
+- Sugestões da Sala DJ moram no documento da própria sala e somem ao sair,
+  ignorar, aceitar ou encerrar a sala.
+
+## Pendências do Wanderson
+
+- Testar `firestore.rules` no emulador e publicar no Firebase: sem isso, os
+  campos/estatísticas novos acima não gravam em produção (o app não quebra,
+  só não salva). Publicar no GitHub **não** publica as regras.
+- Testar logado: fixar música, resumo da semana, conquistas, top dos amigos.
+- Testar a Sala DJ com duas contas: sugerir, "+ Fila", "Ignorar", retirar,
+  limite de 5 e o DJ sem formulário de sugestão.
+- Ouvir rádio logado por alguns minutos e abrir a retrospectiva para ver a
+  página laranja da rádio.
+- Conferir no celular e em tela grande (aba "Atalhos" só em tela grande),
+  recarregando sem cache se algo antigo aparecer.

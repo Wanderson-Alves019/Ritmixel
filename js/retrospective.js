@@ -1,5 +1,6 @@
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js';
+import { summarizeRadioStats } from './features-policy.js';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -23,12 +24,18 @@ const GIF_PAGE_HOLD = 16;
 const GIF_TRANSITION_FRAMES = 5;
 const PREVIEW_HOLD_MS = 2600;
 const PREVIEW_TRANSITION_MS = 400;
-const PAGE_COUNT = 3;
-const OUTRO_STAGE = PAGE_COUNT + 1;
-const GIF_STAGE_COUNT = OUTRO_STAGE + 1;
+// A página da rádio (gradiente laranjado) só entra quando há escuta de
+// rádio no ano: 3 páginas sem rádio, 4 com rádio. Capa + páginas +
+// encerramento são os estágios da prévia e do GIF.
+const MAX_PAGE_COUNT = 4;
 const GIF_STAGE_FRAMES = GIF_PAGE_HOLD + GIF_TRANSITION_FRAMES;
-const GIF_FRAME_COUNT = GIF_STAGE_COUNT * GIF_STAGE_FRAMES;
-const PREVIEW_STAGE_COUNT = GIF_STAGE_COUNT;
+function radioSummary(data = current) {
+  return summarizeRadioStats(data?.radio, (Number(data?.minutes) || 0) * 60);
+}
+function pageCount() { return radioSummary().hasData ? 4 : 3; }
+function outroStage() { return pageCount() + 1; }
+function stageCount() { return outroStage() + 1; }
+function gifFrameCount() { return stageCount() * GIF_STAGE_FRAMES; }
 const GIF_FRAME_DELAY = 80;
 const coverCanvas = document.createElement('canvas');
 coverCanvas.width = ART_WIDTH;
@@ -38,7 +45,7 @@ const outroCanvas = document.createElement('canvas');
 outroCanvas.width = ART_WIDTH;
 outroCanvas.height = ART_HEIGHT;
 const outroContext = outroCanvas.getContext('2d');
-const pageCanvases = Array.from({ length: PAGE_COUNT }, () => {
+const pageCanvases = Array.from({ length: MAX_PAGE_COUNT }, () => {
   const page = document.createElement('canvas');
   page.width = ART_WIDTH;
   page.height = ART_HEIGHT;
@@ -50,7 +57,7 @@ let current = {
   year: new Date().getFullYear(), minutes: 0, totalMinutes: 0,
   videoPlays: 0, distinctVideos: 0, memberDays: 0, displayName: '', tracks: [],
   topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null,
-  dailyListening: [], periodSeconds: {}, comparison: null,
+  dailyListening: [], periodSeconds: {}, comparison: null, radio: null,
 };
 let previewFrameId = 0;
 let previewSequenceToken = 0;
@@ -61,7 +68,7 @@ let modalObserver;
 // nem liberamos PNG/GIF. Ver setRetrospectiveState().
 let retrospectiveState = 'empty';
 let retrospectiveStateMessage = '';
-let visibleStage = 0; // 0=capa, 1..3=páginas, OUTRO_STAGE=encerramento
+let visibleStage = 0; // 0=capa, 1..N=páginas, outroStage()=encerramento
 let previewPaused = false;
 let gifGenerating = false;
 let gifCancelRequested = false;
@@ -133,17 +140,25 @@ function addBrand(context, pageNumber) {
   else text(context, 'R', 100, 91, 40, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
   text(context, 'RITMIXEL', 158, 67, 19, '#ff83e4', 700);
   text(context, 'SUA RETROSPECTIVA MUSICAL', 158, 92, 14, '#c2b8d1', 500);
-  text(context, `${String(pageNumber).padStart(2, '0')} / 03`, 838, 79, 15, '#a89bb9', 700, 'right');
+  text(context, `${String(pageNumber).padStart(2, '0')} / ${String(pageCount()).padStart(2, '0')}`, 1018, 79, 15, '#a89bb9', 700, 'right');
   context.restore();
 }
 function backdrop(context, variant = 0) {
   const gradient = context.createLinearGradient(0, 0, ART_WIDTH, ART_HEIGHT);
-  gradient.addColorStop(0, variant === 1 ? '#101e2c' : '#130c22');
-  gradient.addColorStop(.52, variant === 2 ? '#321043' : '#291041');
-  gradient.addColorStop(1, '#081725');
+  if (variant === 3) {
+    // Identidade da página de rádio: gradiente laranjado.
+    gradient.addColorStop(0, '#3a1602');
+    gradient.addColorStop(.45, '#8a3a05');
+    gradient.addColorStop(.78, '#d96a08');
+    gradient.addColorStop(1, '#2a1006');
+  } else {
+    gradient.addColorStop(0, variant === 1 ? '#101e2c' : '#130c22');
+    gradient.addColorStop(.52, variant === 2 ? '#321043' : '#291041');
+    gradient.addColorStop(1, '#081725');
+  }
   context.fillStyle = gradient; context.fillRect(0, 0, ART_WIDTH, ART_HEIGHT);
   const glow = context.createRadialGradient(820, 130, 10, 820, 130, 650);
-  glow.addColorStop(0, variant === 1 ? 'rgba(77,210,201,.21)' : 'rgba(235,29,207,.25)');
+  glow.addColorStop(0, variant === 3 ? 'rgba(255,183,77,.4)' : variant === 1 ? 'rgba(77,210,201,.21)' : 'rgba(235,29,207,.25)');
   glow.addColorStop(1, 'rgba(235,29,207,0)'); context.fillStyle = glow; context.fillRect(0, 0, ART_WIDTH, 760);
   const lower = context.createRadialGradient(170, 1550, 10, 170, 1550, 520);
   lower.addColorStop(0, 'rgba(105,106,255,.16)'); lower.addColorStop(1, 'rgba(105,106,255,0)');
@@ -224,7 +239,8 @@ function hasRealRetrospectiveData(data) {
     || (Array.isArray(data.tracks) && data.tracks.some((track) => positive(track?.count)))
     || (Array.isArray(data.monthSeconds) && data.monthSeconds.some(positive))
     || (Array.isArray(data.dailyListening) && data.dailyListening.some((day) => positive(day?.seconds)))
-    || periodTotal > 0;
+    || periodTotal > 0
+    || summarizeRadioStats(data.radio).hasData;
 }
 function syncDownloadButtons() {
   const ready = retrospectiveState === 'ready';
@@ -287,7 +303,7 @@ mobileNavQuery.addEventListener?.('change', () => {
 function drawStageOpaque(stage) {
   if (!canvas || !ctx) return;
   visibleStage = stage;
-  if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, .25);
+  if (stage === outroStage()) drawOutroArtwork(outroContext, current, .25);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -518,6 +534,41 @@ function drawPageThree(context, data) {
   }
   text(context, 'Suas marcas refletem só este ano e links de vídeo individuais.', 100, 1688, 16, '#a99dbb', 500);
 }
+function drawPageRadio(context, data) {
+  const radio = radioSummary(data);
+  backdrop(context, 3);
+  pill(context, 65, 195, `CAPÍTULO 04 · RÁDIO · ${data.year}`, '#ffd9a8');
+  text(context, 'SINTONIZADO', 65, 310, 70, '#fff7ec', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'NO AR.', 65, 392, 70, '#ffcf78', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'As emissoras públicas que embalaram seu ano.', 70, 441, 22, '#ffe3c2', 500);
+  panel(context, 62, 490, 956, 250, 'rgba(255,255,255,.1)');
+  text(context, 'TEMPO DE RÁDIO NO ANO', 100, 545, 20, '#ffd9a8', 700);
+  text(context, fmt(radio.minutes), 95, 650, 110, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'minutos ouvindo rádio no Ritmixel', 105, 700, 23, '#ffe9d2', 600);
+  panel(context, 62, 770, 956, 170, 'rgba(255,255,255,.1)');
+  text(context, 'EMISSORA FAVORITA', 95, 820, 19, '#ffd9a8', 700);
+  text(context, fitText(context, radio.topStation?.name || 'Ainda descobrindo', 880, 40, 700, '"Space Grotesk", sans-serif'), 95, 878, 40, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, radio.topStation ? `${fmt(radio.topStation.minutes)} min · ${radio.topStation.percent}% do seu tempo de rádio` : 'Ouça uma emissora e ela aparece aqui.', 95, 915, 17, '#ffe3c2', 500);
+  text(context, 'TOP EMISSORAS', 62, 1010, 20, '#ffd9a8', 700);
+  radio.stations.slice(0, 5).forEach((station, index) => {
+    const y = 1035 + index * 92;
+    panel(context, 62, y, 956, 78, 'rgba(255,255,255,.1)');
+    text(context, String(index + 1).padStart(2, '0'), 90, y + 50, 20, '#ffcf78', 700);
+    text(context, fitText(context, station.name, 620, 24, 700, '"Space Grotesk", sans-serif'), 155, y + 38, 24, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+    text(context, fitText(context, station.subtitle || 'Emissora pública', 620, 15), 155, y + 63, 15, '#ffe3c2', 500);
+    text(context, `${fmt(station.minutes)} min`, 982, y + 38, 20, '#fffaff', 700, 'right');
+    text(context, `${station.percent}%`, 982, y + 63, 15, '#ffd9a8', 700, 'right');
+  });
+  const shareY = 1035 + Math.min(5, radio.stations.length) * 92 + 25;
+  panel(context, 62, shareY, 956, 190, 'rgba(255,255,255,.1)');
+  text(context, 'RÁDIO VS. MÚSICA', 95, shareY + 50, 19, '#ffd9a8', 700);
+  const radioShare = radio.radioSharePercent;
+  text(context, radioShare === null ? 'Só rádio registrado neste ano' : `${radioShare}% do seu tempo foi rádio`, 95, shareY + 105, 34, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  const barX = 95, barY = shareY + 130, barW = 880;
+  context.fillStyle = 'rgba(255,255,255,.18)'; roundedRect(context, barX, barY, barW, 16, 8); context.fill();
+  if (radioShare) { context.fillStyle = '#ff9d2e'; roundedRect(context, barX, barY, Math.max(14, barW * radioShare / 100), 16, 8); context.fill(); }
+  text(context, radioShare === null ? 'Sem tempo de música para comparar neste ano.' : `${fmt(radio.minutes)} min de rádio · ${fmt(data.minutes)} min de música`, 95, shareY + 172, 16, '#ffe3c2', 500);
+}
 function buildAlternative(data, pageIndex) {
   const metrics = calculateRetrospectiveMetrics(data); const comparison = getComparisonValues(data.comparison);
   const name = data.displayName ? ` para ${data.displayName}` : '';
@@ -525,24 +576,29 @@ function buildAlternative(data, pageIndex) {
     const artist = data.topArtist?.name ? `Artista ou canal em destaque: ${data.topArtist.name}, ${fmt(data.topArtist.count)} reproduções.` : 'Artista ou canal em destaque não identificado.';
     const peak = data.peakMonth ? `Mês de maior escuta: ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(data.year, data.peakMonth.month - 1, 1))}.` : 'Mês de maior escuta ainda não identificado.';
     const ranking = (data.tracks || []).slice(0, 5).map((track, index) => `${index + 1}. ${track.title || track.videoId || 'Vídeo'}, ${fmt(track.count)} reproduções`).join('; ') || 'Ainda não há links individuais no ranking.';
-    return `Página 1 de 3, resumo de ${data.year}${name}. ${fmt(data.minutes)} minutos no ano; ${fmt(data.totalMinutes)} minutos acumulados; ${fmt(data.videoPlays)} reproduções de links individuais e ${fmt(data.distinctVideos)} vídeos diferentes. ${artist} ${peak} Faixas mais ouvidas: ${ranking}.`;
+    return `Página 1 de ${pageCount()}, resumo de ${data.year}${name}. ${fmt(data.minutes)} minutos no ano; ${fmt(data.totalMinutes)} minutos acumulados; ${fmt(data.videoPlays)} reproduções de links individuais e ${fmt(data.distinctVideos)} vídeos diferentes. ${artist} ${peak} Faixas mais ouvidas: ${ranking}.`;
   }
   if (pageIndex === 1) {
     const periods = metrics.periods.map((period) => `${period.label}: ${period.percent}%`).join('; ');
-    return `Página 2 de 3, dias ativos e hábitos de ${data.year}${name}. ${fmt(metrics.activeDays)} dias ativos, contando dias com pelo menos 60 segundos. Maior sequência consecutiva: ${fmt(metrics.streakDays)} dias. Descoberta: ${fmt(metrics.distinctVideos)} vídeos distintos, ${Math.round((metrics.distinctVideos / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Repetição: ${fmt(metrics.replays)} repetições no ano, ${Math.round((metrics.replays / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Períodos do dia: ${periods}. Melhor período: ${metrics.bestPeriod?.label || 'sem dados suficientes'}.`;
+    return `Página 2 de ${pageCount()}, dias ativos e hábitos de ${data.year}${name}. ${fmt(metrics.activeDays)} dias ativos, contando dias com pelo menos 60 segundos. Maior sequência consecutiva: ${fmt(metrics.streakDays)} dias. Descoberta: ${fmt(metrics.distinctVideos)} vídeos distintos, ${Math.round((metrics.distinctVideos / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Repetição: ${fmt(metrics.replays)} repetições no ano, ${Math.round((metrics.replays / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Períodos do dia: ${periods}. Melhor período: ${metrics.bestPeriod?.label || 'sem dados suficientes'}.`;
+  }
+  if (pageIndex === 3) {
+    const radio = radioSummary(data);
+    const stations = radio.stations.slice(0, 5).map((station, index) => `${index + 1}. ${station.name}, ${fmt(station.minutes)} minutos`).join('; ');
+    return `Página 4 de 4, rádio de ${data.year}${name}. ${fmt(radio.minutes)} minutos de rádio no ano. Emissora favorita: ${radio.topStation?.name || 'não identificada'}. Top emissoras: ${stations}. ${radio.radioSharePercent === null ? 'Sem tempo de música para comparar.' : `O rádio foi ${radio.radioSharePercent}% do tempo total de escuta.`}`;
   }
   const compareText = comparison
     ? `Comparação anual entre ${comparison.year ?? data.year} e ${comparison.previousYear ?? 'o ano anterior'}: variação de ${deltaCopy(comparison.minutesDelta, 'minutos')} e ${deltaCopy(comparison.playsDelta, 'reproduções')}.`
     : 'Histórico insuficiente: ainda não há dados de um ano anterior para comparação; valores ausentes não são mostrados como zero.';
   const badges = metrics.badges.map((badge) => `${badge.name}: ${badge.earned ? 'conquistado' : 'em busca'}, critério ${badge.criterion}`).join('; ');
-  return `Página 3 de 3, comparação anual e conquistas de ${data.year}${name}. ${compareText} Selos calculados sem persistência: ${badges}.`;
+  return `Página 3 de ${pageCount()}, comparação anual e conquistas de ${data.year}${name}. ${compareText} Selos calculados sem persistência: ${badges}.`;
 }
 function updateNavigation() {
   if (retrospectiveState !== 'ready') return;
-  setAccessibleText(pageIndicator, 'indicator', `Página ${currentPage + 1} de ${PAGE_COUNT}`);
+  setAccessibleText(pageIndicator, 'indicator', `Página ${currentPage + 1} de ${pageCount()}`);
   if (pagePrevious) pagePrevious.disabled = currentPage === 0;
-  if (pageNext) pageNext.disabled = currentPage === PAGE_COUNT - 1;
-  setAccessibleText(canvas, 'canvas-label', `Página ${currentPage + 1} de 3: ${['Resumo anual', 'Dias ativos, repetições e períodos', 'Comparação anual e conquistas'][currentPage]}. Arte vertical 9:16 da retrospectiva Ritmixel.`);
+  if (pageNext) pageNext.disabled = currentPage === pageCount() - 1;
+  setAccessibleText(canvas, 'canvas-label', `Página ${currentPage + 1} de ${pageCount()}: ${['Resumo anual', 'Dias ativos, repetições e períodos', 'Comparação anual e conquistas', 'Rádio do ano'][currentPage]}. Arte vertical 9:16 da retrospectiva Ritmixel.`);
   setAccessibleText(canvasAlternative, 'alternative', buildAlternative(current, currentPage));
 }
 function renderAllPages() {
@@ -554,7 +610,8 @@ function renderAllPages() {
     const data = current;
     if (index === 0) drawPageOne(pageContext, data);
     else if (index === 1) drawPageTwo(pageContext, data);
-    else drawPageThree(pageContext, data);
+    else if (index === 2) drawPageThree(pageContext, data);
+    else drawPageRadio(pageContext, data);
     addBrand(pageContext, index + 1);
   });
   // Fora de 'ready' as páginas ficam só nos canvases internos: a tela
@@ -590,7 +647,7 @@ function drawOutroArtwork(context, data, progress) {
   text(context, `RITMIXEL · ${data.year}`, centerX, 1535, 19, '#a99dbb', 600, 'center', '"Space Grotesk", sans-serif');
 }
 function showPage(index, manual = true) {
-  const nextPage = Math.max(0, Math.min(PAGE_COUNT - 1, index));
+  const nextPage = Math.max(0, Math.min(pageCount() - 1, index));
   currentPage = nextPage;
   if (manual) { userNavigated = true; previewPaused = true; cancelPreviewAnimation(); syncPauseToggle(); }
   if (retrospectiveState !== 'ready') { drawPlaceholder(); return; }
@@ -602,7 +659,7 @@ function showCover() {
 }
 function stageCanvas(stage) {
   if (stage === 0) return coverCanvas;
-  if (stage === OUTRO_STAGE) return outroCanvas;
+  if (stage === outroStage()) return outroCanvas;
   return pageCanvases[stage - 1];
 }
 function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, height) {
@@ -625,7 +682,7 @@ function setPreviewStageLabel(stage) {
     setAccessibleText(canvasAlternative, 'alternative', `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`);
     if (pagePrevious) pagePrevious.disabled = true;
     if (pageNext) pageNext.disabled = false;
-  } else if (stage === OUTRO_STAGE) {
+  } else if (stage === outroStage()) {
     setAccessibleText(pageIndicator, 'indicator', `Encerramento · ${current.year}`);
     setAccessibleText(canvas, 'canvas-label', `Encerramento animado da Retrospectiva ${current.year}, com a logo Ritmixel e ondas sonoras. Arte vertical 9:16.`);
     setAccessibleText(canvasAlternative, 'alternative', `Encerramento da Retrospectiva ${current.year}: Até a próxima. Que venham novos momentos musicais.`);
@@ -642,6 +699,7 @@ export function drawRetrospective(data = {}) {
     if (!Object.prototype.hasOwnProperty.call(data, 'dailyListening')) current.dailyListening = [];
     if (!Object.prototype.hasOwnProperty.call(data, 'periodSeconds')) current.periodSeconds = {};
     if (!Object.prototype.hasOwnProperty.call(data, 'comparison')) current.comparison = null;
+    if (!Object.prototype.hasOwnProperty.call(data, 'radio')) current.radio = null;
   }
   current = { ...current, ...data };
   if (Object.prototype.hasOwnProperty.call(data, 'comparison') && data.comparison === null) current.comparison = null;
@@ -650,6 +708,8 @@ export function drawRetrospective(data = {}) {
   // Só vira 'ready' com dados reais; dados zerados caem no placeholder
   // 'empty'. O app.js pode forçar outro estado depois desta chamada com
   // setRetrospectiveState(), que sempre vence esta inferência.
+  if (visibleStage > outroStage()) visibleStage = outroStage();
+  if (currentPage > pageCount() - 1) currentPage = pageCount() - 1;
   retrospectiveState = hasRealRetrospectiveData(current) ? 'ready' : 'empty';
   if (retrospectiveState !== 'ready' && gifGenerating) gifCancelRequested = true;
   if (retrospectiveState === 'ready') retrospectiveStateMessage = '';
@@ -674,8 +734,8 @@ function playPreviewAnimation(fromStage = visibleStage) {
   cancelPreviewAnimation();
   const token = previewSequenceToken;
   const stageDuration = PREVIEW_HOLD_MS + PREVIEW_TRANSITION_MS;
-  const cycleDuration = stageDuration * PREVIEW_STAGE_COUNT;
-  const startStage = Math.max(0, Math.min(PREVIEW_STAGE_COUNT - 1, fromStage));
+  const cycleDuration = stageDuration * stageCount();
+  const startStage = Math.max(0, Math.min(stageCount() - 1, fromStage));
   const start = performance.now() - startStage * stageDuration;
   let lastStaticStage = -1;
   const animate = (now) => {
@@ -684,12 +744,12 @@ function playPreviewAnimation(fromStage = visibleStage) {
     const elapsed = (now - start) % cycleDuration;
     const stage = Math.floor(elapsed / stageDuration);
     const localTime = elapsed % stageDuration;
-    const nextStage = (stage + 1) % PREVIEW_STAGE_COUNT;
+    const nextStage = (stage + 1) % stageCount();
     if (localTime < PREVIEW_HOLD_MS) {
       // Página parada: opaca e completa, sem fade de entrada dela mesma.
       visibleStage = stage;
       setPreviewStageLabel(stage);
-      if (stage === OUTRO_STAGE) {
+      if (stage === outroStage()) {
         drawOutroArtwork(outroContext, current, localTime / PREVIEW_HOLD_MS);
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
         ctx.drawImage(outroCanvas, 0, 0, canvas.width, canvas.height);
@@ -706,7 +766,7 @@ function playPreviewAnimation(fromStage = visibleStage) {
       const progress = (localTime - PREVIEW_HOLD_MS) / PREVIEW_TRANSITION_MS;
       visibleStage = progress < .5 ? stage : nextStage;
       setPreviewStageLabel(visibleStage);
-      if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
+      if (nextStage === outroStage()) drawOutroArtwork(outroContext, current, 0);
       drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), progress, canvas.width, canvas.height);
       lastStaticStage = -1;
     }
@@ -743,9 +803,9 @@ function easeInOut(value) { return value < .5 ? 2 * value * value : 1 - ((-2 * v
 function drawGifFrame(frameContext, frameCanvas, index) {
   const stage = Math.floor(index / GIF_STAGE_FRAMES);
   const localFrame = index % GIF_STAGE_FRAMES;
-  const nextStage = (stage + 1) % GIF_STAGE_COUNT;
-  if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, localFrame / GIF_STAGE_FRAMES);
-  else if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
+  const nextStage = (stage + 1) % stageCount();
+  if (stage === outroStage()) drawOutroArtwork(outroContext, current, localFrame / GIF_STAGE_FRAMES);
+  else if (nextStage === outroStage()) drawOutroArtwork(outroContext, current, 0);
   const fromCanvas = stageCanvas(stage);
   const nextCanvas = stageCanvas(nextStage);
   if (localFrame < GIF_PAGE_HOLD) frameContext.drawImage(fromCanvas, 0, 0, GIF_WIDTH, GIF_HEIGHT);
@@ -760,7 +820,7 @@ async function downloadAnimatedGif() {
   gifDownload.textContent = 'Cancelar GIF';
   gifDownload.disabled = false;
   syncDownloadButtons();
-  if (gifStatus) gifStatus.textContent = `Preparando o GIF com capa, 3 páginas e encerramento… 0/${GIF_FRAME_COUNT} quadros`;
+  if (gifStatus) gifStatus.textContent = `Preparando o GIF com capa, ${pageCount()} páginas e encerramento… 0/${gifFrameCount()} quadros`;
   try {
     await logoReady;
     if (gifCancelRequested) throw new Error('gif-cancelled');
@@ -768,7 +828,7 @@ async function downloadAnimatedGif() {
     const frameCanvas = document.createElement('canvas'); frameCanvas.width = GIF_WIDTH; frameCanvas.height = GIF_HEIGHT;
     const frameContext = frameCanvas.getContext('2d', { willReadFrequently: true });
     const encoder = GIFEncoder({ initialCapacity: 1024 * 1024 }); let palette;
-    for (let index = 0; index < GIF_FRAME_COUNT; index += 1) {
+    for (let index = 0; index < gifFrameCount(); index += 1) {
       if (gifCancelRequested) throw new Error('gif-cancelled');
       drawGifFrame(frameContext, frameCanvas, index);
       const frame = frameContext.getImageData(0, 0, GIF_WIDTH, GIF_HEIGHT);
@@ -778,10 +838,10 @@ async function downloadAnimatedGif() {
       if (gifStatus && (index === 0 || (index + 1) % 5 === 0)) {
         const stage = Math.floor(index / GIF_STAGE_FRAMES);
         gifStatus.textContent = stage === 0
-          ? `Codificando GIF · capa de abertura · quadro ${index + 1}/${GIF_FRAME_COUNT}`
-          : stage === OUTRO_STAGE
-            ? `Codificando GIF · encerramento animado · quadro ${index + 1}/${GIF_FRAME_COUNT}`
-            : `Codificando GIF · página ${stage} de ${PAGE_COUNT} · quadro ${index + 1}/${GIF_FRAME_COUNT}`;
+          ? `Codificando GIF · capa de abertura · quadro ${index + 1}/${gifFrameCount()}`
+          : stage === outroStage()
+            ? `Codificando GIF · encerramento animado · quadro ${index + 1}/${gifFrameCount()}`
+            : `Codificando GIF · página ${stage} de ${pageCount()} · quadro ${index + 1}/${gifFrameCount()}`;
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -789,7 +849,7 @@ async function downloadAnimatedGif() {
     encoder.finish(); const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}.gif`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (gifStatus) gifStatus.textContent = `GIF com capa, 3 páginas e encerramento salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · em repetição · ${GIF_FRAME_COUNT} quadros · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
+    if (gifStatus) gifStatus.textContent = `GIF com capa, ${pageCount()} páginas e encerramento salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · em repetição · ${gifFrameCount()} quadros · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
   } catch (error) {
     if (error?.message === 'gif-cancelled') {
       if (gifStatus) gifStatus.textContent = 'Geração do GIF cancelada.';
@@ -823,13 +883,13 @@ download?.addEventListener('click', async () => {
     await logoReady;
     if (retrospectiveState !== 'ready') return;
     renderAllPages();
-    if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, .25);
+    if (stage === outroStage()) drawOutroArtwork(outroContext, current, .25);
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = ART_WIDTH; exportCanvas.height = ART_HEIGHT;
     const exportContext = exportCanvas.getContext('2d');
     exportContext.globalAlpha = 1;
     exportContext.drawImage(stageCanvas(stage), 0, 0, ART_WIDTH, ART_HEIGHT);
-    const suffix = stage === 0 ? 'capa' : stage === OUTRO_STAGE ? 'encerramento' : `pagina-${stage}`;
+    const suffix = stage === 0 ? 'capa' : stage === outroStage() ? 'encerramento' : `pagina-${stage}`;
     exportCanvas.toBlob((blob) => {
       if (!blob) {
         if (gifStatus) gifStatus.textContent = 'Não foi possível gerar a imagem PNG. Tente novamente.';

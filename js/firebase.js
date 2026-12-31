@@ -44,6 +44,7 @@ import { serializeCurrentListening, isInvisibleMode } from './current-listening.
 import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening } from './dj-room-policy.js';
+import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -129,6 +130,10 @@ function serializeProfile(data, user, ritmixelId) {
     blockedUsers: sanitizeRitmixelIdList(data.blockedUsers, MAX_BLOCKED_USERS),
     favoriteFriendIds: sanitizeRitmixelIdList(data.favoriteFriendIds, MAX_FAVORITE_FRIENDS),
     invisibleMode: isInvisibleMode(data),
+    pinnedTrack: sanitizePinnedTrack(data.pinnedTrack),
+    weeklyTop: sanitizeWeeklyTop(data.weeklyTop, ''),
+    achievementIds: sanitizeAchievementIds(data.achievementIds),
+    hasUsedDjRoom: data.hasUsedDjRoom === true || Boolean(data.djRoomId),
     currentListening: serializeCurrentListening(data.currentListening),
   };
 }
@@ -161,6 +166,10 @@ function profileDocument(data, ritmixelId, user) {
     blockedUsers: sanitizeRitmixelIdList(data.blockedUsers, MAX_BLOCKED_USERS),
     favoriteFriendIds: sanitizeRitmixelIdList(data.favoriteFriendIds, MAX_FAVORITE_FRIENDS),
     invisibleMode: isInvisibleMode(data),
+    pinnedTrack: sanitizePinnedTrack(data.pinnedTrack),
+    weeklyTop: sanitizeWeeklyTop(data.weeklyTop, ''),
+    achievementIds: sanitizeAchievementIds(data.achievementIds),
+    hasUsedDjRoom: data.hasUsedDjRoom === true,
   };
 }
 
@@ -355,6 +364,27 @@ export async function saveAvatar(url) {
     updatedAt: serverTimestamp(),
   });
   return url;
+}
+
+// Música favorita fixada no perfil (pública, objeto fechado validado).
+export async function savePinnedTrack(track) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para fixar uma música no perfil.');
+  const pinnedTrack = track ? sanitizePinnedTrack(track) : null;
+  if (track && !pinnedTrack) throw new Error('Cole um link válido de vídeo do YouTube para fixar.');
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), { pinnedTrack, updatedAt: serverTimestamp() });
+  return pinnedTrack;
+}
+
+// Selos públicos: só os IDs das conquistas já desbloqueadas.
+export async function saveAchievementIds(ids) {
+  const user = getCurrentUser();
+  if (!user) return [];
+  const achievementIds = sanitizeAchievementIds(ids);
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), { achievementIds, updatedAt: serverTimestamp() });
+  return achievementIds;
 }
 
 // Campos que não vão para a tela de perfil público de outra pessoa. A lista
@@ -769,6 +799,7 @@ export async function createDjRoom(queue = []) {
     participants: { [ownerId]: participant },
     queue: normalizeDjQueue(queue),
     queueReactions: {},
+    suggestions: {},
     currentIndex: 0,
     status: 'idle',
     startedAt: null,
@@ -776,6 +807,7 @@ export async function createDjRoom(queue = []) {
     createdAt: now,
     updatedAt: now,
   });
+  await updateDoc(userDoc(ownerId), { hasUsedDjRoom: true, updatedAt: serverTimestamp() }).catch(() => {});
   return roomId;
 }
 
@@ -809,7 +841,68 @@ export async function joinDjRoom(roomId) {
       updatedAt: serverTimestamp(),
     });
   });
+  await updateDoc(userDoc(ownerId), { hasUsedDjRoom: true, updatedAt: serverTimestamp() }).catch(() => {});
   return safeRoomId;
+}
+
+// Sugestões de links dos ouvintes: suggestions.{id} no documento da sala,
+// no mesmo padrão de escrita das reações. Máximo de 5 pendentes, DJ não
+// sugere, duplicado na fila/sugerido não entra. A transação fecha a vaga.
+export async function suggestDjTrack(roomId, track) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para sugerir uma música.');
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const safeTrack = sanitizePinnedTrack(track);
+  if (!safeTrack) throw new Error('Cole um link válido de vídeo do YouTube para sugerir.');
+  const ownerId = await getMyRitmixelId(user);
+  const profile = await getPublicProfile(ownerId);
+  const suggestionId = `${ownerId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  await runTransaction(db, async (transaction) => {
+    const roomRef = djRoomDoc(safeRoomId);
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+    const data = snapshot.data();
+    const room = { ...data, queue: normalizeDjQueue(data.queue), suggestions: sanitizeDjSuggestions(data.suggestions) };
+    const verdict = canSuggestDjTrack(room, ownerId, safeTrack.videoId);
+    if (!verdict.ok) throw new Error(verdict.reason);
+    transaction.update(roomRef, {
+      [`suggestions.${suggestionId}`]: {
+        ...safeTrack,
+        suggestedBy: ownerId,
+        suggestedByName: String(profile?.displayName || user.displayName || 'Ouvinte Ritmixel').slice(0, 120),
+        createdAtMs: Date.now(),
+      },
+      updatedAt: serverTimestamp(),
+    });
+  });
+  return suggestionId;
+}
+
+// DJ ignora/aceita (aceitar adiciona pela fila normal e depois chama isto)
+// ou o próprio ouvinte retira a sugestão pendente.
+export async function removeDjSuggestion(roomId, suggestionId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para mexer nas sugestões.');
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  const safeSuggestionId = String(suggestionId || '').slice(0, 80);
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId) || !safeSuggestionId) throw new Error('Sugestão não encontrada.');
+  const ownerId = await getMyRitmixelId(user);
+  await runTransaction(db, async (transaction) => {
+    const roomRef = djRoomDoc(safeRoomId);
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) return;
+    const data = snapshot.data();
+    const suggestion = sanitizeDjSuggestions(data.suggestions)[safeSuggestionId];
+    if (!suggestion) return;
+    if (data.hostId !== ownerId && suggestion.suggestedBy !== ownerId) {
+      throw new Error('Só o DJ ou quem sugeriu pode retirar essa sugestão.');
+    }
+    transaction.update(roomRef, {
+      [`suggestions.${safeSuggestionId}`]: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+  });
 }
 
 // Presença mora dentro do próprio participante
@@ -885,6 +978,9 @@ export async function leaveDjRoom(roomId) {
   // Sair da sala retira também as reações da pessoa nos itens da fila.
   const ownVoteKeys = Object.keys(snapshot.data().queueReactions || {})
     .filter((queueId) => snapshot.data().queueReactions?.[queueId]?.[ownerId]);
+  const ownSuggestionKeys = Object.entries(sanitizeDjSuggestions(snapshot.data().suggestions))
+    .filter(([, suggestion]) => suggestion.suggestedBy === ownerId)
+    .map(([suggestionId]) => suggestionId);
   const leaveArgs = [
     'memberIds', arrayRemove(ownerId),
     new FieldPath('participants', ownerId), deleteField(),
@@ -892,6 +988,9 @@ export async function leaveDjRoom(roomId) {
   ];
   for (const queueId of ownVoteKeys) {
     leaveArgs.push(new FieldPath('queueReactions', queueId, ownerId), deleteField());
+  }
+  for (const suggestionId of ownSuggestionKeys) {
+    leaveArgs.push(new FieldPath('suggestions', suggestionId), deleteField());
   }
   await updateDoc(roomRef, ...leaveArgs);
   await clearDjRoomReference().catch(() => {});
@@ -960,6 +1059,7 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
       participants,
       queue,
       queueReactions: pruneDjQueueReactions(data.queueReactions, queue),
+      suggestions: sanitizeDjSuggestions(data.suggestions),
       memberIds: Array.isArray(data.memberIds) ? data.memberIds : [],
       currentIndex: Number.isInteger(data.currentIndex) ? data.currentIndex : 0,
       positionSeconds: Number(data.positionSeconds) || 0,
@@ -971,6 +1071,8 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
 const listeningStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'listeningStats', String(year));
 const listeningDaysCollection = (ownerId, year) => collection(db, 'users', ownerId, 'listeningStats', String(year), 'days');
 const listeningDayDoc = (ownerId, year, date) => doc(db, 'users', ownerId, 'listeningStats', String(year), 'days', date);
+const listeningWeekDoc = (ownerId, weekKey) => doc(db, 'users', ownerId, 'listeningStats', String(weekKey).slice(0, 4), 'weeks', weekKey);
+const radioStatsDoc = (ownerId, year) => doc(db, 'users', ownerId, 'radioStats', String(year));
 const LISTENING_PERIODS = ['night', 'morning', 'afternoon', 'evening'];
 
 function emptyPeriodSeconds() {
@@ -992,6 +1094,42 @@ export async function recordVideoPlayback(year, track) {
     trackInfo: { [videoId]: { ...metadata, url: `https://www.youtube.com/watch?v=${videoId}` } },
     updatedAt: serverTimestamp(),
   }, { merge: true });
+
+  // Semana atual (segunda a domingo): documento privado com as reproduções
+  // da semana e, no perfil, só o top enxuto publicado para os amigos.
+  // Falha aqui (ex.: regras ainda não publicadas) não quebra a escuta.
+  try {
+    const weekKey = weekKeyFor();
+    const weekRef = listeningWeekDoc(ownerId, weekKey);
+    await setDoc(weekRef, {
+      weekKey,
+      plays: increment(1),
+      trackCounts: { [videoId]: increment(1) },
+      trackInfo: { [videoId]: { ...metadata, url: `https://www.youtube.com/watch?v=${videoId}` } },
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    const weekSnapshot = await getDoc(weekRef);
+    const weekData = weekSnapshot.exists() ? weekSnapshot.data() : {};
+    const weeklyTracks = Object.entries(weekData.trackCounts || {})
+      .map(([id, count]) => ({
+        kind: 'video',
+        videoId: id,
+        source: weekData.trackInfo?.[id]?.url || `https://www.youtube.com/watch?v=${id}`,
+        title: weekData.trackInfo?.[id]?.title || 'Faixa do YouTube',
+        artist: weekData.trackInfo?.[id]?.artist || '',
+        thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        count: Number(count) || 0,
+      }))
+      .filter((track) => track.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    await updateDoc(userDoc(ownerId), {
+      weeklyTop: { weekKey, tracks: weeklyTracks },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.warn('Não foi possível atualizar o resumo/top da semana.', error);
+  }
 
   // A retrospectiva pessoal continua salvando mesmo se a publicação das regras
   // do ranking global ainda estiver pendente ou a gravação pública falhar.
@@ -1033,10 +1171,11 @@ export async function loadAnnualListeningStats(year = new Date().getFullYear()) 
   const listenYear = Number(year);
   if (!Number.isInteger(listenYear)) throw new Error('Ano inválido.');
   const ownerId = await getMyRitmixelId(user);
-  const [snapshot, dailySnapshot, profileSnapshot] = await Promise.all([
+  const [snapshot, dailySnapshot, profileSnapshot, radioSnapshot] = await Promise.all([
     getDoc(listeningStatsDoc(ownerId, listenYear)),
     getDocs(listeningDaysCollection(ownerId, listenYear)),
     getDoc(userDoc(ownerId)),
+    getDoc(radioStatsDoc(ownerId, listenYear)).catch(() => null),
   ]);
   const data = snapshot.exists() ? snapshot.data() : {};
   const counts = data.trackCounts || {};
@@ -1080,7 +1219,89 @@ export async function loadAnnualListeningStats(year = new Date().getFullYear()) 
     });
   }
 
-  return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth, dailyListening, periodSeconds, comparison };
+  const radio = sanitizeRadioStats(radioSnapshot?.exists() ? radioSnapshot.data() : null);
+  return { videoPlays: Number(data.videoPlays) || 0, distinctVideos, tracks, topArtist, monthSeconds, peakMonth, dailyListening, periodSeconds, comparison, radio };
+}
+
+// Resumo da semana atual e da anterior: dias de escuta (segundos) +
+// documento semanal de reproduções. Semana começa na segunda-feira.
+export async function loadWeeklySummary() {
+  const empty = { weekKey: weekKeyFor(), dailyListening: [], weekly: null, previousWeekKey: '', previousDailyListening: [], previousWeekly: null };
+  const user = getCurrentUser();
+  if (!user) return empty;
+  const ownerId = await getMyRitmixelId(user);
+  const currentWeekKey = weekKeyFor();
+  const previousDate = new Date(`${currentWeekKey}T12:00:00`);
+  previousDate.setDate(previousDate.getDate() - 7);
+  const previousWeekKey = weekKeyFor(previousDate);
+  const years = [...new Set([currentWeekKey.slice(0, 4), previousWeekKey.slice(0, 4)].map(Number))];
+  const [currentWeek, previousWeek, ...dailySnapshots] = await Promise.all([
+    getDoc(listeningWeekDoc(ownerId, currentWeekKey)).catch(() => null),
+    getDoc(listeningWeekDoc(ownerId, previousWeekKey)).catch(() => null),
+    ...years.map((year) => getDocs(listeningDaysCollection(ownerId, year)).catch(() => null)),
+  ]);
+  const dailyListening = dailySnapshots.flatMap((snapshot) => (snapshot?.docs || [])
+    .map((day) => ({ date: day.id, seconds: Number(day.data().seconds) || 0 })));
+  const weeklyFrom = (snapshot) => {
+    if (!snapshot?.exists()) return null;
+    const data = snapshot.data();
+    return {
+      plays: Number(data.plays) || 0,
+      tracks: Object.entries(data.trackCounts || {}).map(([videoId, count]) => ({
+        kind: 'video',
+        videoId,
+        source: data.trackInfo?.[videoId]?.url || `https://www.youtube.com/watch?v=${videoId}`,
+        title: data.trackInfo?.[videoId]?.title || 'Faixa do YouTube',
+        artist: data.trackInfo?.[videoId]?.artist || '',
+        thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        count: Number(count) || 0,
+      })),
+    };
+  };
+  return {
+    weekKey: currentWeekKey,
+    dailyListening,
+    weekly: weeklyFrom(currentWeek),
+    previousWeekKey,
+    previousDailyListening: dailyListening,
+    previousWeekly: weeklyFrom(previousWeek),
+  };
+}
+
+// Escuta de rádio agregada e privada: tempo por emissora no ano, sem
+// histórico minuto a minuto nem localização. Visitante não grava.
+export async function recordRadioListening(station, seconds) {
+  const user = getCurrentUser();
+  const safeSeconds = Math.floor(Number(seconds) || 0);
+  const stationId = String(station?.id || '').slice(0, 120);
+  if (!user || safeSeconds <= 0 || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(stationId)) return false;
+  const ownerId = await getMyRitmixelId(user);
+  const year = new Date().getFullYear();
+  await setDoc(radioStatsDoc(ownerId, year), {
+    totalSeconds: increment(safeSeconds),
+    stationSeconds: { [stationId]: increment(safeSeconds) },
+    stationInfo: {
+      [stationId]: {
+        name: String(station?.name || stationId).slice(0, 120),
+        subtitle: String(station?.subtitle || '').slice(0, 160),
+      },
+    },
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  return true;
+}
+
+// Entradas para derivar conquistas: ano atual + favoritas de rádio.
+export async function loadAchievementInputs() {
+  const user = getCurrentUser();
+  if (!user) return { annual: null, radioFavoriteCount: 0 };
+  const ownerId = await getMyRitmixelId(user);
+  const [annual, radioPrefs] = await Promise.all([
+    loadAnnualListeningStats(new Date().getFullYear()).catch(() => null),
+    getDoc(doc(db, 'users', ownerId, 'radio', 'preferences')).catch(() => null),
+  ]);
+  const favorites = radioPrefs?.exists() ? radioPrefs.data().favorites : [];
+  return { annual, radioFavoriteCount: Array.isArray(favorites) ? favorites.length : 0 };
 }
 
 export async function loadGlobalVideoRanking(period = 'all-time') {

@@ -85,6 +85,33 @@ service cloud.firestore {
         && value.updatedAt == request.time);
     }
 
+
+    // Música favorita fixada no perfil: mapa fechado e limitado, ou null.
+    function validPinnedTrack(value) {
+      return value == null || (value is map
+        && value.keys().hasOnly(['kind', 'videoId', 'source', 'title', 'artist', 'thumbnail'])
+        && value.keys().hasAll(['kind', 'videoId', 'source', 'title', 'artist', 'thumbnail'])
+        && value.kind == 'video'
+        && value.videoId is string && value.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && value.source is string && value.source.size() > 0 && value.source.size() <= 500
+        && value.source.matches('^https://(www\\.)?(youtube\\.com|youtu\\.be)/.*')
+        && value.title is string && value.title.size() > 0 && value.title.size() <= 160
+        && value.artist is string && value.artist.size() <= 120
+        && value.thumbnail is string && value.thumbnail.size() <= 500);
+    }
+    // Top semanal enxuto publicado no perfil (só título/artista/contagem
+    // das 5 mais ouvidas da semana, para o top dos amigos).
+    function validWeeklyTop(value) {
+      return value == null || (value is map
+        && value.keys().hasOnly(['weekKey', 'tracks'])
+        && value.keys().hasAll(['weekKey', 'tracks'])
+        && value.weekKey is string && value.weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && value.tracks is list && value.tracks.size() <= 5);
+    }
+    function validAchievementIds(value) {
+      return value is list && value.size() <= 12;
+    }
+
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
     // vivem em users/{ritmixelId}.
     match /authUserIndex/{uid} {
@@ -118,7 +145,8 @@ service cloud.firestore {
           'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
           'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre',
           'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
-            'blockedUsers', 'favoriteFriendIds', 'invisibleMode'
+            'blockedUsers', 'favoriteFriendIds', 'invisibleMode',
+          'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom'
         ])
         && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
@@ -138,7 +166,15 @@ service cloud.firestore {
         && (!('favoriteFriendIds' in request.resource.data)
           || validIdList(request.resource.data.favoriteFriendIds, 500))
         && (!('invisibleMode' in request.resource.data)
-          || request.resource.data.invisibleMode is bool);
+          || request.resource.data.invisibleMode is bool)
+        && (!('pinnedTrack' in request.resource.data)
+          || validPinnedTrack(request.resource.data.pinnedTrack))
+        && (!('weeklyTop' in request.resource.data)
+          || validWeeklyTop(request.resource.data.weeklyTop))
+        && (!('achievementIds' in request.resource.data)
+          || validAchievementIds(request.resource.data.achievementIds))
+        && (!('hasUsedDjRoom' in request.resource.data)
+          || request.resource.data.hasUsedDjRoom is bool);
       allow update: if hasAuthIndex()
         && ((myRitmixelId() == ritmixelId
           && request.resource.data.ritmixelId == resource.data.ritmixelId
@@ -146,7 +182,8 @@ service cloud.firestore {
             'photoURL', 'avatarId', 'favoriteGenre', 'friends',
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
-            'blockedUsers', 'favoriteFriendIds', 'invisibleMode'
+            'blockedUsers', 'favoriteFriendIds', 'invisibleMode',
+            'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom'
           ])
           && request.resource.data.updatedAt == request.time
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
@@ -173,7 +210,15 @@ service cloud.firestore {
           && (!('privacyVersion' in request.resource.data) || (request.resource.data.privacyVersion is string && request.resource.data.privacyVersion.size() <= 20))
           && (!('legalAcceptedAt' in request.resource.data) || request.resource.data.legalAcceptedAt == request.time)
           && (!('currentListening' in request.resource.data.diff(resource.data).affectedKeys())
-            || validCurrentListening(request.resource.data.currentListening)))
+            || validCurrentListening(request.resource.data.currentListening)
+          && (!('pinnedTrack' in request.resource.data.diff(resource.data).affectedKeys())
+            || validPinnedTrack(request.resource.data.pinnedTrack))
+          && (!('weeklyTop' in request.resource.data.diff(resource.data).affectedKeys())
+            || validWeeklyTop(request.resource.data.weeklyTop))
+          && (!('achievementIds' in request.resource.data.diff(resource.data).affectedKeys())
+            || validAchievementIds(request.resource.data.achievementIds))
+          && (!('hasUsedDjRoom' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.hasUsedDjRoom is bool)))
           || (myRitmixelId() != ritmixelId
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'favoriteFriendIds', 'updatedAt'])
             && request.resource.data.updatedAt == request.time
@@ -273,6 +318,42 @@ service cloud.firestore {
       allow delete: if hasAuthIndex()
         && myRitmixelId() == ownerId
         && docId == 'preferences';
+    }
+
+
+    // Reproduções da semana (segunda a domingo), privadas do dono: base do
+    // resumo da semana e do top semanal publicado no perfil.
+    match /users/{ownerId}/listeningStats/{year}/weeks/{weekKey} {
+      allow get: if hasAuthIndex() && myRitmixelId() == ownerId;
+      allow list: if false;
+      allow create, update: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['weekKey', 'plays', 'trackCounts', 'trackInfo', 'updatedAt'])
+        && request.resource.data.weekKey == weekKey
+        && request.resource.data.plays is number
+        && request.resource.data.trackCounts is map
+        && request.resource.data.trackInfo is map
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Tempo de rádio agregado por emissora no ano, privado do dono:
+    // alimenta a página da rádio na retrospectiva, sem histórico
+    // minuto a minuto nem localização.
+    match /users/{ownerId}/radioStats/{year} {
+      allow get: if hasAuthIndex() && myRitmixelId() == ownerId;
+      allow list: if false;
+      allow create, update: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && year.matches('^[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['totalSeconds', 'stationSeconds', 'stationInfo', 'updatedAt'])
+        && request.resource.data.totalSeconds is number
+        && request.resource.data.totalSeconds >= 0
+        && request.resource.data.stationSeconds is map
+        && request.resource.data.stationInfo is map
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
 
     match /friendRequests/{requestId} {

@@ -171,6 +171,39 @@ let syncErrorShown = false;
 let publishedListeningStationId = '';
 let listeningWriteChain = Promise.resolve();
 let listeningErrorShown = false;
+// Tempo de rádio para a retrospectiva: acumula enquanto o stream toca e
+// grava em blocos (a cada 30 s, ao parar/trocar e ao sair da página).
+let radioStatsStation = null;
+let radioStatsStartedAt = 0;
+let radioStatsTimer = null;
+
+function flushRadioStats() {
+  if (!radioStatsStation || !radioStatsStartedAt) return;
+  const station = radioStatsStation;
+  const seconds = Math.floor((Date.now() - radioStatsStartedAt) / 1000);
+  radioStatsStartedAt = Date.now();
+  if (seconds <= 0 || !account?.signedIn) return;
+  account.recordListening(station, seconds).catch((error) => {
+    console.warn('Não foi possível registrar o tempo de rádio.', error);
+  });
+}
+
+function startRadioStats(station) {
+  if (radioStatsStation?.id === station?.id && radioStatsStartedAt) return;
+  flushRadioStats();
+  radioStatsStation = station;
+  radioStatsStartedAt = Date.now();
+  window.clearInterval(radioStatsTimer);
+  radioStatsTimer = window.setInterval(flushRadioStats, 30000);
+}
+
+function stopRadioStats() {
+  flushRadioStats();
+  radioStatsStation = null;
+  radioStatsStartedAt = 0;
+  window.clearInterval(radioStatsTimer);
+  radioStatsTimer = null;
+}
 
 function showToast(message, isError = false) {
   toastEl.textContent = message;
@@ -515,6 +548,7 @@ function scheduleReconnect() {
 }
 
 function stopPlayback({ keepStation = false } = {}) {
+  stopRadioStats();
   playGeneration += 1;
   window.clearTimeout(reconnectTimer);
   window.clearTimeout(stallTimer);
@@ -550,12 +584,14 @@ audioEl.addEventListener('playing', () => {
     ...prefs.recent.filter((item) => item.stationId !== currentStation.id),
   ].slice(0, 10);
   persistPrefs({ lastStationId: currentStation.id, recent });
+  startRadioStats(currentStation);
   publishRadioListening();
   updateMediaSession(currentStation);
   renderList();
 });
 audioEl.addEventListener('waiting', () => {
   if (!isPlaying) return;
+  stopRadioStats();
   setLiveState('connecting', 'Reconectando…');
   window.clearTimeout(stallTimer);
   stallTimer = window.setTimeout(scheduleReconnect, 9000);
@@ -790,7 +826,7 @@ authButton.addEventListener('click', handleAuthClick);
 profileLoginButton.addEventListener('click', handleAuthClick);
 
 // Sair da página não deixa "ouvindo agora" fantasma no perfil.
-window.addEventListener('pagehide', () => { void clearRadioListening(); });
+window.addEventListener('pagehide', () => { stopRadioStats(); void clearRadioListening(); });
 
 // Catálogo completo via radio-browser, só instituições da lista branca.
 function slugifyStationId(name) {

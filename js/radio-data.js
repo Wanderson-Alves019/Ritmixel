@@ -164,7 +164,7 @@ export async function connectRadioAccount(callbacks = {}) {
     import('./firebase.js'),
     import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
   ]);
-  const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle } = firebaseModule;
+  const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle, recordRadioListening } = firebaseModule;
   const { doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } = firestoreModule;
 
   let ritmixelId = '';
@@ -249,6 +249,11 @@ export async function connectRadioAccount(callbacks = {}) {
         updatedAt: serverTimestamp(),
       });
       return true;
+    },
+    // Tempo de rádio agregado para a retrospectiva (privado, por emissora).
+    async recordListening(station, seconds) {
+      if (!ritmixelId || typeof recordRadioListening !== 'function') return false;
+      return recordRadioListening(station, seconds);
     },
     get signedIn() { return Boolean(ritmixelId); },
   };

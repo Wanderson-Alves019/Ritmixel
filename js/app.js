@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -13,6 +13,8 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, djCurrentQueueItemKey, djQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions } from './dj-room-policy.js';
+import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, surpriseExplanation, weekKeyFor } from './features-policy.js';
+import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -205,6 +207,37 @@ const elements = {
   blockUserText: $('#block-user-text'),
   blockUserCancel: $('#block-user-cancel'),
   blockUserConfirm: $('#block-user-confirm'),
+  surpriseButton: $('#surprise-button'),
+  surpriseNote: $('#surprise-note'),
+  surpriseNoteText: $('#surprise-note-text'),
+  surpriseUndo: $('#surprise-undo'),
+  shortcutsTab: $('#shortcuts-tab'),
+  shortcutsBackdrop: $('#shortcuts-backdrop'),
+  shortcutsPanel: $('#shortcuts-panel'),
+  shortcutsClose: $('#shortcuts-close'),
+  shortcutsList: $('#shortcuts-list'),
+  pinnedTrackSection: $('#pinned-track-section'),
+  pinnedTrackCard: $('#pinned-track-card'),
+  pinnedTrackForm: $('#pinned-track-form'),
+  pinnedTrackLink: $('#pinned-track-link'),
+  pinnedTrackCurrent: $('#pinned-track-current'),
+  pinnedTrackFavorites: $('#pinned-track-favorites'),
+  pinnedTrackRemove: $('#pinned-track-remove'),
+  pinnedTrackStatus: $('#pinned-track-status'),
+  weeklySummarySection: $('#weekly-summary-section'),
+  weeklySummaryRange: $('#weekly-summary-range'),
+  weeklySummaryBody: $('#weekly-summary-body'),
+  achievementsSection: $('#achievements-section'),
+  achievementsSummary: $('#achievements-summary'),
+  achievementsGrid: $('#achievements-grid'),
+  friendsWeeklyTopList: $('#friends-weekly-top-list'),
+  djSuggestionForm: $('#dj-suggestion-form'),
+  djSuggestionLink: $('#dj-suggestion-link'),
+  djSuggestionSubmit: $('#dj-suggestion-submit'),
+  djSuggestionsList: $('#dj-suggestions-list'),
+  djSuggestionsCount: $('#dj-suggestions-count'),
+  djSuggestionsStatus: $('#dj-suggestions-status'),
+  djSuggestionsHostHint: $('#dj-suggestions-host-hint'),
 };
 
 let queue = readQueue();
@@ -313,6 +346,13 @@ let djQueueLoadingSignature = '';
 let djPresencePublishedKey = '';
 let djPresenceWriteChain = Promise.resolve();
 let djReactionSaving = false;
+let djSuggestionSaving = false;
+let surpriseUndoState = null;
+let weeklySummaryData = null;
+let weeklySummaryRequestId = 0;
+let achievementsData = null;
+let achievementsRequestId = 0;
+let lastVolumeBeforeMute = 70;
 let djLegacyReactionCleanupKey = '';
 
 function stopRealtimeSubscription(unsubscribe) {
@@ -513,10 +553,12 @@ function renderDjRoom() {
   if (!djRoom) {
     elements.djSetup.hidden = false;
     elements.djWorkspace.hidden = true;
+    renderDjSuggestions();
     return;
   }
   elements.djSetup.hidden = true;
   elements.djWorkspace.hidden = false;
+  renderDjSuggestions();
   const host = isDjHost();
   const statusLabel = djRoom.status === 'playing' ? 'TOCANDO AGORA' : djRoom.status === 'paused' ? 'PAUSADA' : 'PRONTA PARA COMEÇAR';
   elements.djStatus.textContent = `${statusLabel} · ${host ? 'Você é o DJ' : `DJ: ${djRoom.hostName || djRoom.hostId}`}`;
@@ -1131,6 +1173,7 @@ async function stopListening() {
 }
 
 function renderFriendProfiles() {
+  renderFriendsWeeklyTop();
   if (!profile || !elements.friendList) return;
   if (elements.friendSearch) {
     elements.friendSearch.hidden = !friendProfilesLoaded || friendProfiles.length === 0;
@@ -1244,10 +1287,13 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const blockCard = isOwnPublicProfile ? '' : `<section class="modal-listening public-block-card"><button class="friend-block-button public-block-button" type="button" data-block-user="${escapeHtml(publicProfile.ritmixelId || '')}" data-block-user-name="${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}">Bloquear este usuário</button><p>Bloquear desfaz a amizade, se houver, e essa pessoa não vê mais seu perfil.</p></section>`;
   const listening = publicProfile.currentListening;
   const listeningThumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
+  const pinned = sanitizePinnedTrack(publicProfile.pinnedTrack);
+  const pinnedCard = pinned ? `<section class="modal-listening"><h3>Música favorita</h3><div class="public-pinned-track"><img src="${escapeHtml(pinned.thumbnail)}" alt="" /><div><strong>${escapeHtml(pinned.title)}</strong><small>${escapeHtml(pinned.artist || 'YouTube')}</small></div><button type="button" data-add-public-track="${escapeHtml(pinned.source)}">＋ Fila</button></div></section>` : '';
+  const achievementsCard = `<section class="modal-listening"><h3>Conquistas e selos</h3>${publicAchievementsHtml(publicProfile.achievementIds)}</section>`;
   const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>${currentListeningAction(listening, 'public').type === 'radio' ? '<a class="public-radio-button" href="./radio.html">＋ Rádio</a>' : `<button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button>`}</div>` : '<p class="now-playing-empty">Este perfil não está ouvindo nada neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
-    ${listeningCard}${mutualCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
+    ${listeningCard}${pinnedCard}${achievementsCard}${mutualCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
     <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>${blockCard}`;
 }
@@ -1478,6 +1524,7 @@ function renderProfile() {
   }
   renderAvatarPicker();
   renderListeningStats();
+  renderPinnedTrack();
   elements.profilePhoto.alt = shownPhoto === './assets/ritmixel_logo.png' ? 'Logo Ritmixel' : `Foto de ${displayName}`;
   elements.profileName.textContent = displayName;
   elements.profileEmail.textContent = email || (isLoggedIn ? 'E-mail não disponível' : 'Entre com Google para ver seus dados.');
@@ -3352,6 +3399,9 @@ function syncModalOpenState() {
 }
 
 function openProfilePanel() {
+  void refreshWeeklySummary();
+  void refreshAchievements();
+  renderPinnedTrack();
   elements.profilePanelModal.hidden = false;
   elements.profileNav.setAttribute('aria-expanded', 'true');
   syncModalOpenState();
@@ -3954,7 +4004,7 @@ async function refreshRetrospective(year = Number(document.querySelector('#retro
     const created = profileDate(profile.createdAt);
     const memberDays = created ? Math.max(0, Math.floor((Date.now() - created.getTime()) / 86400000)) : 0;
     const totalMinutes = Math.floor((Number(profile.listenTotalSeconds) || 0) / 60);
-    const hasData = minutes > 0 || Number(retrospectiveStats.videoPlays) > 0 || (retrospectiveStats.tracks || []).length > 0;
+    const hasData = minutes > 0 || Number(retrospectiveStats.videoPlays) > 0 || (retrospectiveStats.tracks || []).length > 0 || Number(retrospectiveStats.radio?.totalSeconds) > 0;
     if (!hasData) {
       if (status) status.textContent = `Ainda não há escuta registrada em ${year}.`;
       setRetrospectiveState('empty', `Ainda não há escuta registrada em ${year}. Ouça algumas faixas e volte aqui.`);
@@ -4101,6 +4151,475 @@ elements.profilePhoto.addEventListener('error', () => {
   elements.profilePhoto.alt = 'Avatar padrão roxo do Ritmixel';
 });
 
+
+// ===== Pacote de recursos =====
+const ACHIEVEMENT_ICON_PATHS = {
+  play: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5Z"/>',
+  repeat: '<path d="M17 3.5 20.5 7 17 10.5"/><path d="M20.5 7H8a4 4 0 0 0-4 4v1"/><path d="m7 20.5-3.5-3.5L7 13.5"/><path d="M3.5 17H16a4 4 0 0 0 4-4v-1"/>',
+  flame: '<path d="M12 3c1 3-2 4.5-2 7a2 2 0 0 0 4 0c0-1-.5-1.8-1-2.5 2.3 1.2 4 3.6 4 6.5a5 5 0 0 1-10 0c0-4 3.5-6.5 5-11Z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  'calendar-star': '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="m12 12.8 1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3Z"/>',
+  headphones: '<path d="M4.5 15v-2.6a7.5 7.5 0 0 1 15 0V15"/><rect x="3.4" y="13.8" width="4" height="6.4" rx="1.8"/><rect x="16.6" y="13.8" width="4" height="6.4" rx="1.8"/>',
+  people: '<circle cx="9" cy="8.6" r="3.2"/><path d="M3.4 19.6c.7-3 2.8-4.6 5.6-4.6s4.9 1.6 5.6 4.6"/><path d="M15.6 5.9a3.2 3.2 0 0 1 0 5.5M17.9 15.4c1.6.7 2.6 2.1 3 4.2"/>',
+  radio: '<path d="M6.5 10.5 18 4"/><circle cx="18.6" cy="3.6" r="1.1"/><rect x="3.5" y="10" width="17" height="10" rx="2.2"/><circle cx="8.6" cy="15" r="2.4"/><path d="M14.5 13.4h3.4M14.5 16.6h3.4"/>',
+  tag: '<path d="M4 4h7l9 9-7 7-9-9Z"/><circle cx="8.5" cy="8.5" r="1.6"/>',
+  pin: '<path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10Z"/><path d="M12 13.5V21"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
+};
+function achievementIconSvg(icon) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ACHIEVEMENT_ICON_PATHS[icon] || ACHIEVEMENT_ICON_PATHS.play}</svg>`;
+}
+function publicAchievementsHtml(achievementIds) {
+  const earned = ACHIEVEMENTS.filter((item) => (achievementIds || []).includes(item.id));
+  if (!earned.length) return '<p class="badges-empty">Nenhum selo conquistado ainda.</p>';
+  return `<div class="public-achievements">${earned.map((item) => `<span class="public-achievement" title="${escapeHtml(item.description)}">${achievementIconSvg(item.icon)}${escapeHtml(item.name)}</span>`).join('')}</div>`;
+}
+
+// --- Atalhos de teclado ---
+function renderShortcutsList() {
+  if (!elements.shortcutsList) return;
+  elements.shortcutsList.innerHTML = KEYBOARD_SHORTCUTS.map((shortcut) => `<li><span>${escapeHtml(shortcut.label)}</span><span class="shortcuts-keys">${shortcut.keys.map((key) => `<kbd>${escapeHtml(key)}</kbd>`).join('')}</span></li>`).join('');
+}
+function openShortcutsPanel() {
+  if (!elements.shortcutsPanel) return;
+  elements.shortcutsPanel.hidden = false;
+  elements.shortcutsBackdrop.hidden = false;
+  elements.shortcutsTab.setAttribute('aria-expanded', 'true');
+  elements.shortcutsClose.focus();
+}
+function closeShortcutsPanel() {
+  if (!elements.shortcutsPanel || elements.shortcutsPanel.hidden) return;
+  elements.shortcutsPanel.hidden = true;
+  elements.shortcutsBackdrop.hidden = true;
+  elements.shortcutsTab.setAttribute('aria-expanded', 'false');
+  elements.shortcutsTab.focus({ preventScroll: true });
+}
+function anyModalOpen() {
+  return [...document.querySelectorAll('.profile-modal-backdrop')].some((modal) => !modal.hidden)
+    || (elements.topNav && elements.topNav.getAttribute('aria-hidden') === 'false');
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && elements.shortcutsPanel && !elements.shortcutsPanel.hidden) {
+    closeShortcutsPanel();
+    return;
+  }
+  const action = shortcutAction(event, {
+    typing: isTypingTarget(event.target),
+    modalOpen: anyModalOpen() || (elements.shortcutsPanel && !elements.shortcutsPanel.hidden),
+  });
+  if (!action) return;
+  event.preventDefault();
+  if (action === 'play-pause') elements.playButton.click();
+  else if (action === 'next') goNext();
+  else if (action === 'previous') goPrevious();
+  else if (action === 'volume-up' || action === 'volume-down') {
+    const next = Math.min(100, Math.max(0, Number(elements.volume.value) + (action === 'volume-up' ? 5 : -5)));
+    elements.volume.value = String(next);
+    elements.volume.dispatchEvent(new Event('input', { bubbles: true }));
+    elements.volume.dispatchEvent(new Event('change', { bubbles: true }));
+    announce(`Volume em ${next}%.`);
+  } else if (action === 'mute') {
+    const current = Number(elements.volume.value);
+    if (current > 0) lastVolumeBeforeMute = current;
+    elements.volume.value = String(current > 0 ? 0 : (lastVolumeBeforeMute || 70));
+    elements.volume.dispatchEvent(new Event('input', { bubbles: true }));
+    elements.volume.dispatchEvent(new Event('change', { bubbles: true }));
+    announce(current > 0 ? 'Som silenciado.' : `Volume de volta em ${elements.volume.value}%.`);
+  } else if (action === 'favorite') {
+    if (!elements.favoriteCurrentButton.disabled) elements.favoriteCurrentButton.click();
+    else showToast('Entre com Google e escolha uma faixa para favoritar.', true);
+  } else if (action === 'queue') {
+    document.querySelector('#queue-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (action === 'help') openShortcutsPanel();
+});
+elements.shortcutsTab?.addEventListener('click', openShortcutsPanel);
+elements.shortcutsClose?.addEventListener('click', closeShortcutsPanel);
+elements.shortcutsBackdrop?.addEventListener('click', closeShortcutsPanel);
+
+// --- Surpreenda-me ---
+async function surpriseMe() {
+  if (isDjListener()) {
+    showToast('Na Sala DJ, quem monta a fila é o DJ. Saia da sala para usar o Surpreenda-me.', true);
+    return;
+  }
+  const visitor = !getCurrentUser();
+  const room = visitor ? Math.max(0, VISITOR_QUEUE_LIMIT - queue.length) : 8;
+  if (room <= 0) {
+    showToast(`Sua fila de visitante já tem ${VISITOR_QUEUE_LIMIT} itens. Entre com Google ou tire algo da fila.`, true);
+    return;
+  }
+  elements.surpriseButton.disabled = true;
+  elements.surpriseButton.textContent = 'Misturando…';
+  try {
+    if (!Object.keys(cassetteCatalog).length && !cassetteCatalogLoading) {
+      try { cassetteCatalog = await loadCassetteCatalog(); } catch { /* fitas são uma fonte entre outras */ }
+    }
+    const favorites = ownedPlaylists.find((playlist) => playlist.playlistId === 'favorites')?.items || [];
+    const otherPlaylists = ownedPlaylists.filter((playlist) => playlist.playlistId !== 'favorites')
+      .flatMap((playlist) => playlist.items || []);
+    const historyTracks = (retrospectiveStats.tracks || []).map((track) => ({
+      videoId: track.videoId,
+      source: track.url || `https://www.youtube.com/watch?v=${track.videoId}`,
+      title: track.title,
+      artist: track.artist,
+    }));
+    let globalTop = [];
+    try { globalTop = await loadGlobalVideoRanking(String(new Date().getFullYear())); } catch { /* sem Top 10, segue com o resto */ }
+    const friendTracks = aggregateFriendsWeeklyTop(friendProfiles, weekKeyFor(), 10);
+    const cassetteTracks = Object.values(cassetteCatalog).flatMap((tracks) => (Array.isArray(tracks) ? tracks : [])
+      .map((track) => {
+        const parsed = parseYouTubeLink(track?.youtube_link || '');
+        return parsed?.kind === 'video' ? {
+          videoId: parsed.videoId,
+          source: track.youtube_link,
+          title: track.titulo || '',
+          artist: Array.isArray(track.artistas) ? track.artistas.join(', ') : '',
+        } : null;
+      }).filter(Boolean));
+    const genre = profile?.favoriteGenre || '';
+    const { tracks, sources } = selectSurpriseTracks({
+      pools: [
+        { label: 'seus favoritos', tracks: favorites },
+        { label: 'o que você mais ouviu', tracks: historyTracks },
+        { label: 'suas playlists', tracks: otherPlaylists },
+        { label: 'o top dos seus amigos', tracks: friendTracks },
+        { label: 'o Top 10', tracks: globalTop.map((track) => ({ ...track, source: `https://www.youtube.com/watch?v=${track.videoId}` })) },
+        { label: genre ? `as fitas cassetes (no clima de ${genre})` : 'as fitas cassetes', tracks: cassetteTracks },
+      ],
+      queue,
+      limit: room,
+    });
+    if (!tracks.length) {
+      showToast('Não achei músicas novas para surpreender agora. Favorite algo ou ouça um pouco e tente de novo.', true);
+      return;
+    }
+    surpriseUndoState = { queueIds: queue.map((entry) => entry.queueId), currentQueueId };
+    await pauseDjBeforeQueueMutation();
+    const added = tracks.map((track) => ({
+      queueId: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      kind: 'video',
+      videoId: track.videoId,
+      playlistId: '',
+      title: track.title,
+      artist: track.artist,
+      source: track.source,
+      thumbnail: track.thumbnail,
+      durationSeconds: 0,
+      startSeconds: 0,
+      addedAt: Date.now(),
+    }));
+    queue.push(...added);
+    persistQueue();
+    renderQueue();
+    added.forEach((entry) => void enrichQueueVideo(entry));
+    void syncDjQueueIfHost();
+    const explanation = surpriseExplanation(sources);
+    elements.surpriseNote.hidden = false;
+    elements.surpriseNoteText.textContent = `${explanation} ${added.length} ${added.length === 1 ? 'música entrou' : 'músicas entraram'} na sua fila.`;
+    announce(elements.surpriseNoteText.textContent);
+    if (!currentQueueId) void playQueueEntry(added[0].queueId);
+  } catch (error) {
+    console.warn('Surpreenda-me falhou.', error);
+    showToast('Não foi possível montar a fila surpresa agora.', true);
+  } finally {
+    elements.surpriseButton.disabled = false;
+    elements.surpriseButton.textContent = '✦ Surpreenda-me';
+  }
+}
+elements.surpriseButton?.addEventListener('click', () => void surpriseMe());
+elements.surpriseUndo?.addEventListener('click', () => {
+  if (!surpriseUndoState || isDjListener()) return;
+  const keep = new Set(surpriseUndoState.queueIds);
+  queue = queue.filter((entry) => keep.has(entry.queueId));
+  if (!queue.some((entry) => entry.queueId === currentQueueId)) {
+    currentQueueId = surpriseUndoState.currentQueueId && queue.some((entry) => entry.queueId === surpriseUndoState.currentQueueId)
+      ? surpriseUndoState.currentQueueId
+      : queue[0]?.queueId || null;
+  }
+  surpriseUndoState = null;
+  elements.surpriseNote.hidden = true;
+  persistQueue();
+  renderQueue();
+  void syncDjQueueIfHost();
+  showToast('Fila surpresa desfeita.');
+});
+
+// --- Música fixada, semana e conquistas no Meu perfil ---
+function renderPinnedTrack() {
+  if (!elements.pinnedTrackSection) return;
+  const loaded = Boolean(signedInUser && profile);
+  elements.pinnedTrackSection.hidden = !loaded;
+  if (!loaded) return;
+  const pinned = sanitizePinnedTrack(profile.pinnedTrack);
+  elements.pinnedTrackCard.innerHTML = pinned
+    ? `<div class="pinned-track-display"><img src="${escapeHtml(pinned.thumbnail)}" alt="" /><div><strong>${escapeHtml(pinned.title)}</strong><small>${escapeHtml(pinned.artist || 'YouTube')}</small></div></div>`
+    : '<p class="pinned-track-empty">Nenhuma música fixada ainda. Fixe a atual, escolha dos Favoritos ou cole um link.</p>';
+  elements.pinnedTrackRemove.hidden = !pinned;
+  const entry = activeEntry();
+  elements.pinnedTrackCurrent.disabled = !entry || entry.kind !== 'video';
+  const favorites = ownedPlaylists.find((playlist) => playlist.playlistId === 'favorites')?.items || [];
+  const selected = elements.pinnedTrackFavorites.value;
+  elements.pinnedTrackFavorites.innerHTML = '<option value="">Favoritos…</option>' + favorites
+    .filter((item) => item.kind === 'video')
+    .map((item) => `<option value="${escapeHtml(item.source)}">${escapeHtml(item.title || item.source)}</option>`).join('');
+  elements.pinnedTrackFavorites.value = selected;
+}
+async function pinTrack(track, statusMessage) {
+  if (!profile || !signedInUser) return;
+  elements.pinnedTrackStatus.textContent = 'Salvando…';
+  try {
+    let safe = sanitizePinnedTrack(track);
+    if (safe && (!safe.title || safe.title === 'Faixa do YouTube' || !safe.artist)) {
+      const metadata = await fetchYouTubeMetadata(safe.source).catch(() => null);
+      if (metadata) safe = sanitizePinnedTrack({ ...safe, title: metadata.title || safe.title, artist: metadata.artist || safe.artist, thumbnail: metadata.thumbnail || safe.thumbnail });
+    }
+    profile.pinnedTrack = await savePinnedTrack(safe);
+    elements.pinnedTrackStatus.textContent = statusMessage;
+    renderPinnedTrack();
+    void refreshAchievements();
+  } catch (error) {
+    elements.pinnedTrackStatus.textContent = error.message || 'Não foi possível fixar agora. Verifique se as regras do Firebase já foram publicadas.';
+  }
+}
+elements.pinnedTrackForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const parsed = parseYouTubeLink(elements.pinnedTrackLink.value);
+  if (!parsed || parsed.kind !== 'video') {
+    elements.pinnedTrackStatus.textContent = 'Cole um link válido de vídeo do YouTube.';
+    return;
+  }
+  void pinTrack({ videoId: parsed.videoId, source: elements.pinnedTrackLink.value.trim(), title: '', artist: '' }, 'Música fixada no seu perfil.');
+  elements.pinnedTrackLink.value = '';
+  syncClearButton(elements.pinnedTrackLink);
+});
+elements.pinnedTrackCurrent?.addEventListener('click', () => {
+  const entry = activeEntry();
+  if (!entry || entry.kind !== 'video') return;
+  void pinTrack(entry, 'Música atual fixada no seu perfil.');
+});
+elements.pinnedTrackFavorites?.addEventListener('change', () => {
+  const source = elements.pinnedTrackFavorites.value;
+  if (!source) return;
+  const item = (ownedPlaylists.find((playlist) => playlist.playlistId === 'favorites')?.items || [])
+    .find((favorite) => favorite.source === source);
+  if (item) void pinTrack(item, 'Música dos Favoritos fixada no seu perfil.');
+  elements.pinnedTrackFavorites.value = '';
+});
+elements.pinnedTrackRemove?.addEventListener('click', async () => {
+  if (!profile) return;
+  try {
+    profile.pinnedTrack = await savePinnedTrack(null);
+    elements.pinnedTrackStatus.textContent = 'Música fixada removida.';
+    renderPinnedTrack();
+  } catch (error) {
+    elements.pinnedTrackStatus.textContent = error.message || 'Não foi possível remover agora.';
+  }
+});
+
+async function refreshWeeklySummary() {
+  if (!elements.weeklySummarySection) return;
+  const loaded = Boolean(signedInUser && profile);
+  elements.weeklySummarySection.hidden = !loaded;
+  if (!loaded) return;
+  const requestId = ++weeklySummaryRequestId;
+  try {
+    const data = await loadWeeklySummary();
+    if (requestId !== weeklySummaryRequestId || !profile) return;
+    weeklySummaryData = data;
+    const current = summarizeWeek({ weekKey: data.weekKey, dailyListening: data.dailyListening, weekly: data.weekly });
+    const previous = summarizeWeek({ weekKey: data.previousWeekKey, dailyListening: data.previousDailyListening, weekly: data.previousWeekly });
+    const streak = currentStreakDays(data.dailyListening);
+    elements.weeklySummaryRange.textContent = `Semana de ${current.label} (segunda a domingo).`;
+    if (!current.hasData) {
+      elements.weeklySummaryBody.innerHTML = '<p class="weekly-summary-empty">Ainda não há escuta registrada nesta semana. Toque uma música e seu resumo aparece aqui.</p>';
+      return;
+    }
+    const delta = previous.hasData ? current.minutes - previous.minutes : null;
+    elements.weeklySummaryBody.innerHTML = `
+      <div class="weekly-summary-grid">
+        <div class="weekly-summary-stat"><span>Minutos ouvidos</span><strong>${current.minutes} min</strong><small>${delta === null ? 'sem semana passada para comparar' : delta === 0 ? 'igual à semana passada' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} min vs. semana passada`}</small></div>
+        <div class="weekly-summary-stat"><span>Reproduções</span><strong>${current.plays}</strong><small>links individuais na semana</small></div>
+        <div class="weekly-summary-stat"><span>Dias ativos</span><strong>${current.activeDays}</strong><small>sequência atual: ${streak} ${streak === 1 ? 'dia' : 'dias'}</small></div>
+        <div class="weekly-summary-stat"><span>Artista em destaque</span><strong>${escapeHtml(current.topArtist?.name || '—')}</strong><small>${current.topArtist ? `${current.topArtist.count} reproduções` : 'aparece com novas reproduções'}</small></div>
+      </div>
+      ${current.topTrack ? `<div class="weekly-summary-top"><img src="${escapeHtml(current.topTrack.thumbnail)}" alt="" /><div><small>MÚSICA DA SEMANA</small><strong>${escapeHtml(current.topTrack.title)}</strong><small>${escapeHtml(current.topTrack.artist || 'YouTube')} · ${current.topTrack.count}×</small></div></div>` : ''}`;
+  } catch (error) {
+    if (requestId !== weeklySummaryRequestId) return;
+    console.warn('Não foi possível carregar o resumo da semana.', error);
+    elements.weeklySummaryBody.innerHTML = '<p class="weekly-summary-empty">Não foi possível carregar o resumo agora.</p>';
+  }
+}
+
+async function refreshAchievements() {
+  if (!elements.achievementsSection) return;
+  const loaded = Boolean(signedInUser && profile);
+  elements.achievementsSection.hidden = !loaded;
+  if (!loaded) return;
+  const requestId = ++achievementsRequestId;
+  try {
+    const inputs = await loadAchievementInputs();
+    if (requestId !== achievementsRequestId || !profile) return;
+    const annual = inputs.annual || {};
+    const metrics = calculateRetrospectiveMetrics(annual);
+    const achievements = deriveAchievements({
+      videoPlays: annual.videoPlays,
+      distinctVideos: annual.distinctVideos,
+      listenTotalSeconds: profile.listenTotalSeconds,
+      streakDays: metrics.streakDays,
+      hasUsedDjRoom: profile.hasUsedDjRoom || Boolean(djRoomId),
+      friendCount: (profile.friends || []).length,
+      radioFavoriteCount: inputs.radioFavoriteCount,
+      favoriteGenre: profile.favoriteGenre,
+      hasPinnedTrack: Boolean(sanitizePinnedTrack(profile.pinnedTrack)),
+      earnedIds: profile.achievementIds,
+    });
+    achievementsData = achievements;
+    const earned = achievements.filter((item) => item.earned);
+    elements.achievementsSummary.textContent = `${earned.length} de ${achievements.length} conquistas desbloqueadas. Os selos aparecem no seu perfil público.`;
+    elements.achievementsGrid.innerHTML = achievements.map((item) => `
+      <article class="achievement-card${item.earned ? ' is-earned' : ' is-locked'}">
+        <span class="achievement-icon">${achievementIconSvg(item.icon)}</span>
+        <div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.description)}</small>
+        <small>${item.earned ? 'Conquistado' : `Faltam ${item.remaining} ${escapeHtml(item.unit)} (${item.current}/${item.target})`}</small>
+        <div class="achievement-progress" role="img" aria-label="Progresso: ${item.current} de ${item.target}"><i style="width:${Math.min(100, Math.round((item.current / item.target) * 100))}%"></i></div></div>
+      </article>`).join('');
+    const earnedIds = earned.map((item) => item.id);
+    const savedIds = profile.achievementIds || [];
+    if (earnedIds.join('|') !== savedIds.join('|')) {
+      profile.achievementIds = earnedIds;
+      saveAchievementIds(earnedIds).catch((error) => console.warn('Não foi possível publicar os selos.', error));
+    }
+  } catch (error) {
+    if (requestId !== achievementsRequestId) return;
+    console.warn('Não foi possível carregar conquistas.', error);
+  }
+}
+
+function renderFriendsWeeklyTop() {
+  if (!elements.friendsWeeklyTopList) return;
+  if (!profile) {
+    elements.friendsWeeklyTopList.innerHTML = '<p class="friends-weekly-top-empty">Entre com Google para ver o top dos amigos.</p>';
+    return;
+  }
+  const top = aggregateFriendsWeeklyTop(friendProfiles, weekKeyFor(), 5);
+  elements.friendsWeeklyTopList.innerHTML = top.length ? top.map((track, index) => `
+    <article class="friends-weekly-top-row">
+      <span class="friends-weekly-top-count">${index + 1}</span>
+      <img src="${escapeHtml(track.thumbnail)}" alt="" loading="lazy" />
+      <span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist || 'YouTube')} · ouvido por ${escapeHtml(track.listeners.join(', '))}</small></span>
+      <span class="friends-weekly-top-count">${track.count}×</span>
+      <button class="friend-queue-button" type="button" data-add-friend-weekly="${escapeHtml(track.source)}">＋ Fila</button>
+    </article>`).join('')
+    : '<p class="friends-weekly-top-empty">Nenhum amigo publicou o top desta semana ainda. Quando ouvirem música, o ranking aparece aqui.</p>';
+}
+elements.friendsWeeklyTopList?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-add-friend-weekly]');
+  if (button) void addLink(button.dataset.addFriendWeekly);
+});
+
+// --- Sugestões de links na Sala DJ ---
+function renderDjSuggestions() {
+  if (!elements.djSuggestionsList) return;
+  const suggestions = djRoom ? djSuggestionList(djRoom) : [];
+  const host = isDjHost();
+  if (elements.djSuggestionsCount) elements.djSuggestionsCount.textContent = `${suggestions.length}/${DJ_SUGGESTION_LIMIT}`;
+  if (elements.djSuggestionForm) elements.djSuggestionForm.hidden = !djRoom || host;
+  if (elements.djSuggestionsHostHint) elements.djSuggestionsHostHint.hidden = !djRoom || !host;
+  if (elements.djSuggestionSubmit) {
+    elements.djSuggestionSubmit.disabled = djSuggestionSaving || suggestions.length >= DJ_SUGGESTION_LIMIT;
+    elements.djSuggestionSubmit.textContent = suggestions.length >= DJ_SUGGESTION_LIMIT ? 'Sugestões cheias' : 'Sugerir';
+  }
+  elements.djSuggestionsList.innerHTML = suggestions.length ? suggestions.map((suggestion) => `
+    <article class="dj-suggestion-row">
+      <img src="${escapeHtml(suggestion.thumbnail)}" alt="" loading="lazy" />
+      <span class="dj-suggestion-main"><strong>${escapeHtml(suggestion.title)}</strong><small>${escapeHtml(suggestion.artist || 'YouTube')} · sugerida por ${escapeHtml(suggestion.suggestedByName)}</small></span>
+      <span class="dj-suggestion-actions">
+        ${host
+          ? `<button class="dj-suggestion-accept" type="button" data-dj-suggestion-accept="${escapeHtml(suggestion.id)}" ${djSuggestionSaving ? 'disabled' : ''}>+ Fila</button><button class="dj-suggestion-ignore" type="button" data-dj-suggestion-ignore="${escapeHtml(suggestion.id)}" ${djSuggestionSaving ? 'disabled' : ''}>Ignorar</button>`
+          : suggestion.suggestedBy === profile?.ritmixelId
+            ? `<button class="dj-suggestion-withdraw" type="button" data-dj-suggestion-ignore="${escapeHtml(suggestion.id)}" ${djSuggestionSaving ? 'disabled' : ''}>Retirar</button>`
+            : '<small>Aguardando o DJ</small>'}
+      </span>
+    </article>`).join('')
+    : '<p class="dj-suggestions-empty">Nenhuma sugestão pendente. Ouvintes podem sugerir até 5 músicas.</p>';
+}
+elements.djSuggestionForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!djRoomId || djSuggestionSaving) return;
+  const parsed = parseYouTubeLink(elements.djSuggestionLink.value);
+  if (!parsed || parsed.kind !== 'video') {
+    elements.djSuggestionsStatus.textContent = 'Cole um link válido de vídeo do YouTube.';
+    return;
+  }
+  djSuggestionSaving = true;
+  renderDjSuggestions();
+  try {
+    const metadata = await fetchYouTubeMetadata(elements.djSuggestionLink.value.trim()).catch(() => null);
+    await suggestDjTrack(djRoomId, {
+      videoId: parsed.videoId,
+      source: elements.djSuggestionLink.value.trim(),
+      title: metadata?.title || '',
+      artist: metadata?.artist || '',
+      thumbnail: metadata?.thumbnail || '',
+    });
+    elements.djSuggestionLink.value = '';
+    syncClearButton(elements.djSuggestionLink);
+    elements.djSuggestionsStatus.textContent = 'Sugestão enviada para o DJ.';
+  } catch (error) {
+    elements.djSuggestionsStatus.textContent = error.message || 'Não foi possível sugerir agora.';
+  } finally {
+    djSuggestionSaving = false;
+    renderDjSuggestions();
+  }
+});
+elements.djSuggestionsList?.addEventListener('click', async (event) => {
+  const accept = event.target.closest('[data-dj-suggestion-accept]');
+  const ignore = event.target.closest('[data-dj-suggestion-ignore]');
+  if ((!accept && !ignore) || !djRoomId || djSuggestionSaving) return;
+  const suggestionId = (accept || ignore).dataset.djSuggestionAccept || (accept || ignore).dataset.djSuggestionIgnore;
+  const suggestion = djSuggestionList(djRoom).find((item) => item.id === suggestionId);
+  if (!suggestion) return;
+  djSuggestionSaving = true;
+  renderDjSuggestions();
+  try {
+    if (accept && isDjHost()) {
+      if (queue.some((entry) => entry.videoId === suggestion.videoId)) {
+        elements.djSuggestionsStatus.textContent = 'Essa música já está na fila.';
+      } else {
+        await pauseDjBeforeQueueMutation();
+        const entry = {
+          queueId: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'video',
+          videoId: suggestion.videoId,
+          playlistId: '',
+          title: suggestion.title,
+          artist: suggestion.artist,
+          source: suggestion.source,
+          thumbnail: suggestion.thumbnail,
+          durationSeconds: 0,
+          startSeconds: 0,
+          addedAt: Date.now(),
+        };
+        queue.push(entry);
+        persistQueue();
+        renderQueue();
+        void enrichQueueVideo(entry);
+        void syncDjQueueIfHost();
+        if (!currentQueueId) void playQueueEntry(entry.queueId);
+        elements.djSuggestionsStatus.textContent = `“${suggestion.title}” entrou na fila.`;
+      }
+    }
+    await removeDjSuggestion(djRoomId, suggestionId);
+    if (ignore) elements.djSuggestionsStatus.textContent = isDjHost() ? 'Sugestão ignorada.' : 'Sugestão retirada.';
+  } catch (error) {
+    elements.djSuggestionsStatus.textContent = error.message || 'Não foi possível decidir a sugestão agora.';
+  } finally {
+    djSuggestionSaving = false;
+    renderDjSuggestions();
+  }
+});
+
 const clearableInputObserver = new MutationObserver((records) => {
   records.forEach((record) => {
     if (record.type === 'attributes') {
@@ -4123,6 +4642,9 @@ clearableInputObserver.observe(document.body, {
 document.addEventListener('reset', (event) => queueMicrotask(() => initializeClearableInputs(event.target)));
 populateFavoriteGenreOptions();
 initializeClearableInputs();
+renderShortcutsList();
+renderFriendsWeeklyTop();
+renderDjSuggestions();
 renderInitialQueue();
 setArtistVisual([], '');
 if (!currentQueueId) setPlaybackState('idle');

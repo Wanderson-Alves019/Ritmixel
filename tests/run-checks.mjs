@@ -9,6 +9,7 @@ import { splitListeningInterval, buildAnnualListeningComparison } from '../js/li
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening, isInvisibleMode, shouldPublishCurrentListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
+import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, surpriseExplanation, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
 
@@ -360,6 +361,145 @@ check('sala DJ: remover item apaga só as reações dele', () => {
   // Fila igual: nada é apagado.
   assert.deepEqual(removedDjQueueReactionKeys(reactions, queue), ['q0']);
   assert.deepEqual(pruneDjQueueReactions(reactions, queue), { q1: { a: 'alegre' }, q2: { b: 'triste' } });
+});
+
+
+check('atalhos: teclas do player e proteção ao digitar/modal/modificador', () => {
+  assert.equal(shortcutAction({ key: ' ' }), 'play-pause');
+  assert.equal(shortcutAction({ key: 'k' }), 'play-pause');
+  assert.equal(shortcutAction({ key: 'j' }), 'previous');
+  assert.equal(shortcutAction({ key: 'ArrowRight' }), 'next');
+  assert.equal(shortcutAction({ key: 'ArrowUp' }), 'volume-up');
+  assert.equal(shortcutAction({ key: 'm' }), 'mute');
+  assert.equal(shortcutAction({ key: 'f' }), 'favorite');
+  assert.equal(shortcutAction({ key: 'q' }), 'queue');
+  assert.equal(shortcutAction({ key: '?' }), 'help');
+  assert.equal(shortcutAction({ key: 'k' }, { typing: true }), null);
+  assert.equal(shortcutAction({ key: 'k' }, { modalOpen: true }), null);
+  assert.equal(shortcutAction({ key: 'k', ctrlKey: true }), null);
+  assert.equal(shortcutAction({ key: 'k', metaKey: true }), null);
+  assert.equal(shortcutAction({ key: 'k', repeat: true }), null);
+  assert.equal(shortcutAction({ key: 'ArrowUp', repeat: true }), 'volume-up');
+  assert.equal(isTypingTarget({ tagName: 'INPUT' }), true);
+  assert.equal(isTypingTarget({ tagName: 'DIV', isContentEditable: true }), true);
+  assert.equal(isTypingTarget({ tagName: 'BUTTON' }), false);
+});
+
+check('sala DJ: sugestões até 5, DJ não sugere, duplicados avisam', () => {
+  const room = {
+    hostId: 'RIT-AAAAAA',
+    memberIds: ['RIT-AAAAAA', 'RIT-BBBBBB'],
+    queue: [{ queueId: 'q1', videoId: 'dQw4w9WgXcQ' }],
+    suggestions: {},
+  };
+  assert.equal(canSuggestDjTrack(room, 'RIT-BBBBBB', 'aqz-KE-bpKQ').ok, true);
+  assert.equal(canSuggestDjTrack(room, 'RIT-AAAAAA', 'aqz-KE-bpKQ').ok, false);
+  assert.match(canSuggestDjTrack(room, 'RIT-AAAAAA', 'aqz-KE-bpKQ').reason, /DJ adiciona direto/);
+  assert.equal(canSuggestDjTrack(room, 'RIT-CCCCCC', 'aqz-KE-bpKQ').ok, false);
+  assert.match(canSuggestDjTrack(room, 'RIT-BBBBBB', 'dQw4w9WgXcQ').reason, /já está na fila/);
+  const full = { ...room, suggestions: Object.fromEntries(Array.from({ length: DJ_SUGGESTION_LIMIT }, (_, i) => [`sugestao-${i}`,{
+    videoId: `sugestao00${i}`, source: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', title: 'T', artist: '', thumbnail: '',
+    suggestedBy: 'RIT-BBBBBB', suggestedByName: 'B', createdAtMs: i,
+  }])) };
+  assert.match(canSuggestDjTrack(full, 'RIT-BBBBBB', 'aqz-KE-bpKQ').reason, /5 sugestões/);
+});
+
+check('semana: segunda-feira, resumo e sequência', () => {
+  // 2026-12-31 é quinta; a segunda dessa semana é 2026-12-28.
+  assert.equal(weekKeyFor(new Date(2026, 11, 31)), '2026-12-28');
+  assert.equal(weekKeyFor(new Date(2027, 0, 3)), '2026-12-28'); // domingo
+  assert.equal(weekKeyFor(new Date(2027, 0, 4)), '2027-01-04'); // segunda
+  const summary = summarizeWeek({
+    weekKey: '2026-12-28',
+    dailyListening: [
+      { date: '2026-12-28', seconds: 3600 },
+      { date: '2026-12-29', seconds: 1800 },
+      { date: '2026-12-21', seconds: 9999 },
+    ],
+    weekly: { plays: 7, tracks: [
+      { videoId: 'dQw4w9WgXcQ', title: 'A', artist: 'X', count: 5 },
+      { videoId: 'aqz-KE-bpKQ', title: 'B', artist: 'X', count: 2 },
+    ] },
+  });
+  assert.equal(summary.minutes, 90);
+  assert.equal(summary.activeDays, 2);
+  assert.equal(summary.topTrack.title, 'A');
+  assert.equal(summary.topArtist.name, 'X');
+  assert.equal(summarizeWeek({ weekKey: '2026-12-28', dailyListening: [], weekly: null }).hasData, false);
+  assert.equal(currentStreakDays([
+    { date: '2026-12-29', seconds: 600 },
+    { date: '2026-12-30', seconds: 600 },
+  ], new Date(2026, 11, 31)), 2);
+});
+
+check('surpreenda-me: sem duplicar fila, respeita limite e explica fontes', () => {
+  const track = (n) => ({ videoId: `video${n}xxxxx`.slice(0, 11), title: `T${n}`, artist: 'A' });
+  const { tracks, sources } = selectSurpriseTracks({
+    pools: [
+      { label: 'seus favoritos', tracks: [track(1), track(2), track(3)] },
+      { label: 'o Top 10', tracks: [track(3), track(4), track(5)] },
+    ],
+    queue: [track(1)],
+    limit: 3,
+    random: () => 0.5,
+  });
+  assert.equal(tracks.length, 3);
+  assert.ok(!tracks.some((item) => item.videoId === track(1).videoId));
+  assert.equal(new Set(tracks.map((item) => item.videoId)).size, 3);
+  assert.ok(sources.length >= 1);
+  assert.match(surpriseExplanation(['seus favoritos', 'o Top 10']), /Misturei seus favoritos e o Top 10/);
+  assert.equal(selectSurpriseTracks({ pools: [{ label: 'x', tracks: [track(9)] }], queue: [], limit: 0 }).tracks.length, 0);
+});
+
+check('rádio na retrospectiva: agregação e participação', () => {
+  const radio = summarizeRadioStats({
+    totalSeconds: 7200,
+    stationSeconds: { camara: 5400, senado: 1800 },
+    stationInfo: { camara: { name: 'Rádio Câmara', subtitle: 'Legislativo' }, senado: { name: 'Rádio Senado', subtitle: '' } },
+  }, 3600);
+  assert.equal(radio.minutes, 120);
+  assert.equal(radio.topStation.name, 'Rádio Câmara');
+  assert.equal(radio.topStation.percent, 75);
+  assert.equal(radio.radioSharePercent, 67);
+  assert.equal(summarizeRadioStats(null).hasData, false);
+});
+
+check('top da semana dos amigos: agrega só a semana atual', () => {
+  const top = aggregateFriendsWeeklyTop([
+    { displayName: 'Ana', weeklyTop: { weekKey: '2026-12-28', tracks: [
+      { videoId: 'dQw4w9WgXcQ', title: 'A', artist: 'X', count: 3 },
+      { videoId: 'aqz-KE-bpKQ', title: 'B', artist: 'Y', count: 1 },
+    ] } },
+    { displayName: 'Beto', weeklyTop: { weekKey: '2026-12-28', tracks: [
+      { videoId: 'dQw4w9WgXcQ', title: 'A', artist: 'X', count: 2 },
+    ] } },
+    { displayName: 'Cris', weeklyTop: { weekKey: '2026-12-21', tracks: [
+      { videoId: 'aqz-KE-bpKQ', title: 'B', artist: 'Y', count: 99 },
+    ] } },
+  ], '2026-12-28');
+  assert.equal(top[0].title, 'A');
+  assert.equal(top[0].count, 5);
+  assert.deepEqual(top[0].listeners, ['Ana', 'Beto']);
+  assert.equal(top[1].count, 1);
+});
+
+check('conquistas derivadas e música fixada sanitizada', () => {
+  const achievements = deriveAchievements({
+    videoPlays: 120, distinctVideos: 60, listenTotalSeconds: 36000, streakDays: 7,
+    hasUsedDjRoom: true, friendCount: 3, radioFavoriteCount: 1,
+    favoriteGenre: 'MPB', hasPinnedTrack: true, earnedIds: ['trinta-dias'],
+  });
+  const byId = Object.fromEntries(achievements.map((item) => [item.id, item]));
+  assert.equal(byId['primeira-musica'].earned, true);
+  assert.equal(byId['cem-reproducoes'].earned, true);
+  assert.equal(byId['quinhentas-reproducoes'].remaining, 380);
+  assert.equal(byId['dez-horas'].earned, true);
+  assert.equal(byId['cinco-amigos'].remaining, 2);
+  assert.equal(byId['trinta-dias'].earned, true); // já desbloqueada não volta atrás
+  assert.equal(sanitizePinnedTrack({ videoId: 'dQw4w9WgXcQ', title: 'A', artist: 'X' }).source,
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(sanitizePinnedTrack({ videoId: 'curto', title: 'A' }), null);
+  assert.equal(sanitizePinnedTrack({ videoId: 'dQw4w9WgXcQ', source: 'https://exemplo.com/x', title: 'A' }), null);
 });
 
 console.log(`\n${passed} verificações passaram.`);

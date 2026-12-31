@@ -2977,3 +2977,120 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
   .warped-vinyl-disc { transition: none; }
   .warped-vinyl-heading-disc .warped-vinyl-disc { animation: none; }
 }
+
+/* ===== Pacote de recursos: atalhos, sugestões DJ, perfil, semana,
+   Surpreenda-me, top dos amigos e conquistas ===== */
+.surprise-button{border:1px solid rgba(255,131,228,.55);background:linear-gradient(120deg,rgba(219,0,201,.32),rgba(124,92,255,.32));color:#fff;border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer;min-height:40px}
+.surprise-button:hover:not(:disabled){filter:brightness(1.15)}
+.surprise-button:disabled{opacity:.5;cursor:not-allowed}
+.surprise-note{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px 0 0;padding:10px 14px;border:1px solid rgba(255,131,228,.35);border-radius:14px;background:rgba(219,0,201,.1)}
+.surprise-note p{margin:0;color:#f3e9ff}
+.surprise-undo{flex:0 0 auto;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;min-height:38px}
+
+/* Aba de atalhos: só em telas grandes */
+.shortcuts-tab{display:none}
+.shortcuts-backdrop{display:none}
+.shortcuts-panel{display:none}
+@media (min-width:1024px){
+  .shortcuts-tab{display:flex;align-items:center;gap:8px;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;writing-mode:vertical-rl;padding:16px 9px;border:1px solid rgba(255,131,228,.45);border-right:0;border-radius:14px 0 0 14px;background:rgba(24,12,44,.92);color:#f3e9ff;font-weight:700;cursor:pointer;box-shadow:-6px 0 24px rgba(0,0,0,.35)}
+  .shortcuts-tab:hover{background:rgba(52,22,86,.95)}
+  .shortcuts-backdrop{display:block;position:fixed;inset:0;z-index:61;background:rgba(5,3,14,.45)}
+  .shortcuts-backdrop[hidden]{display:none}
+  .shortcuts-panel{display:block;position:fixed;right:0;top:0;bottom:0;z-index:62;width:min(360px,88vw);overflow-y:auto;padding:28px 24px;background:linear-gradient(180deg,#1d0f38,#120826);border-left:1px solid rgba(255,131,228,.35);box-shadow:-18px 0 48px rgba(0,0,0,.5);color:#f7f1ff}
+  .shortcuts-panel[hidden]{display:none}
+  .shortcuts-panel h2{margin:6px 0 8px;font-family:"Space Grotesk",sans-serif}
+  .shortcuts-panel>p{color:#c9bdd8;margin:0 0 18px}
+  .shortcuts-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .shortcuts-list li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 13px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.045)}
+  .shortcuts-keys{display:flex;gap:6px;flex:0 0 auto}
+  .shortcuts-list kbd{display:inline-block;min-width:34px;text-align:center;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;background:#2a174d;color:#fff;font:700 13px Inter,sans-serif}
+  .shortcuts-list span{color:#e9def7}
+}
+
+/* Perfil: música fixada, semana e conquistas */
+.profile-section-heading h3{margin:0 0 4px}
+.profile-section-heading p{margin:0;color:#c9bdd8}
+.pinned-track-section,.weekly-summary-section,.achievements-section{margin-top:20px;padding:18px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(255,255,255,.04)}
+.pinned-track-card{margin:14px 0}
+.pinned-track-display{display:flex;gap:14px;align-items:center}
+.pinned-track-display img{width:74px;height:74px;object-fit:cover;border-radius:14px;flex:0 0 auto}
+.pinned-track-display strong{display:block;font-size:1.05rem}
+.pinned-track-display small{color:#c9bdd8}
+.pinned-track-empty{color:#c9bdd8;margin:0}
+.pinned-track-form label{font-weight:700;display:block;margin-bottom:8px}
+.pinned-track-row{display:flex;gap:10px}
+.pinned-track-row input{flex:1 1 auto;min-width:0}
+.pinned-track-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.pinned-track-actions select{max-width:100%}
+.pinned-track-remove{color:#ff9db1}
+.weekly-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.weekly-summary-stat{padding:13px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.weekly-summary-stat span{display:block;color:#b8a9c4;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.weekly-summary-stat strong{display:block;font-size:1.35rem;margin-top:4px}
+.weekly-summary-stat small{color:#c9bdd8}
+.weekly-summary-top{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border-radius:14px;background:rgba(219,0,201,.1);border:1px solid rgba(255,131,228,.3)}
+.weekly-summary-top img{width:56px;height:56px;border-radius:11px;object-fit:cover;flex:0 0 auto}
+.weekly-summary-compare{color:#c9bdd8;margin:12px 0 0}
+.weekly-summary-empty{color:#c9bdd8}
+.achievements-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:14px}
+.achievement-card{display:flex;gap:11px;align-items:flex-start;padding:12px;border-radius:15px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+.achievement-card.is-locked{opacity:.62}
+.achievement-icon{flex:0 0 auto;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(124,92,255,.22);color:#cdbfff}
+.achievement-card.is-earned .achievement-icon{background:linear-gradient(135deg,#ffcf78,#ff8a3d);color:#3a1c00}
+.achievement-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.achievement-card strong{display:block}
+.achievement-card small{color:#c9bdd8;display:block;margin-top:2px}
+.achievement-progress{height:6px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
+.achievement-progress i{display:block;height:100%;background:linear-gradient(90deg,#db00c9,#ff8a3d)}
+.public-achievements{display:flex;flex-wrap:wrap;gap:8px}
+.public-achievement{display:inline-flex;gap:7px;align-items:center;padding:6px 11px 6px 7px;border-radius:999px;background:rgba(255,207,120,.14);border:1px solid rgba(255,207,120,.4);color:#ffe9bd;font-weight:700;font-size:.85rem}
+.public-achievement svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.public-pinned-track{display:flex;gap:13px;align-items:center}
+.public-pinned-track img{width:66px;height:66px;border-radius:13px;object-fit:cover;flex:0 0 auto}
+.public-pinned-track strong{display:block}
+.public-pinned-track small{color:#c9bdd8;display:block}
+.public-pinned-track button{margin-left:auto;flex:0 0 auto}
+
+/* Top da semana dos amigos */
+.friends-weekly-top-card{margin:16px 0;padding:16px;border:1px solid rgba(255,131,228,.28);border-radius:18px;background:linear-gradient(140deg,rgba(219,0,201,.13),rgba(124,92,255,.1))}
+.friends-weekly-top-list{display:grid;gap:9px;margin-top:12px}
+.friends-weekly-top-row{display:flex;gap:11px;align-items:center;padding:9px 11px;border-radius:13px;background:rgba(10,5,24,.45)}
+.friends-weekly-top-row img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:0 0 auto}
+.friends-weekly-top-row>span{min-width:0;flex:1 1 auto}
+.friends-weekly-top-row strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friends-weekly-top-row small{color:#c9bdd8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friends-weekly-top-count{flex:0 0 auto;color:#ffb7ef;font-weight:800}
+.friends-weekly-top-note{color:#b8a9c4;font-size:.85rem;margin:11px 0 0}
+.friends-weekly-top-empty{color:#c9bdd8;margin:0}
+
+/* Sugestões da Sala DJ */
+.dj-suggestions{margin:16px 0;padding:16px;border:1px solid rgba(255,131,228,.3);border-radius:18px;background:rgba(219,0,201,.07)}
+.dj-suggestions-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dj-suggestions-heading h3{margin:0}
+.dj-suggestions-heading span{color:#ffb7ef;font-weight:800}
+.dj-suggestion-form{margin-top:12px}
+.dj-suggestion-form label{font-weight:700;display:block;margin-bottom:8px}
+.dj-suggestions-hint{color:#c9bdd8;margin:9px 0 0;font-size:.9rem}
+.dj-suggestions-list{display:grid;gap:9px;margin-top:12px}
+.dj-suggestion-row{display:flex;gap:11px;align-items:center;padding:10px 11px;border-radius:13px;background:rgba(10,5,24,.5);border:1px solid rgba(255,255,255,.09)}
+.dj-suggestion-row img{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:0 0 auto}
+.dj-suggestion-main{min-width:0;flex:1 1 auto}
+.dj-suggestion-main strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dj-suggestion-main small{color:#c9bdd8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dj-suggestion-actions{display:flex;gap:8px;flex:0 0 auto}
+.dj-suggestion-actions button{min-height:40px;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
+.dj-suggestion-accept{border:0;background:linear-gradient(120deg,#db00c9,#7c5cff);color:#fff}
+.dj-suggestion-ignore,.dj-suggestion-withdraw{border:1px solid rgba(255,255,255,.3);background:transparent;color:#f3e9ff}
+.dj-suggestions-empty{color:#c9bdd8;margin:0}
+@media (max-width:560px){
+  .weekly-summary-grid,.achievements-grid{grid-template-columns:minmax(0,1fr)}
+  .dj-suggestion-row{flex-wrap:wrap}
+  .dj-suggestion-actions{width:100%}
+  .dj-suggestion-actions button{flex:1 1 0}
+  .pinned-track-row{flex-direction:column}
+  .public-pinned-track{flex-wrap:wrap}
+  .public-pinned-track button{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .surprise-button,.shortcuts-tab{transition:none}
+}
