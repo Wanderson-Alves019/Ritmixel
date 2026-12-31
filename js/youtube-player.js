@@ -1,14 +1,57 @@
-import { isPlayableQueueEntry } from './playback-policy.js';
+// Player oficial do YouTube (IFrame API) e parsing de links.
+//
+// Contratos para o app.js:
+// - createYouTubePlayer(elementId, handlers) -> Promise<player>
+//   handlers: onReady(player), onStateChange(state, videoData, player),
+//   onError(code, player). Chamadas concorrentes antes do ready retornam a
+//   mesma promessa (um único player); os handlers da chamada mais recente
+//   valem para os eventos. Depois de pronto, retorna o mesmo player e troca
+//   os handlers para eventos futuros, sem redisparar onReady.
+//   Se a API ou o construtor falharem, o estado interno é limpo e uma nova
+//   chamada tenta de novo sem recarregar a página.
+// - playEntry(player, entry, options?) / cueEntry(player, entry, options?)
+//   -> boolean, sem lançar para entry/player inválidos.
+//   options: { startSeconds?: number >= 0, index?: number >= 0 (playlist) }.
+//   cueEntry deixa a faixa pronta/pausada (estado CUED), sem autoplay.
+//
+// Importar este módulo não acessa window/document (seguro em Node);
+// createYouTubePlayer exige navegador e rejeita fora dele.
+
+import { isPlayableQueueEntry, isValidPlaylistId, isValidVideoId } from './playback-policy.js';
+
+const API_LOAD_TIMEOUT_MS = 20000;
+const PLAYER_READY_TIMEOUT_MS = 20000;
 
 let apiPromise;
 let playerInstance;
+let playerCreationPromise;
+let playerReady = false;
 let callbacks = {};
 
-function validVideoId(value) {
-  return typeof value === 'string' && /^[\w-]{6,20}$/.test(value);
+function parseStartSeconds(url) {
+  const raw = url.searchParams.get('t') || url.searchParams.get('start') || '';
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  const colon = raw.match(/^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/);
+  if (colon) {
+    return Number(colon[1] || 0) * 3600 + Number(colon[2]) * 60 + Number(colon[3]);
+  }
+  const units = raw.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  if (units && (units[1] || units[2] || units[3])) {
+    return Number(units[1] || 0) * 3600 + Number(units[2] || 0) * 60 + Number(units[3] || 0);
+  }
+  return 0;
 }
 
+/**
+ * Interpreta um link do YouTube. Retorna
+ * { kind: 'video'|'playlist', videoId, playlistId, startSeconds } ou null.
+ * Link com vídeo e playlist resolve como vídeo (playlistId ''), como antes.
+ * startSeconds vem de ?t=/?start= (0 quando ausente) e pode ser repassado
+ * para playEntry/cueEntry.
+ */
 export function parseYouTubeLink(value) {
+  if (typeof value !== 'string') return null;
   let url;
   try {
     url = new URL(value.trim());
@@ -34,100 +77,252 @@ export function parseYouTubeLink(value) {
     videoId = parts[1] || '';
   }
 
-  if (videoId && !validVideoId(videoId)) return null;
-  if (playlistId && !/^[\w-]{6,128}$/.test(playlistId)) playlistId = '';
-  if (videoId) return { kind: 'video', videoId, playlistId: '' };
-  if (playlistId) return { kind: 'playlist', videoId: '', playlistId };
+  if (videoId && !isValidVideoId(videoId)) return null;
+  if (playlistId && !isValidPlaylistId(playlistId)) playlistId = '';
+  const startSeconds = parseStartSeconds(url);
+  if (videoId) return { kind: 'video', videoId, playlistId: '', startSeconds };
+  if (playlistId) return { kind: 'playlist', videoId: '', playlistId, startSeconds };
   return null;
 }
 
 function loadApi() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('O player do YouTube só pode ser criado no navegador.'));
+  }
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (apiPromise) return apiPromise;
 
-  apiPromise = new Promise((resolve, reject) => {
+  const promise = new Promise((resolve, reject) => {
     const previousReady = window.onYouTubeIframeAPIReady;
-    const timer = window.setTimeout(() => reject(new Error('O YouTube Player API demorou demais para responder.')), 20000);
-    window.onYouTubeIframeAPIReady = () => {
-      if (typeof previousReady === 'function') previousReady();
+    let settled = false;
+    let script = document.querySelector('script[data-youtube-iframe-api]');
+
+    const cleanup = () => {
       window.clearTimeout(timer);
+      if (window.onYouTubeIframeAPIReady === onReady) {
+        window.onYouTubeIframeAPIReady = previousReady;
+      }
+    };
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      // Remove o script quebrado/lento para a próxima tentativa inserir um
+      // novo em vez de esperar por um carregamento que não vem.
+      script?.remove();
+      reject(error);
+    };
+    const onReady = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (typeof previousReady === 'function') {
+        try { previousReady(); } catch { /* handler de terceiros não bloqueia o player */ }
+      }
       resolve(window.YT);
     };
-    const existing = document.querySelector('script[data-youtube-iframe-api]');
-    if (!existing) {
-      const script = document.createElement('script');
+    const timer = window.setTimeout(
+      () => fail(new Error('O YouTube Player API demorou demais para responder.')),
+      API_LOAD_TIMEOUT_MS,
+    );
+
+    window.onYouTubeIframeAPIReady = onReady;
+
+    if (!script) {
+      script = document.createElement('script');
       script.src = 'https://www.youtube.com/iframe_api';
       script.async = true;
       script.dataset.youtubeIframeApi = 'true';
-      script.onerror = () => {
-        window.clearTimeout(timer);
-        reject(new Error('Não foi possível carregar a API oficial do YouTube.'));
-      };
       document.head.append(script);
     }
+    const previousOnError = script.onerror;
+    script.onerror = (event) => {
+      if (typeof previousOnError === 'function') {
+        try { previousOnError.call(script, event); } catch { /* idem */ }
+      }
+      fail(new Error('Não foi possível carregar a API oficial do YouTube.'));
+    };
   });
 
-  return apiPromise;
+  apiPromise = promise;
+  // Falha não fica em cache: a próxima chamada tenta carregar de novo.
+  promise.catch(() => {
+    if (apiPromise === promise) apiPromise = undefined;
+  });
+  return promise;
 }
 
-export async function createYouTubePlayer(elementId, handlers = {}) {
-  if (playerInstance) return playerInstance;
-  callbacks = handlers;
-  const YT = await loadApi();
+function updateCallbacks(handlers) {
+  if (!handlers || typeof handlers !== 'object') return;
+  if (['onReady', 'onStateChange', 'onError'].some((key) => typeof handlers[key] === 'function')) {
+    callbacks = handlers;
+  }
+}
 
-  return new Promise((resolve, reject) => {
-    try {
-      playerInstance = new YT.Player(elementId, {
-        width: '100%',
-        height: '100%',
-        playerVars: {
-          autoplay: 0,
-          controls: 1,
-          disablekb: 0,
-          enablejsapi: 1,
-          playsinline: 1,
-          origin: window.location.origin,
-        },
-        events: {
-          onReady(event) {
-            callbacks.onReady?.(event.target);
-            resolve(event.target);
-          },
-          onStateChange(event) {
-            const data = getCurrentVideoData();
-            callbacks.onStateChange?.(event.data, data, event.target);
-          },
-          onError(event) {
-            callbacks.onError?.(event.data);
-          },
-        },
-      });
-    } catch (error) {
-      playerInstance = undefined;
-      reject(error);
+export function createYouTubePlayer(elementId, handlers = {}) {
+  updateCallbacks(handlers);
+  if (playerInstance && playerReady) return Promise.resolve(playerInstance);
+  if (playerCreationPromise) return playerCreationPromise;
+
+  const creation = (async () => {
+    if (typeof elementId !== 'string' || !elementId) {
+      throw new Error('Informe o elemento onde o player do YouTube deve ser criado.');
     }
+    const YT = await loadApi();
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        // Sem ready, o player não é reutilizável: destrói e limpa para
+        // permitir nova tentativa. Atenção: destroy() remove o iframe, então
+        // o app pode precisar recriar o elemento alvo antes de tentar de novo.
+        try { playerInstance?.destroy?.(); } catch { /* player já inválido */ }
+        playerInstance = undefined;
+        playerReady = false;
+        reject(new Error('O player do YouTube demorou demais para ficar pronto.'));
+      }, PLAYER_READY_TIMEOUT_MS);
+
+      try {
+        playerInstance = new YT.Player(elementId, {
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            autoplay: 0,
+            controls: 1,
+            disablekb: 0,
+            enablejsapi: 1,
+            playsinline: 1,
+            hl: 'pt-BR',
+            origin: window.location.origin,
+          },
+          events: {
+            onReady(event) {
+              if (settled) return; // ready tardio após timeout: player já descartado
+              settled = true;
+              window.clearTimeout(timer);
+              playerReady = true;
+              resolve(event.target);
+              callbacks.onReady?.(event.target);
+            },
+            onStateChange(event) {
+              callbacks.onStateChange?.(event.data, getCurrentVideoData(event.target), event.target);
+            },
+            onError(event) {
+              callbacks.onError?.(event.data, event.target);
+            },
+          },
+        });
+      } catch (error) {
+        window.clearTimeout(timer);
+        playerInstance = undefined;
+        playerReady = false;
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      }
+    });
+  })();
+
+  playerCreationPromise = creation;
+  creation.catch(() => {
+    if (playerCreationPromise === creation) playerCreationPromise = undefined;
+    if (!playerReady) playerInstance = undefined;
   });
+  return creation;
 }
 
 export function getPlayer() {
   return playerInstance;
 }
 
-export function getCurrentVideoData() {
+/** Dados do vídeo atual ({ video_id, title, author, ... }) ou {} se indisponível. Nunca lança. */
+export function getCurrentVideoData(player = playerInstance) {
   try {
-    return playerInstance?.getVideoData?.() || {};
+    const data = player?.getVideoData?.();
+    return data && typeof data === 'object' ? data : {};
   } catch {
     return {};
   }
 }
 
-export function playEntry(player, entry) {
+function normalizeStartSeconds(options) {
+  const value = options?.startSeconds;
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function normalizeIndex(options) {
+  const value = options?.index;
+  return Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function loadEntry(player, entry, options, cue) {
   if (!player || !isPlayableQueueEntry(entry)) return false;
-  if (entry.kind === 'playlist') {
-    player.loadPlaylist({ list: entry.playlistId, listType: 'playlist', index: 0, suggestedQuality: 'large' });
+  const startSeconds = normalizeStartSeconds(options);
+  try {
+    if (entry.kind === 'playlist') {
+      const method = cue ? 'cuePlaylist' : 'loadPlaylist';
+      if (typeof player[method] !== 'function') return false;
+      player[method]({
+        list: entry.playlistId,
+        listType: 'playlist',
+        index: normalizeIndex(options),
+        suggestedQuality: 'large',
+        ...(startSeconds !== undefined ? { startSeconds } : {}),
+      });
+    } else {
+      const method = cue ? 'cueVideoById' : 'loadVideoById';
+      if (typeof player[method] !== 'function') return false;
+      player[method]({
+        videoId: entry.videoId,
+        suggestedQuality: 'large',
+        ...(startSeconds !== undefined ? { startSeconds } : {}),
+      });
+    }
     return true;
-  } else {
-    player.loadVideoById({ videoId: entry.videoId, suggestedQuality: 'large' });
-    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reproduz a entry (vídeo ou playlist), opcionalmente a partir de
+ * options.startSeconds e, para playlist, options.index. Retorna false sem
+ * lançar se a entry/player forem inválidos ou a API recusar a chamada.
+ */
+export function playEntry(player, entry, options = {}) {
+  return loadEntry(player, entry, options, false);
+}
+
+/**
+ * Como playEntry, mas só deixa a faixa pronta/pausada (cueVideoById/
+ * cuePlaylist, estado CUED) — para restaurar a fila sem autoplay.
+ */
+export function cueEntry(player, entry, options = {}) {
+  return loadEntry(player, entry, options, true);
+}
+
+/**
+ * Códigos de erro do player em que o conteúdo em si está indisponível para
+ * reprodução incorporada: 100 (não encontrado/privado), 101 e 150
+ * (incorporação proibida pelo dono). Os demais são tratados à parte:
+ * 2 = parâmetro inválido, 5 = erro do player HTML5, 153 = configuração/
+ * origem do player não reconhecida.
+ */
+export function isUnavailableErrorCode(code) {
+  return [100, 101, 150].includes(Number(code));
+}
+
+export function getYouTubeErrorKind(code) {
+  switch (Number(code)) {
+    case 2: return 'invalid-parameter';
+    case 5: return 'html5-error';
+    case 100: return 'not-found';
+    case 101:
+    case 150: return 'embed-restricted';
+    case 153: return 'player-config';
+    default: return 'unknown';
   }
 }
