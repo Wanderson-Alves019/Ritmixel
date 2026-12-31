@@ -1,4 +1,4 @@
-// Regras puras da Sala DJ: lotação, chave da faixa atual e reações.
+// Regras puras da Sala DJ: lotação e reações por item da fila.
 // Sem Firebase aqui — a sincronização da sala continua como sempre foi;
 // estes helpers só decidem limite, conta de porcentagens e sanitização.
 
@@ -26,15 +26,23 @@ export function canJoinDjRoom(memberIds, ritmixelId) {
   return members.length < DJ_ROOM_MAX_PARTICIPANTS;
 }
 
-// A reação vale para a música atual da sala: a chave é a entrada atual da
-// fila, então trocar de faixa recomeça as porcentagens do zero.
-export function djCurrentTrackKey(room) {
-  const queue = Array.isArray(room?.queue) ? room.queue : [];
-  const entry = queue[Number.isInteger(room?.currentIndex) ? room.currentIndex : 0];
-  if (!entry) return '';
-  return String(entry.queueId || entry.videoId || entry.playlistId || entry.source || '').slice(0, 160);
+// Reações são POR ITEM da fila compartilhada: a identidade é o queueId
+// do link, então o mesmo vídeo adicionado de novo como outro item começa
+// sem reações, e voltar para uma música que continua na fila restaura as
+// porcentagens dela. Formato guardado na sala:
+//   queueReactions: { [queueId]: { [ritmixelId]: 'alegre' | ... } }
+export function djQueueItemKey(entry) {
+  return String(entry?.queueId || '').slice(0, 80);
 }
 
+export function djCurrentQueueItemKey(room) {
+  const queue = Array.isArray(room?.queue) ? room.queue : [];
+  const entry = queue[Number.isInteger(room?.currentIndex) ? room.currentIndex : 0];
+  return entry ? djQueueItemKey(entry) : '';
+}
+
+// Compatibilidade com a versão anterior (reação única no participante,
+// com trackKey). Serve só para migrar/exibir sem quebrar salas abertas.
 export function sanitizeDjReaction(reaction, trackKey) {
   if (!reaction || typeof reaction !== 'object') return null;
   if (!isDjReactionType(reaction.type)) return null;
@@ -42,19 +50,70 @@ export function sanitizeDjReaction(reaction, trackKey) {
   return { type: reaction.type, trackKey: String(trackKey).slice(0, 160) };
 }
 
-// Conta as reações dos participantes para a faixa atual e devolve
-// contagem + porcentagem de cada uma. As porcentagens somam 100 quando
-// há votos (maior resto); sem votos, tudo zero — nunca NaN.
-export function summarizeDjReactions(participants, trackKey) {
+function sanitizeReactionVotes(votes) {
+  const clean = {};
+  if (!votes || typeof votes !== 'object') return clean;
+  for (const [ritmixelId, type] of Object.entries(votes)) {
+    if (typeof ritmixelId !== 'string' || !ritmixelId || ritmixelId.length > 80) continue;
+    if (!isDjReactionType(type)) continue;
+    clean[ritmixelId] = type;
+  }
+  return clean;
+}
+
+// Mantém só reações de itens que continuam na fila: remover um item (ou
+// limpar a fila) apaga os dados de reações dele, sem tocar nos demais.
+export function pruneDjQueueReactions(queueReactions, queue) {
+  const validKeys = new Set((Array.isArray(queue) ? queue : []).map(djQueueItemKey).filter(Boolean));
+  const clean = {};
+  if (!queueReactions || typeof queueReactions !== 'object') return clean;
+  for (const [queueId, votes] of Object.entries(queueReactions)) {
+    if (!validKeys.has(queueId)) continue;
+    const cleanVotes = sanitizeReactionVotes(votes);
+    if (Object.keys(cleanVotes).length) clean[queueId] = cleanVotes;
+  }
+  return clean;
+}
+
+// Chaves de reações que deixam de existir com a nova fila (para apagar na
+// mesma escrita que atualiza a fila compartilhada).
+export function removedDjQueueReactionKeys(queueReactions, queue) {
+  const validKeys = new Set((Array.isArray(queue) ? queue : []).map(djQueueItemKey).filter(Boolean));
+  if (!queueReactions || typeof queueReactions !== 'object') return [];
+  return Object.keys(queueReactions).filter((queueId) => queueId && !validKeys.has(queueId));
+}
+
+// Votos efetivos de um item: os guardados por item e, por migração, a
+// reação antiga do participante se ela era deste item e a pessoa ainda
+// não votou no formato novo.
+export function djQueueItemVotes(room, queueId) {
+  const votes = sanitizeReactionVotes(room?.queueReactions?.[queueId]);
+  const participants = room?.participants;
+  if (queueId && participants && typeof participants === 'object') {
+    for (const [ritmixelId, participant] of Object.entries(participants)) {
+      if (votes[ritmixelId]) continue;
+      const legacy = sanitizeDjReaction(participant?.reaction, queueId);
+      if (legacy) votes[ritmixelId] = legacy.type;
+    }
+  }
+  return votes;
+}
+
+export function getDjQueueItemReaction(room, queueId, ritmixelId) {
+  if (!queueId || !ritmixelId) return null;
+  const type = djQueueItemVotes(room, queueId)[ritmixelId];
+  return isDjReactionType(type) ? type : null;
+}
+
+// Conta as reações de um item da fila e devolve contagem + porcentagem.
+// As porcentagens somam 100 quando há votos (maior resto); sem votos,
+// tudo zero — nunca NaN.
+export function summarizeDjQueueItemReactions(room, queueId) {
   const counts = Object.fromEntries(DJ_REACTIONS.map((reaction) => [reaction.type, 0]));
   let total = 0;
-  if (trackKey && participants && typeof participants === 'object') {
-    for (const participant of Object.values(participants)) {
-      const reaction = sanitizeDjReaction(participant?.reaction, trackKey);
-      if (!reaction) continue;
-      counts[reaction.type] += 1;
-      total += 1;
-    }
+  for (const type of Object.values(djQueueItemVotes(room, queueId))) {
+    counts[type] += 1;
+    total += 1;
   }
   const percentages = Object.fromEntries(DJ_REACTIONS.map((reaction) => [reaction.type, 0]));
   if (total > 0) {

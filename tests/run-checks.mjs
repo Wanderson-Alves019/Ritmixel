@@ -10,7 +10,7 @@ import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadio
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening, isInvisibleMode, shouldPublishCurrentListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentTrackKey, summarizeDjReactions } from '../js/dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -304,35 +304,62 @@ check('sala DJ: limite de 20 participantes com reconexão', () => {
   assert.equal(canJoinDjRoom(full, ''), false);
 });
 
-check('sala DJ: reações em porcentagem por música', () => {
-  const room = { queue: [{ queueId: 'q1', title: 'A' }, { queueId: 'q2', title: 'B' }], currentIndex: 0 };
-  const trackKey = djCurrentTrackKey(room);
-  assert.equal(trackKey, 'q1');
-  const participants = {
-    a: { reaction: { type: 'alegre', trackKey: 'q1' } },
-    b: { reaction: { type: 'alegre', trackKey: 'q1' } },
-    c: { reaction: { type: 'neutro', trackKey: 'q1' } },
-    d: { reaction: { type: 'raiva', trackKey: 'q1' } },
-    e: { reaction: { type: 'triste', trackKey: 'q0' } },
-    f: { reaction: { type: 'invalida', trackKey: 'q1' } },
-    g: {},
+check('sala DJ: reações por música da fila em porcentagem', () => {
+  const queue = [{ queueId: 'q1', title: 'A' }, { queueId: 'q2', title: 'B' }];
+  const room = {
+    queue,
+    currentIndex: 0,
+    queueReactions: {
+      q1: { a: 'alegre', b: 'alegre', c: 'neutro', d: 'raiva', f: 'invalida' },
+      q2: { a: 'triste' },
+      q0: { e: 'triste' },
+    },
+    participants: {},
   };
-  const summary = summarizeDjReactions(participants, trackKey);
+  assert.equal(djCurrentQueueItemKey(room), 'q1');
+  const summary = summarizeDjQueueItemReactions(room, 'q1');
   assert.equal(summary.total, 4);
   assert.deepEqual(summary.percentages, { alegre: 50, triste: 0, neutro: 25, raiva: 25 });
-  // Troca de faixa: reações da música anterior não contam.
-  const nextKey = djCurrentTrackKey({ ...room, currentIndex: 1 });
-  assert.equal(summarizeDjReactions(participants, nextKey).total, 0);
-  // Sem votos: zeros, sem NaN.
-  const empty = summarizeDjReactions({}, 'q1');
-  assert.deepEqual(empty.percentages, { alegre: 0, triste: 0, neutro: 0, raiva: 0 });
-  // Arredondamento soma 100.
-  const thirds = summarizeDjReactions({
-    a: { reaction: { type: 'alegre', trackKey: 'q1' } },
-    b: { reaction: { type: 'triste', trackKey: 'q1' } },
-    c: { reaction: { type: 'neutro', trackKey: 'q1' } },
-  }, 'q1');
+  assert.equal(getDjQueueItemReaction(room, 'q1', 'a'), 'alegre');
+  // Trocar de faixa mostra as reações da outra música; voltar restaura.
+  assert.equal(summarizeDjQueueItemReactions(room, djCurrentQueueItemKey({ ...room, currentIndex: 1 })).total, 1);
+  assert.equal(summarizeDjQueueItemReactions(room, 'q1').total, 4);
+  // Mesmo vídeo como outro item (outro queueId) começa sem reações.
+  assert.equal(summarizeDjQueueItemReactions(room, 'q3').total, 0);
+  // Sem votos: zeros, sem NaN. Arredondamento soma 100.
+  assert.deepEqual(summarizeDjQueueItemReactions({}, 'q1').percentages, { alegre: 0, triste: 0, neutro: 0, raiva: 0 });
+  const thirds = summarizeDjQueueItemReactions(
+    { queueReactions: { q1: { a: 'alegre', b: 'triste', c: 'neutro' } } }, 'q1',
+  );
   assert.equal(Object.values(thirds.percentages).reduce((sum, v) => sum + v, 0), 100);
+  // Migração: reação antiga do participante conta no item dela, sem
+  // duplicar quem já votou no formato novo.
+  const legacy = {
+    queue,
+    queueReactions: { q1: { a: 'neutro' } },
+    participants: {
+      a: { reaction: { type: 'alegre', trackKey: 'q1' } },
+      b: { reaction: { type: 'triste', trackKey: 'q1' } },
+      c: { reaction: { type: 'raiva', trackKey: 'q9' } },
+    },
+  };
+  const migrated = summarizeDjQueueItemReactions(legacy, 'q1');
+  assert.equal(migrated.total, 2);
+  assert.deepEqual(migrated.counts, { alegre: 0, triste: 1, neutro: 1, raiva: 0 });
+});
+
+check('sala DJ: remover item apaga só as reações dele', () => {
+  const queue = [{ queueId: 'q1' }, { queueId: 'q2' }];
+  const reactions = { q1: { a: 'alegre' }, q2: { b: 'triste' }, q0: { c: 'raiva' } };
+  // Item q1 tirado da fila: some q1 (e o órfão q0), q2 fica intacto.
+  assert.deepEqual(pruneDjQueueReactions(reactions, [queue[1]]), { q2: { b: 'triste' } });
+  assert.deepEqual(removedDjQueueReactionKeys(reactions, [queue[1]]).sort(), ['q0', 'q1']);
+  // Limpar a fila apaga todas as reações.
+  assert.deepEqual(pruneDjQueueReactions(reactions, []), {});
+  assert.deepEqual(removedDjQueueReactionKeys(reactions, []).sort(), ['q0', 'q1', 'q2']);
+  // Fila igual: nada é apagado.
+  assert.deepEqual(removedDjQueueReactionKeys(reactions, queue), ['q0']);
+  assert.deepEqual(pruneDjQueueReactions(reactions, queue), { q1: { a: 'alegre' }, q2: { b: 'triste' } });
 });
 
 console.log(`\n${passed} verificações passaram.`);

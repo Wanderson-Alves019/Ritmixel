@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, updateDjParticipantListening, updateDjParticipantReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -12,7 +12,7 @@ import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PL
 import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js';
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, djCurrentTrackKey, sanitizeDjReaction, summarizeDjReactions } from './dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, djCurrentQueueItemKey, djQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions } from './dj-room-policy.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -313,6 +313,7 @@ let djQueueLoadingSignature = '';
 let djPresencePublishedKey = '';
 let djPresenceWriteChain = Promise.resolve();
 let djReactionSaving = false;
+let djLegacyReactionCleanupKey = '';
 
 function stopRealtimeSubscription(unsubscribe) {
   if (typeof unsubscribe !== 'function') return;
@@ -426,7 +427,7 @@ function djParticipantListeningLabel(participant) {
   if (listening?.hidden) return { text: '🙈 Ouvindo agora oculto', hidden: true };
   if (listening?.title) {
     const artist = listening.artist ? ` — ${listening.artist}` : '';
-    return { text: `${listening.isPlaying ? '♪ Tocando' : '⏸ Pausado'}: ${listening.title}${artist}`, hidden: false };
+    return { text: `${listening.isPlaying ? '♪ Tocando' : 'Pausado'}: ${listening.title}${artist}`, hidden: false };
   }
   const roomEntry = djRoom?.queue?.[djRoom.currentIndex];
   if (roomEntry?.title) {
@@ -436,21 +437,59 @@ function djParticipantListeningLabel(participant) {
   return { text: 'Nada tocando agora', hidden: false };
 }
 
+const DJ_REACTION_FACE_PATHS = {
+  alegre: '<circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.6h.01M15.4 9.6h.01"/><path d="M8.2 13.6c1 1.7 2.3 2.6 3.8 2.6s2.8-.9 3.8-2.6"/>',
+  triste: '<circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.8h.01M15.4 9.8h.01"/><path d="M8.4 16.4c1-1.5 2.2-2.2 3.6-2.2s2.6.7 3.6 2.2"/>',
+  neutro: '<circle cx="12" cy="12" r="8.6"/><path d="M8.6 9.8h.01M15.4 9.8h.01"/><path d="M8.8 15.2h6.4"/>',
+  raiva: '<circle cx="12" cy="12" r="8.6"/><path d="M6.9 8.2l3.4 1.5M17.1 8.2l-3.4 1.5"/><path d="M8.8 10.6h.01M15.2 10.6h.01"/><path d="M8.6 16.6c1-1.3 2.1-1.9 3.4-1.9s2.4.6 3.4 1.9"/>',
+};
+
+function djQueueRowReactionsHtml(entry) {
+  const summary = summarizeDjQueueItemReactions(djRoom, djQueueItemKey(entry));
+  if (!summary.total) return '';
+  const chips = DJ_REACTIONS
+    .filter((reaction) => summary.counts[reaction.type] > 0)
+    .map((reaction) => `<span class="dj-queue-reaction" data-reaction="${reaction.type}" title="${reaction.label}: ${summary.percentages[reaction.type]}% (${summary.counts[reaction.type]} ${summary.counts[reaction.type] === 1 ? 'voto' : 'votos'})"><svg class="dj-queue-reaction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${DJ_REACTION_FACE_PATHS[reaction.type]}</svg>${summary.percentages[reaction.type]}% · ${summary.counts[reaction.type]}</span>`)
+    .join('');
+  const label = DJ_REACTIONS
+    .filter((reaction) => summary.counts[reaction.type] > 0)
+    .map((reaction) => `${reaction.label} ${summary.percentages[reaction.type]}%`)
+    .join(', ');
+  return `<span class="dj-queue-reactions" role="img" aria-label="Reações desta música: ${escapeHtml(label)}">${chips}</span>`;
+}
+
+// Reação antiga (formato anterior) cujo item já saiu da fila: o próprio
+// dono apaga uma vez, para não deixar dado órfão na sala.
+function cleanupDjLegacyReactionIfOrphan() {
+  if (!djRoom || !djRoomId || !profile) return;
+  const legacy = djRoom.participants?.[profile.ritmixelId]?.reaction;
+  if (!legacy?.trackKey) return;
+  const inQueue = (djRoom.queue || []).some((entry) => djQueueItemKey(entry) === legacy.trackKey);
+  if (inQueue) return;
+  const key = `${djRoomId}|${legacy.trackKey}`;
+  if (key === djLegacyReactionCleanupKey) return;
+  djLegacyReactionCleanupKey = key;
+  void clearDjLegacyReaction(djRoomId).catch((error) => {
+    if (djLegacyReactionCleanupKey === key) djLegacyReactionCleanupKey = '';
+    console.warn('Não foi possível limpar a reação antiga da Sala DJ.', error);
+  });
+}
+
 function renderDjReactions() {
-  const trackKey = djCurrentTrackKey(djRoom);
-  const summary = summarizeDjReactions(djRoom?.participants, trackKey);
-  const myReaction = profile ? sanitizeDjReaction(djRoom?.participants?.[profile.ritmixelId]?.reaction, trackKey) : null;
+  const queueId = djCurrentQueueItemKey(djRoom);
+  const summary = summarizeDjQueueItemReactions(djRoom, queueId);
+  const myReaction = profile ? getDjQueueItemReaction(djRoom, queueId, profile.ritmixelId) : null;
   elements.djReactionButtons.forEach((button) => {
     const type = button.dataset.djReaction;
     const label = DJ_REACTIONS.find((reaction) => reaction.type === type)?.label || type;
-    button.disabled = !trackKey || djReactionSaving;
-    button.setAttribute('aria-pressed', String(myReaction?.type === type));
+    button.disabled = !queueId || djReactionSaving;
+    button.setAttribute('aria-pressed', String(myReaction === type));
     button.setAttribute('aria-label', `Reagir: ${label.toLowerCase()} — ${summary.percentages[type]}% (${summary.counts[type]} ${summary.counts[type] === 1 ? 'voto' : 'votos'})`);
     const percent = button.querySelector(`[data-dj-reaction-percent="${type}"]`);
     if (percent) percent.textContent = `${summary.percentages[type]}%`;
   });
   if (elements.djReactionsTotal) {
-    elements.djReactionsTotal.textContent = !trackKey
+    elements.djReactionsTotal.textContent = !queueId
       ? 'Sem música na sala'
       : summary.total
         ? `${summary.total} ${summary.total === 1 ? 'reação' : 'reações'} nesta música`
@@ -501,7 +540,8 @@ function renderDjRoom() {
     return `<article class="dj-participant-card${isHost ? ' is-host' : ''}"><img class="dj-participant-avatar" src="${escapeHtml(photoURL)}" alt="" /><div class="dj-participant-info"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(id)}</small><em class="dj-participant-listening${listening.hidden ? ' is-hidden' : ''}" title="${escapeHtml(listening.text)}">${escapeHtml(listening.text)}</em></div><span class="dj-participant-role">${isHost ? 'DJ' : 'OUVINTE'}</span></article>`;
   }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   renderDjReactions();
-  elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
+  elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span class="dj-queue-number">${String(index + 1).padStart(2, '0')}</span><span class="dj-queue-main"><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></span>${djQueueRowReactionsHtml(entry)}</div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
+  cleanupDjLegacyReactionIfOrphan();
   elements.djCopyCode.disabled = false;
   elements.djSyncButton.disabled = isDjHost() || !(djRoom.queue || []).length;
   elements.djSyncButton.title = isDjHost() ? 'O DJ já está na fonte da reprodução.' : 'Ir para a música atual do DJ';
@@ -637,6 +677,8 @@ function syncDjQueueIfHost() {
   djRoom = {
     ...djRoom,
     queue: nextQueue,
+    // Item que saiu da fila perde as reações na hora, também na tela.
+    queueReactions: pruneDjQueueReactions(djRoom.queueReactions, nextQueue),
     currentIndex: optimisticCurrentIndex >= 0 ? optimisticCurrentIndex : djRoom.currentIndex,
   };
   const nextSignature = djQueueSignature(nextQueue);
@@ -3634,15 +3676,15 @@ elements.djLeaveButton.addEventListener('click', async () => {
 elements.djReactionButtons.forEach((button) => {
   button.addEventListener('click', async () => {
     if (!djRoom || !djRoomId || djReactionSaving) return;
-    const trackKey = djCurrentTrackKey(djRoom);
-    if (!trackKey) return;
+    const queueId = djCurrentQueueItemKey(djRoom);
+    if (!queueId) return;
     const type = button.dataset.djReaction;
-    const myReaction = profile ? sanitizeDjReaction(djRoom.participants?.[profile.ritmixelId]?.reaction, trackKey) : null;
+    const myReaction = profile ? getDjQueueItemReaction(djRoom, queueId, profile.ritmixelId) : null;
     djReactionSaving = true;
     renderDjReactions();
     try {
       // Tocar de novo na mesma reação retira o voto; outra troca o voto.
-      await updateDjParticipantReaction(djRoomId, myReaction?.type === type ? null : { type, trackKey });
+      await updateDjQueueItemReaction(djRoomId, queueId, myReaction === type ? null : type);
     } catch (error) {
       showToast(error.message || 'Não foi possível registrar sua reação.', true);
     } finally {

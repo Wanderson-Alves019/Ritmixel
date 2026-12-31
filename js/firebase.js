@@ -14,6 +14,7 @@ import {
   arrayRemove,
   doc,
   deleteDoc,
+  FieldPath,
   getDoc,
   getFirestore,
   limit,
@@ -42,7 +43,7 @@ import {
 import { serializeCurrentListening, isInvisibleMode } from './current-listening.js';
 import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, sanitizeDjListening } from './dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening } from './dj-room-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -767,6 +768,7 @@ export async function createDjRoom(queue = []) {
     memberIds: [ownerId],
     participants: { [ownerId]: participant },
     queue: normalizeDjQueue(queue),
+    queueReactions: {},
     currentIndex: 0,
     status: 'idle',
     startedAt: null,
@@ -810,9 +812,9 @@ export async function joinDjRoom(roomId) {
   return safeRoomId;
 }
 
-// Presença e reação moram dentro do próprio participante
-// (participants.{meuId}.listening / .reaction), no mesmo padrão de escrita
-// que a sala já usa para entrar/sair — sem tocar na sincronização.
+// Presença mora dentro do próprio participante
+// (participants.{meuId}.listening), no mesmo padrão de escrita que a
+// sala já usa para entrar/sair — sem tocar na sincronização.
 export async function updateDjParticipantListening(roomId, listening) {
   const user = getCurrentUser();
   if (!user) return;
@@ -826,17 +828,39 @@ export async function updateDjParticipantListening(roomId, listening) {
   });
 }
 
-export async function updateDjParticipantReaction(roomId, reaction) {
+// Reação por item da fila: queueReactions.{queueId}.{meuId} = tipo.
+// Tocar de novo na mesma retira (type null). A reação antiga do formato
+// anterior (participants.{meuId}.reaction) é apagada na mesma escrita,
+// para não ressuscitar depois da migração.
+export async function updateDjQueueItemReaction(roomId, queueId, type) {
   const user = getCurrentUser();
   if (!user) throw new Error('Entre com Google para reagir na sala DJ.');
   const safeRoomId = String(roomId || '').trim().toUpperCase();
   if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const safeQueueId = String(queueId || '').slice(0, 80);
+  if (!safeQueueId) throw new Error('Música da fila não encontrada.');
   const ownerId = await getMyRitmixelId(user);
-  const safeReaction = reaction && isDjReactionType(reaction.type) && reaction.trackKey
-    ? { type: reaction.type, trackKey: String(reaction.trackKey).slice(0, 160) }
-    : null;
+  await updateDoc(
+    djRoomDoc(safeRoomId),
+    new FieldPath('queueReactions', safeQueueId, ownerId),
+    isDjReactionType(type) ? type : deleteField(),
+    new FieldPath('participants', ownerId, 'reaction'),
+    deleteField(),
+    'updatedAt',
+    serverTimestamp(),
+  );
+}
+
+// Limpeza oportunista da reação antiga do próprio participante quando o
+// item dela já saiu da fila (órfã de versão anterior).
+export async function clearDjLegacyReaction(roomId) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) return;
+  const ownerId = await getMyRitmixelId(user);
   await updateDoc(djRoomDoc(safeRoomId), {
-    [`participants.${ownerId}.reaction`]: safeReaction || deleteField(),
+    [`participants.${ownerId}.reaction`]: deleteField(),
     updatedAt: serverTimestamp(),
   });
 }
@@ -858,11 +882,18 @@ export async function leaveDjRoom(roomId) {
     await clearDjRoomReference().catch(() => {});
     return;
   }
-  await updateDoc(roomRef, {
-    memberIds: arrayRemove(ownerId),
-    [`participants.${ownerId}`]: deleteField(),
-    updatedAt: serverTimestamp(),
-  });
+  // Sair da sala retira também as reações da pessoa nos itens da fila.
+  const ownVoteKeys = Object.keys(snapshot.data().queueReactions || {})
+    .filter((queueId) => snapshot.data().queueReactions?.[queueId]?.[ownerId]);
+  const leaveArgs = [
+    'memberIds', arrayRemove(ownerId),
+    new FieldPath('participants', ownerId), deleteField(),
+    'updatedAt', serverTimestamp(),
+  ];
+  for (const queueId of ownVoteKeys) {
+    leaveArgs.push(new FieldPath('queueReactions', queueId, ownerId), deleteField());
+  }
+  await updateDoc(roomRef, ...leaveArgs);
   await clearDjRoomReference().catch(() => {});
 }
 
@@ -878,7 +909,26 @@ export async function updateDjRoom(roomId, patch = {}) {
   if (patch.startedAt === null || patch.startedAt instanceof Date || typeof patch.startedAt === 'number') next.startedAt = patch.startedAt;
   if (Number.isFinite(patch.positionSeconds)) next.positionSeconds = Math.max(0, Number(patch.positionSeconds));
   next.updatedAt = serverTimestamp();
-  await updateDoc(djRoomDoc(safeRoomId), next);
+  if (!Array.isArray(patch.queue)) {
+    await updateDoc(djRoomDoc(safeRoomId), next);
+    return;
+  }
+  // Fila nova na mesma escrita apaga as reações dos itens que saíram
+  // (remover um item ou limpar a fila apaga só as reações dele/dela).
+  // Transação para a poda enxergar as reações gravadas até agora, sem
+  // mudar como a fila sincroniza.
+  await runTransaction(db, async (transaction) => {
+    const roomRef = djRoomDoc(safeRoomId);
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+    const removedKeys = removedDjQueueReactionKeys(snapshot.data().queueReactions, next.queue);
+    const args = [];
+    for (const [field, value] of Object.entries(next)) args.push(field, value);
+    for (const queueId of removedKeys) {
+      args.push(new FieldPath('queueReactions', queueId), deleteField());
+    }
+    transaction.update(roomRef, ...args);
+  });
 }
 
 export function subscribeToDjRoom(roomId, onNext, onError) {
@@ -903,11 +953,13 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
         };
       }
     }
+    const queue = normalizeDjQueue(data.queue);
     onNext({
       roomId: safeRoomId,
       ...data,
       participants,
-      queue: normalizeDjQueue(data.queue),
+      queue,
+      queueReactions: pruneDjQueueReactions(data.queueReactions, queue),
       memberIds: Array.isArray(data.memberIds) ? data.memberIds : [],
       currentIndex: Number.isInteger(data.currentIndex) ? data.currentIndex : 0,
       positionSeconds: Number(data.positionSeconds) || 0,

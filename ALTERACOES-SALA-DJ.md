@@ -1,10 +1,11 @@
 # Sala DJ — limite, ouvindo dos participantes e reações
 
 A sincronização da sala (fila, play/pause, posição, entrada/saída,
-encerramento pelo DJ) **não foi alterada**. Os recursos novos moram dentro
-do registro de cada participante (`participants.{id}.listening` e
-`participants.{id}.reaction`), no mesmo padrão de escrita que a sala já
-usava para entrar e sair. Nenhuma regra do Firestore foi mexida.
+encerramento pelo DJ) **não foi alterada**. A presença mora dentro do
+registro de cada participante (`participants.{id}.listening`) e as
+reações são por item da fila (`queueReactions.{queueId}.{id}`), nos
+padrões de escrita que a sala já usava. Nenhuma regra do Firestore foi
+mexida.
 
 ## Limite de 20 participantes
 
@@ -27,26 +28,41 @@ usava para entrar e sair. Nenhuma regra do Firestore foi mexida.
   título, e o título nem é gravado na sala.
 - Ao sair da sala, o registro some junto com a presença, como antes.
 
-## Reações em porcentagem
+## Reações por música da fila
 
 - Quatro rostinhos em SVG no estilo dos ícones da barra lateral:
   alegre (verde), triste (azul), neutro (roxo) e com raiva (vermelho).
-- Uma reação por pessoa: tocar em outra troca o voto, tocar de novo na
-  mesma retira.
-- A reação vale para a música atual da sala. Quando a faixa muda, as
-  porcentagens recomeçam para a nova música (a reação fica guardada com a
-  chave da faixa e as de faixas anteriores são ignoradas na conta).
-- Porcentagem e contagem de cada reação aparecem no botão e nas barras,
-  atualizando em tempo real para todos; sem votos, tudo em 0% com o
-  convite para reagir.
+- Cada link da fila compartilhada guarda as próprias reações, pela
+  identidade do item (`queueId`): uma reação por pessoa em cada música,
+  tocar em outra troca o voto, tocar de novo na mesma retira. O mesmo
+  vídeo adicionado de novo como outro item começa sem reações.
+- A seção "Reações à música atual" mostra as reações do link que está
+  tocando; voltar para uma música que continua na fila restaura as
+  porcentagens dela (não zeram mais só por trocar de faixa).
+- Cada linha da Fila compartilhada mostra um resumo compacto das
+  reações daquele link (rostinho + porcentagem + votos) quando há votos.
+- Tirar um item da fila apaga os dados de reações dele na mesma escrita
+  que atualiza a fila; limpar a fila apaga todas. Reações dos itens que
+  continuam não são tocadas.
+- Sair da sala retira as reações da pessoa nos itens da fila.
+- Migração: a reação antiga (`participants.{id}.reaction`, da versão
+  anterior) continua contando no item dela até a pessoa reagir de novo;
+  se o item já saiu da fila, o próprio dono apaga o dado órfão.
+- Porcentagem e contagem aparecem no botão, nas barras e no resumo da
+  fila, atualizando em tempo real; sem votos, tudo em 0%.
+- A linha do participante pausado não usa mais emoji de pause:
+  só "Pausado: título — artista".
 
 ## Arquivos
 
-- `js/dj-room-policy.js` (novo): limite, chave da faixa, conta das
-  porcentagens e sanitização — lógica pura, coberta por testes.
-- `js/firebase.js`: entrada com transação e limite; publicação de
-  presença/reação no próprio participante; sanitização na assinatura.
+- `js/dj-room-policy.js`: limite, reações por item da fila (conta das
+  porcentagens, poda ao remover item, migração) — lógica pura testada.
+- `js/firebase.js`: entrada com transação e limite; presença no próprio
+  participante; reação por item; poda das reações na escrita da fila;
+  sanitização na assinatura.
 - `js/app.js`, `player.html`, `css/styles.css`: lotação, música de cada
-  participante, botões e barras de reação.
-- `tests/run-checks.mjs`: verificações do limite (com reconexão) e das
-  porcentagens (com/sem votos, troca de faixa, soma 100).
+  participante (sem emoji de pause), botões/barras de reação e resumo
+  de reações em cada linha da fila compartilhada.
+- `tests/run-checks.mjs`: verificações do limite (com reconexão), das
+  reações por música (voltar restaura, soma 100, migração) e da poda
+  (remover item apaga só as dele; limpar a fila apaga todas).
