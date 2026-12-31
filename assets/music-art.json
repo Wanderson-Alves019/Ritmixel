@@ -2,6 +2,7 @@
   "logo": "./assets/ritmixel_logo.png",
   "queueArtwork": "./assets/cade-a-musica.webp",
   "defaultArtwork": "./assets/padrao.gif",
+  "defaultArtworkFallback": "./assets/padrao.gif",
   "artists": [
     {
       "name": "BoyWithUke",
