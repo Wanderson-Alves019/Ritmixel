@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ritmixel">
+  <title>Ritmixel</title>
+  <polygon fill="#540390" points="2.0,17.4 25.4,4.0 25.4,30.8 2.0,44.2"/>
+  <polygon fill="#9e02b8" points="25.4,4.0 49.9,17.4 49.9,44.2 25.4,30.8"/>
+  <polygon fill="#f807b6" points="2.0,44.2 25.4,30.8 49.9,44.2 25.4,57.6"/>
+  <polygon fill="#9e02b8" points="2.0,44.2 25.4,57.6 25.4,82.8 2.0,69.4"/>
+  <polygon fill="#540390" points="25.4,57.6 49.9,44.2 49.9,69.4 25.4,82.8"/>
+  <polygon fill="#540390" points="49.9,17.4 74.5,4.0 74.5,30.8 49.9,44.2"/>
+  <polygon fill="#9e02b8" points="74.5,4.0 97.9,17.4 97.9,44.2 74.5,30.8"/>
+  <polygon fill="#f807b6" points="49.9,44.2 74.5,30.8 97.9,44.2 74.5,57.6"/>
+  <polygon fill="#b90aad" points="49.9,44.2 74.5,57.6 74.5,82.8 49.9,69.4"/>
+  <polygon fill="#9e02b8" points="74.5,57.6 97.9,44.2 97.9,69.4 74.5,82.8"/>
+  <polygon fill="#f807b6" points="25.4,82.8 49.9,69.4 74.5,82.8 49.9,96.0"/>
+</svg>
