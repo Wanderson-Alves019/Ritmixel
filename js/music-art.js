@@ -1,7 +1,7 @@
 const FALLBACK_CATALOG = Object.freeze({
   logo: './assets/ritmixel_logo.png',
   queueArtwork: './assets/cade-a-musica.webp',
-  defaultArtwork: './assets/padrao.gif',
+  defaultArtwork: './assets/padrao.webp',
   artists: [],
 });
 
