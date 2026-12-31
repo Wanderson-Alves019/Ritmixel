@@ -126,3 +126,11 @@ lista arquivos), então não precisou mudar.
   destacado com borda/brilho laranja contido e AO VIVO.
 - Card mobile mais compacto, sem a área vazia grande embaixo das ações.
 - Se o celular ainda mostrar o visual anterior, recarregue sem cache.
+
+## Logos em alta qualidade (30/12/2026)
+
+- Os 10 rádios pixel art de `assets/radio/` foram trocados por versões
+  vetoriais em alta qualidade (cores chapadas, sem ruído nem sobra branca,
+  recorte quadrado), com os mesmos nomes de arquivo — nenhuma referência
+  em `radio.html`/`js/radio.js` mudou.
+- Se o celular ainda mostrar os logos antigos, recarregue sem cache.
