@@ -7,14 +7,14 @@ import { canCountListeningTime, isPlayableQueueEntry } from './playback-policy.j
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
 import { getProfileBaseColor, loadBadgeCatalog, renderBadges } from './badges.js';
 import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
-import { drawRetrospective, setRetrospectiveState, setRetrospectiveYearOptions } from './retrospective.js';
+import { drawRetrospective, setRetrospectiveState, setRetrospectiveVip, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
 import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js';
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { cleanLyricsQuery, currentLyricIndex, parseLrc, validateDisplayName } from './vip-policy.js';
+import { cleanLyricsQuery, currentLyricIndex, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -312,6 +312,7 @@ let listeningLastSyncAt = 0;
 let countedPlaybackKey = '';
 let retrospectiveStats = { videoPlays: 0, distinctVideos: 0, tracks: [], topArtist: null, monthSeconds: Array(12).fill(0), peakMonth: null, dailyListening: [], periodSeconds: { night: 0, morning: 0, afternoon: 0, evening: 0 }, comparison: null };
 let retrospectiveRequestId = 0;
+let lyricsRequestToken = 0;
 let toastTimeout;
 let playerCreation;
 let musicArtCatalog = DEFAULT_MUSIC_ARTWORK;
@@ -4352,7 +4353,7 @@ async function refreshRetrospective(year = Number(document.querySelector('#retro
       setRetrospectiveState('empty', `Ainda não há escuta registrada em ${year}. Ouça algumas faixas e volte aqui.`);
       return;
     }
-    drawRetrospective({ year, minutes, totalMinutes, memberDays, displayName: profile.displayName || '', ...retrospectiveStats });
+    drawRetrospective({ year, minutes, totalMinutes, memberDays, displayName: profile.displayName || '', vip: isVip(profile), ...retrospectiveStats });
     setRetrospectiveState('ready');
     if (status) status.textContent = `Retrospectiva de ${year} atualizada.`;
   } catch (error) {
@@ -4981,12 +4982,14 @@ elements.djSuggestionsList?.addEventListener('click', async (event) => {
 // --- Benefícios VIP: letra sincronizada, modo festa e nome ---
 function renderVipFeatureLocks() {
   const vip = isVip(profile);
+  setRetrospectiveVip(vip);
   if (elements.lyricsLock) elements.lyricsLock.hidden = vip;
   if (elements.partyLock) elements.partyLock.hidden = vip;
   elements.lyricsButton?.classList.toggle('is-locked-vip', !vip);
   elements.partyModeButton?.classList.toggle('is-locked-vip', !vip);
   if (!vip) {
     if (elements.lyricsPanel && !elements.lyricsPanel.hidden) {
+      lyricsRequestToken += 1;
       elements.lyricsPanel.hidden = true;
       elements.lyricsButton?.setAttribute('aria-expanded', 'false');
     }
@@ -5019,34 +5022,60 @@ const lyricsCache = new Map();
 let lyricsLines = [];
 let lyricsVideoId = '';
 let lyricsActiveIndex = -2;
-let lyricsTimer = 0;
 
-async function fetchLyrics(entry) {
-  const { trackName, artistName } = cleanLyricsQuery(entry?.title, entry?.artist);
-  if (!trackName) return null;
-  const key = `${artistName}|${trackName}`.toLowerCase();
-  if (lyricsCache.has(key)) return lyricsCache.get(key);
-  const params = new URLSearchParams({ track_name: trackName });
-  if (artistName) params.set('artist_name', artistName);
-  if (entry.durationSeconds > 0) params.set('duration', String(Math.round(entry.durationSeconds)));
+async function fetchLyricsCandidate(url, query) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`https://lrclib.net/api/get?${params}`, {
+    const response = await fetch(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) { lyricsCache.set(key, null); return null; }
+    if (!response.ok) return null;
     const data = await response.json();
-    const lines = parseLrc(data?.syncedLyrics || '');
-    const result = lines.length ? lines : null;
-    lyricsCache.set(key, result);
-    return result;
+    return selectLyricsCandidate(data, query);
   } catch {
-    return null; // falha de rede não vira cache: pode tentar de novo
+    return null;
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+async function fetchLyrics(entry) {
+  const { trackName, artistName } = cleanLyricsQuery(entry?.title, entry?.artist);
+  if (!trackName || !entry?.videoId) return null;
+  const durationSeconds = Number(entry.durationSeconds) || 0;
+  const query = { trackName, artistName, durationSeconds };
+  // Cache amarrado ao vídeo (não só título/artista): outra faixa com nome
+  // parecido nunca reaproveita a letra errada.
+  const key = `${entry.videoId}|${artistName}|${trackName}|${Math.round(durationSeconds)}`.toLowerCase();
+  if (lyricsCache.has(key)) return lyricsCache.get(key);
+  const params = new URLSearchParams({ track_name: trackName });
+  if (artistName) params.set('artist_name', artistName);
+  if (durationSeconds > 0) params.set('duration', String(Math.round(durationSeconds)));
+  let candidate = await fetchLyricsCandidate(`https://lrclib.net/api/get?${params}`, query);
+  if (!candidate) {
+    // Busca alternativa uma vez; o candidato ainda precisa passar no
+    // casamento rigoroso de título/artista/duração.
+    const searchParams = new URLSearchParams({ track_name: trackName });
+    if (artistName) searchParams.set('artist_name', artistName);
+    candidate = await fetchLyricsCandidate(`https://lrclib.net/api/search?${searchParams}`, query);
+  }
+  const lines = candidate ? parseLrc(candidate.syncedLyrics || '') : [];
+  const result = lines.length
+    ? { videoId: entry.videoId, lines, trackName: candidate.trackName || trackName, artistName: candidate.artistName || artistName }
+    : null;
+  // Só letra validada entra no cache; "não encontrada" pode tentar de novo
+  // quando os metadados da faixa melhorarem.
+  if (result) lyricsCache.set(key, result);
+  return result;
+}
+
+function clearLyricsPanel(message = '') {
+  lyricsLines = [];
+  lyricsActiveIndex = -2;
+  if (elements.lyricsLines) elements.lyricsLines.innerHTML = '';
+  if (message && elements.lyricsStatus) elements.lyricsStatus.textContent = message;
 }
 
 function renderLyricsLines() {
@@ -5058,6 +5087,8 @@ function renderLyricsLines() {
 
 function updateLyricsHighlight(force = false) {
   if (!lyricsLines.length || elements.lyricsPanel.hidden) return;
+  const entry = activeEntry();
+  if (!entry?.videoId || entry.videoId !== lyricsVideoId) return;
   const player = getPlayer();
   const current = Number(player?.getCurrentTime?.() || 0);
   const index = currentLyricIndex(lyricsLines, current);
@@ -5072,63 +5103,88 @@ function updateLyricsHighlight(force = false) {
 async function openLyrics() {
   if (!isVip(profile)) { window.location.href = './vip.html'; return; }
   const entry = activeEntry();
+  const token = ++lyricsRequestToken;
   elements.lyricsPanel.hidden = false;
   elements.lyricsButton.setAttribute('aria-expanded', 'true');
-  if (!entry || entry.kind !== 'video') {
+  if (!entry || entry.kind !== 'video' || !entry.videoId) {
+    lyricsVideoId = '';
     elements.lyricsTitle.textContent = 'Letra da música';
-    elements.lyricsStatus.textContent = 'Dê play numa música para ver a letra sincronizada.';
-    elements.lyricsLines.innerHTML = '';
+    clearLyricsPanel('Dê play numa música para ver a letra sincronizada.');
     return;
   }
+  const request = { token, videoId: entry.videoId };
+  lyricsVideoId = entry.videoId;
   elements.lyricsTitle.textContent = entry.title || 'Letra da música';
-  if (lyricsVideoId === entry.videoId && lyricsLines.length) {
+  const stillCurrent = () => shouldApplyLyricsResponse(request, {
+    token: lyricsRequestToken,
+    videoId: activeEntry()?.videoId || '',
+    panelOpen: !elements.lyricsPanel.hidden,
+    vip: isVip(profile),
+  });
+  // Reabrir na mesma faixa reaproveita a letra já validada dela.
+  const cached = [...lyricsCache.values()].find((result) => result?.videoId === entry.videoId);
+  if (cached?.lines?.length) {
+    lyricsLines = cached.lines;
     elements.lyricsStatus.textContent = 'Toque numa linha para ir até ela.';
-    updateLyricsHighlight(true);
+    renderLyricsLines();
     return;
   }
-  lyricsVideoId = entry.videoId || '';
-  elements.lyricsStatus.textContent = 'Buscando a letra sincronizada…';
-  elements.lyricsLines.innerHTML = '';
-  const lines = await fetchLyrics(entry);
-  if (elements.lyricsPanel.hidden) return;
-  if (!lines) {
-    lyricsLines = [];
-    elements.lyricsStatus.textContent = 'Letra não encontrada para esta música.';
+  clearLyricsPanel('Buscando letra…');
+  const result = await fetchLyrics(entry);
+  // Resposta atrasada de outra faixa é descartada: nunca sobrescreve a
+  // letra (nem o título) da música que está tocando agora.
+  if (!stillCurrent()) return;
+  if (!result?.lines?.length) {
+    clearLyricsPanel('Letra não encontrada para esta música.');
     return;
   }
-  lyricsLines = lines;
-  lyricsVideoId = entry.videoId || '';
+  lyricsLines = result.lines;
+  lyricsVideoId = entry.videoId;
+  elements.lyricsTitle.textContent = entry.title || 'Letra da música';
   elements.lyricsStatus.textContent = 'Toque numa linha para ir até ela.';
   renderLyricsLines();
 }
 
+function closeLyricsPanel() {
+  lyricsRequestToken += 1;
+  elements.lyricsPanel.hidden = true;
+  elements.lyricsButton.setAttribute('aria-expanded', 'false');
+}
+
 elements.lyricsButton?.addEventListener('click', () => {
   if (!elements.lyricsPanel.hidden) {
-    elements.lyricsPanel.hidden = true;
-    elements.lyricsButton.setAttribute('aria-expanded', 'false');
+    closeLyricsPanel();
     return;
   }
   void openLyrics();
 });
 elements.lyricsClose?.addEventListener('click', () => {
-  elements.lyricsPanel.hidden = true;
-  elements.lyricsButton.setAttribute('aria-expanded', 'false');
+  closeLyricsPanel();
   elements.lyricsButton.focus();
 });
 elements.lyricsLines?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-lyric-time]');
+  const entry = activeEntry();
+  if (!button || !entry?.videoId || entry.videoId !== lyricsVideoId) return;
   const player = getPlayer();
-  if (button && player?.seekTo) player.seekTo(Number(button.dataset.lyricTime), true);
+  if (player?.seekTo) player.seekTo(Number(button.dataset.lyricTime), true);
 });
 window.setInterval(() => {
   updateLyricsHighlight();
   if (!elements.partyMode.hidden) renderPartyMode();
-  // Música trocou com a letra aberta: busca a nova sozinha.
+  // Música trocou com a letra aberta: limpa a anterior na hora e busca a
+  // nova, amarrada ao videoId dela.
   if (!elements.lyricsPanel.hidden && isVip(profile)) {
     const entry = activeEntry();
     if (entry?.kind === 'video' && entry.videoId && entry.videoId !== lyricsVideoId) {
       lyricsVideoId = entry.videoId;
+      elements.lyricsTitle.textContent = entry.title || 'Letra da música';
+      clearLyricsPanel('Buscando letra…');
       void openLyrics();
+    } else if (!entry || entry.kind !== 'video') {
+      lyricsVideoId = '';
+      elements.lyricsTitle.textContent = 'Letra da música';
+      clearLyricsPanel('Dê play numa música para ver a letra sincronizada.');
     }
   }
 }, 700);

@@ -136,3 +136,112 @@ export function currentLyricIndex(lines, seconds) {
   }
   return index;
 }
+
+// --- Letra: casamento rigoroso com a faixa e descarte de resposta velha ---
+export function normalizeLyricsText(value) {
+  return String(value || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(feat|ft|featuring|with)\b.*$/i, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function lyricsTokens(value) {
+  return new Set(normalizeLyricsText(value).split(' ').filter((token) => token.length > 1));
+}
+
+function lyricsSimilarity(left, right) {
+  const a = normalizeLyricsText(left);
+  const b = normalizeLyricsText(right);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.92;
+  const leftTokens = lyricsTokens(a);
+  const rightTokens = lyricsTokens(b);
+  if (!leftTokens.size || !rightTokens.size) return 0;
+  let shared = 0;
+  leftTokens.forEach((token) => { if (rightTokens.has(token)) shared += 1; });
+  return shared / Math.max(leftTokens.size, rightTokens.size);
+}
+
+// Um candidato do LRCLIB só serve se título e artista baterem com a faixa
+// (e a duração, quando os dois lados informam). Sem isso, letra de outra
+// música nunca entra no painel.
+export function lyricsCandidateMatches(candidate, query = {}) {
+  if (!candidate || typeof candidate !== 'object') return false;
+  const trackScore = lyricsSimilarity(candidate.trackName, query.trackName);
+  if (trackScore < 0.72) return false;
+  const expectedArtist = normalizeLyricsText(query.artistName);
+  const candidateArtist = normalizeLyricsText(candidate.artistName);
+  if (expectedArtist && candidateArtist) {
+    const artistScore = lyricsSimilarity(candidateArtist, expectedArtist);
+    // Título idêntico com artista diferente é outra música (cover/homônimo).
+    if (artistScore < 0.55) return false;
+  } else if (expectedArtist && !candidateArtist && trackScore < 0.98) {
+    return false;
+  }
+  const expectedDuration = Number(query.durationSeconds) || 0;
+  const candidateDuration = Number(candidate.duration) || 0;
+  if (expectedDuration > 0 && candidateDuration > 0) {
+    const tolerance = Math.max(10, expectedDuration * 0.06);
+    if (Math.abs(candidateDuration - expectedDuration) > tolerance) return false;
+  }
+  return true;
+}
+
+export function selectLyricsCandidate(candidates, query = {}) {
+  const list = (Array.isArray(candidates) ? candidates : [candidates])
+    .filter((candidate) => candidate && typeof candidate.syncedLyrics === 'string' && candidate.syncedLyrics.trim());
+  const matching = list.filter((candidate) => lyricsCandidateMatches(candidate, query));
+  if (!matching.length) return null;
+  return matching.sort((a, b) => {
+    const score = (candidate) => lyricsSimilarity(candidate.trackName, query.trackName) * 2
+      + lyricsSimilarity(candidate.artistName, query.artistName);
+    return score(b) - score(a);
+  })[0];
+}
+
+// Resposta de busca só é aplicada se ainda for a busca vigente, da mesma
+// faixa que está tocando e com o painel aberto.
+export function shouldApplyLyricsResponse(request, current) {
+  return Boolean(request && current
+    && request.token === current.token
+    && request.videoId
+    && request.videoId === current.videoId
+    && current.panelOpen
+    && current.vip);
+}
+
+// --- Retrospectiva VIP: páginas extras e exportação em alta qualidade ---
+export const RETROSPECTIVE_VIP_EXTRA_PAGES = [
+  { id: 'vip-artist', label: 'Artista do ano' },
+  { id: 'vip-evolution', label: 'Evolução mês a mês' },
+  { id: 'vip-records', label: 'Seus recordes' },
+];
+
+export function retrospectiveExtraPages(data = {}, vip = false) {
+  if (!vip) return [];
+  const pages = [];
+  const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+  if (data.topArtist?.name || tracks.some((track) => track?.artist && Number(track.count) > 0)) {
+    pages.push(RETROSPECTIVE_VIP_EXTRA_PAGES[0]);
+  }
+  const months = Array.isArray(data.monthSeconds) ? data.monthSeconds : [];
+  const daily = Array.isArray(data.dailyListening) ? data.dailyListening : [];
+  if (months.some((seconds) => Number(seconds) > 0) || daily.some((day) => Number(day?.seconds) > 0)) {
+    pages.push(RETROSPECTIVE_VIP_EXTRA_PAGES[1]);
+  }
+  if ((Number(data.minutes) || 0) > 0 || (Number(data.videoPlays) || 0) > 0
+    || daily.some((day) => Number(day?.seconds) >= 60)) {
+    pages.push(RETROSPECTIVE_VIP_EXTRA_PAGES[2]);
+  }
+  return pages;
+}
+
+export function retrospectiveExportSpec(vip = false) {
+  return vip
+    ? { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280 }
+    : { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960 };
+}

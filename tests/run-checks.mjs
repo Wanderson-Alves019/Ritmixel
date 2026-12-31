@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, retrospectiveExportSpec, retrospectiveExtraPages, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
@@ -816,11 +816,11 @@ check('VIP: timers de rádio e sugestões em destaque', () => {
 check('VIP: página, player e rádio têm os benefícios', () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const vip = read('../vip.html');
-  for (const text of ['Maguinhos especiais', 'Galáxia', 'Rei sombrio', '20 caracteres', 'Selo VIP', 'Letra sincronizada', 'Modo festa', 'Reações exclusivas', '25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'timers', 'personalizado']) {
+  for (const text of ['Maguinhos especiais', 'Galáxia', 'Rei sombrio', '20 caracteres', 'Selo VIP', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'Artista do ano', '2160', 'Reações exclusivas', '25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'timers', 'personalizado']) {
     assert.equal(vip.toLowerCase().includes(text.toLowerCase()) || vip.includes(text), true, `vip.html sem: ${text}`);
   }
   const player = read('../player.html');
-  for (const id of ['special-avatar-picker', 'display-name-input', 'profile-vip-crown', 'lyrics-button', 'party-mode-button', 'dj-stats']) {
+  for (const id of ['special-avatar-picker', 'display-name-input', 'profile-vip-crown', 'lyrics-button', 'party-mode-button', 'dj-stats', 'retrospective-vip-lock']) {
     assert.equal(player.includes(`id="${id}"`), true, `player sem #${id}`);
   }
   for (const reaction of ['coroa', 'fogo', 'estrela', 'diamante']) {
@@ -830,6 +830,8 @@ check('VIP: página, player e rádio têm os benefícios', () => {
   assert.equal(css.includes('@media (min-width:1024px) { .party-mode-button'), true);
   const app = read('../js/app.js');
   assert.equal(app.includes('lrclib.net/api/get'), true);
+  assert.equal(app.includes('lrclib.net/api/search'), true);
+  assert.equal(app.includes('Buscando letra…'), true);
   assert.equal(app.includes('Letra não encontrada para esta música'), true);
   const radio = read('../radio.html');
   assert.equal(radio.includes('data-sleep-vip="true"'), true);
@@ -837,6 +839,56 @@ check('VIP: página, player e rádio têm os benefícios', () => {
   const rules = read('../firestore.rules');
   assert.equal(rules.includes('hasVipBadge(resource.data)'), true);
   assert.equal(rules.includes("request.resource.data.badgeIds == ['ouvinte']"), true);
+});
+
+
+check('VIP: letra não mistura faixas nem aceita candidato errado', () => {
+  const query = { trackName: 'Out of Reach', artistName: 'BoyWithUke', durationSeconds: 204 };
+  const right = { trackName: 'Out of Reach', artistName: 'BoyWithUke', duration: 205, syncedLyrics: '[00:01]right' };
+  const wrongArtist = { trackName: 'Out of Reach', artistName: 'Outro Artista', duration: 204, syncedLyrics: '[00:01]wrong' };
+  const wrongTrack = { trackName: 'Não sei mais pra onde ir', artistName: 'BoyWithUke', duration: 204, syncedLyrics: '[00:01]wrong' };
+  const wrongDuration = { trackName: 'Out of Reach', artistName: 'BoyWithUke', duration: 90, syncedLyrics: '[00:01]wrong' };
+  assert.equal(lyricsCandidateMatches(right, query), true);
+  assert.equal(lyricsCandidateMatches(wrongArtist, query), false);
+  assert.equal(lyricsCandidateMatches(wrongTrack, query), false);
+  assert.equal(lyricsCandidateMatches(wrongDuration, query), false);
+  assert.equal(selectLyricsCandidate([wrongArtist, wrongTrack, right], query), right);
+  assert.equal(selectLyricsCandidate([wrongArtist, wrongTrack], query), null);
+  // Resposta atrasada da faixa anterior é descartada.
+  assert.equal(shouldApplyLyricsResponse(
+    { token: 1, videoId: 'video-antigo' },
+    { token: 2, videoId: 'video-novo', panelOpen: true, vip: true },
+  ), false);
+  assert.equal(shouldApplyLyricsResponse(
+    { token: 2, videoId: 'video-novo' },
+    { token: 2, videoId: 'video-novo', panelOpen: true, vip: true },
+  ), true);
+  assert.equal(shouldApplyLyricsResponse(
+    { token: 2, videoId: 'video-novo' },
+    { token: 2, videoId: 'video-novo', panelOpen: false, vip: true },
+  ), false);
+});
+
+check('VIP: retrospectiva com páginas extras e alta qualidade só VIP', () => {
+  const data = {
+    minutes: 320, videoPlays: 40, topArtist: { name: 'Artista', count: 12 },
+    tracks: [{ title: 'Faixa', artist: 'Artista', count: 12 }],
+    monthSeconds: [600, 0, 1200, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    dailyListening: [{ date: '2026-01-02', seconds: 900 }],
+  };
+  assert.deepEqual(retrospectiveExtraPages(data, false), []);
+  assert.deepEqual(retrospectiveExtraPages(data, true).map((page) => page.id),
+    ['vip-artist', 'vip-evolution', 'vip-records']);
+  assert.deepEqual(retrospectiveExtraPages({}, true), []);
+  assert.deepEqual(retrospectiveExportSpec(false),
+    { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960 });
+  assert.deepEqual(retrospectiveExportSpec(true),
+    { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280 });
+  const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
+  assert.equal(retro.includes('drawVipArtistPage'), true);
+  assert.equal(retro.includes('drawVipEvolutionPage'), true);
+  assert.equal(retro.includes('drawVipRecordsPage'), true);
+  assert.equal(retro.includes('exportContext.scale(spec.pngScale, spec.pngScale)'), true);
 });
 
 

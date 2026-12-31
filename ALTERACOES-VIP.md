@@ -63,3 +63,19 @@ limite 25/20, parse LRC e linha atual, timer VIP e sugestões VIP primeiro.
 Funções de sincronização da Sala DJ idênticas por diff. Sem conta VIP real
 neste ambiente: conferir concedendo a badge ao próprio perfil e depois
 removendo (avatar volta ao padrão e bloqueios retornam).
+
+
+## Correção da letra e retrospectiva VIP
+
+- **Letra ao trocar de faixa:** cada busca é amarrada ao `videoId` e a um
+  token de requisição; resposta atrasada de outra faixa é descartada, a
+  troca limpa a letra anterior e mostra "Buscando letra…". O candidato do
+  LRCLIB só entra se título, artista e duração (quando informada) baterem
+  com a faixa; se o `/api/get` não casar, tenta `/api/search` uma vez com o
+  mesmo casamento rigoroso. Sem casamento: "Letra não encontrada para esta
+  música" — nunca letra de outra música. Cache por vídeo.
+- **Retrospectiva em alta qualidade (VIP):** páginas extras Artista do ano,
+  Evolução mês a mês e Seus recordes, só quando há dados reais para elas.
+  Não-VIP mantém as páginas atuais e vê cartão bloqueado levando à
+  `vip.html`. Exportação VIP: PNG 2160×3840 renderizado em 2x e GIF
+  720×1280; comum continua PNG 1080×1920 e GIF 540×960.

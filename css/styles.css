@@ -3339,3 +3339,13 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 .vip-reactions-showcase { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
 .vip-reactions-showcase span { padding:10px 16px; border:1px solid rgba(246,200,91,.35); border-radius:99px; background:rgba(246,200,91,.08); color:#ffe8a2; font-weight:700; }
 @media (max-width:700px) { .vip-hero { grid-template-columns:minmax(0,1fr); min-height:0; } .vip-shell { width:calc(100% - 32px); } .display-name-row { flex-direction:column; } .dj-reaction-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Retrospectiva VIP: prévia bloqueada para não-VIP */
+.retrospective-vip-lock { display:flex; align-items:center; gap:14px; width:min(100%,450px); margin:14px auto 4px; padding:16px 18px; border:1px solid rgba(246,200,91,.38); border-radius:16px; background:linear-gradient(145deg,rgba(246,200,91,.14),rgba(219,0,201,.08)); color:#fff7e6; text-decoration:none; }
+.retrospective-vip-lock[hidden] { display:none; }
+.retrospective-vip-lock:hover { border-color:rgba(246,200,91,.75); }
+.retrospective-vip-lock:focus-visible { outline:3px solid #ffcf78; outline-offset:3px; }
+.retrospective-vip-lock-icon { font-size:28px; }
+.retrospective-vip-lock strong { display:block; font-size:15px; }
+.retrospective-vip-lock small { display:block; margin-top:4px; color:#d8c9e8; font-size:12px; line-height:1.55; }
+@media (max-width:700px) { .retrospective-vip-lock { width:100%; padding:14px; } }
