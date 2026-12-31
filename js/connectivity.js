@@ -45,10 +45,19 @@ window.addEventListener('offline', showOfflineNotice);
 window.addEventListener('online', showOnlineNotice);
 if (!navigator.onLine) showOfflineNotice();
 
+let offlineFallbackRegistered = false;
+
 function registerOfflineFallback() {
-  if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('./service-worker.js').catch(() => {
+  if (offlineFallbackRegistered || !('serviceWorker' in navigator)) return;
+  offlineFallbackRegistered = true;
+  // O service worker fica na raiz do site (ao lado das páginas) para ter
+  // escopo sobre todas elas. O caminho é resolvido a partir deste módulo
+  // (js/connectivity.js), não da página atual, então funciona em qualquer
+  // página que carregue este script.
+  const serviceWorkerUrl = new URL('../service-worker.js', import.meta.url);
+  navigator.serviceWorker.register(serviceWorkerUrl).catch(() => {
     // A falha de registro não bloqueia o uso online; o aviso de conexão continua funcional.
+    offlineFallbackRegistered = false;
   });
 }
 
