@@ -1,7 +1,8 @@
 const FALLBACK_CATALOG = Object.freeze({
   logo: './assets/ritmixel_logo.png',
   queueArtwork: './assets/cade-a-musica.webp',
-  defaultArtwork: './assets/padrao.webp',
+  defaultArtwork: './assets/padrao.gif',
+  defaultArtworkFallback: './assets/padrao-gif',
   artists: [],
 });
 
@@ -45,6 +46,7 @@ export function validateMusicArtCatalog(input) {
     logo: isLocalImagePath(source.logo) ? source.logo : FALLBACK_CATALOG.logo,
     queueArtwork: isLocalImagePath(source.queueArtwork) ? source.queueArtwork : FALLBACK_CATALOG.queueArtwork,
     defaultArtwork: isLocalImagePath(source.defaultArtwork) ? source.defaultArtwork : FALLBACK_CATALOG.defaultArtwork,
+    defaultArtworkFallback: isLocalImagePath(source.defaultArtworkFallback) ? source.defaultArtworkFallback : FALLBACK_CATALOG.defaultArtworkFallback,
     artists,
   };
 }
@@ -81,6 +83,7 @@ export function resolveTrackArtwork(catalog, searchableValues, detectedArtist = 
   if (match) {
     return {
       image: match.image,
+      fallbackImage: catalog?.defaultArtworkFallback || FALLBACK_CATALOG.defaultArtworkFallback,
       alt: match.alt,
       name: `${match.name} na sessão`,
       description: match.description,
@@ -91,6 +94,7 @@ export function resolveTrackArtwork(catalog, searchableValues, detectedArtist = 
   const artist = typeof detectedArtist === 'string' ? detectedArtist.trim() : '';
   return {
     image: catalog?.defaultArtwork || FALLBACK_CATALOG.defaultArtwork,
+    fallbackImage: catalog?.defaultArtworkFallback || FALLBACK_CATALOG.defaultArtworkFallback,
     alt: 'Visualizador padrão do Ritmixel',
     name: artist ? `${artist} na sessão` : 'Sua trilha, seu universo',
     description: artist ? `Ainda não há GIF cadastrado para ${artist}; o visual padrão está em exibição.` : 'A arte acompanha a faixa que você escolheu.',
