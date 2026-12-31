@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, saveAcceptFriendRequests, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -172,6 +172,14 @@ const elements = {
   favoriteGenre: $('#favorite-genre'),
   favoriteGenreSave: $('#favorite-genre-save'),
   favoriteGenreStatus: $('#favorite-genre-status'),
+  friendRequestsSetting: $('#friend-requests-setting'),
+  friendRequestsSwitch: $('#friend-requests-switch'),
+  friendRequestsSwitchLabel: $('#friend-requests-switch-label'),
+  friendRequestsStatus: $('#friend-requests-status'),
+  removeFriendModal: $('#remove-friend-modal'),
+  removeFriendText: $('#remove-friend-text'),
+  removeFriendCancel: $('#remove-friend-cancel'),
+  removeFriendConfirm: $('#remove-friend-confirm'),
 };
 
 let queue = readQueue();
@@ -191,6 +199,9 @@ let notifications = [];
 let notificationsLoaded = false;
 let notificationsError = '';
 let isSavingFavoriteGenre = false;
+let isSavingFriendRequests = false;
+let pendingRemoveFriend = null;
+let removingFriendId = '';
 let favoriteGenreDirty = false;
 let failedProfilePhotoUrl = '';
 let listeningStartedAt = 0;
@@ -970,7 +981,8 @@ function renderFriendProfiles() {
     const trackTitle = listening?.title || 'Nada tocando agora';
     const trackArtist = listening?.artist || (hasTrack ? (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube') : 'Quando começar a ouvir, aparece aqui.');
     const thumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
-    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'NADA TOCANDO'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? (currentListeningAction(listening).type === 'radio' ? '<a class="friend-queue-button" href="./radio.html">＋ Rádio</a>' : `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>`) : ''}</div></article>`;
+    const removing = removingFriendId === friend.ritmixelId;
+    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'NADA TOCANDO'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? (currentListeningAction(listening).type === 'radio' ? '<a class="friend-queue-button" href="./radio.html">＋ Rádio</a>' : `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>`) : ''}</div><button class="friend-remove-button" type="button" data-remove-friend="${escapeHtml(friend.ritmixelId || '')}" data-remove-friend-name="${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}" ${removing ? 'disabled' : ''}>${removing ? 'Removendo…' : 'Remover amizade'}</button></article>`;
   }).join('') || '<p>Ainda não tem amizades aceitas.</p>';
 }
 
@@ -1253,6 +1265,11 @@ function renderProfile() {
 
   elements.profileLogin.hidden = isLoggedIn;
   elements.favoriteGenreForm.hidden = !isLoggedIn;
+  elements.friendRequestsSetting.hidden = !isLoggedIn;
+  const acceptRequests = profile?.acceptFriendRequests !== false;
+  elements.friendRequestsSwitch.setAttribute('aria-checked', String(acceptRequests));
+  elements.friendRequestsSwitchLabel.textContent = acceptRequests ? 'Ativado' : 'Desativado';
+  elements.friendRequestsSwitch.disabled = !profileLoaded || isSavingFriendRequests;
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
   renderFavoriteButton();
   if (profileLoaded && !favoriteGenreDirty && document.activeElement !== elements.favoriteGenre && elements.favoriteGenre.value !== (profile.favoriteGenre || '')) {
@@ -2690,12 +2707,79 @@ elements.profileSearchForm.addEventListener('submit', async (event) => {
   } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
 });
 
+function closeRemoveFriendDialog() {
+  pendingRemoveFriend = null;
+  elements.removeFriendModal.hidden = true;
+  elements.removeFriendConfirm.disabled = false;
+  elements.removeFriendConfirm.textContent = 'Remover amizade';
+  syncModalOpenState();
+}
+
 elements.friendList.addEventListener('click', (event) => {
+  const removeButton = event.target.closest('[data-remove-friend]');
+  if (removeButton) {
+    pendingRemoveFriend = {
+      ritmixelId: removeButton.dataset.removeFriend,
+      displayName: removeButton.dataset.removeFriendName || 'essa pessoa',
+    };
+    elements.removeFriendText.textContent = `Remover ${pendingRemoveFriend.displayName} dos seus amigos? Vocês dois deixam de ser amigos no Ritmixel. A pessoa não será avisada.`;
+    elements.removeFriendModal.hidden = false;
+    syncModalOpenState();
+    elements.removeFriendCancel.focus();
+    return;
+  }
   const addTrack = event.target.closest('[data-add-friend-track]');
   if (addTrack) { void addLink(addTrack.dataset.addFriendTrack); return; }
   const button = event.target.closest('[data-view-profile]');
   if (!button || !button.dataset.viewProfile) return;
   void showProfileByShortId(button.dataset.viewProfile, { returnToFriends: true }).catch((error) => showToast(error.message, true));
+});
+
+elements.removeFriendCancel.addEventListener('click', closeRemoveFriendDialog);
+elements.removeFriendModal.addEventListener('click', (event) => {
+  if (event.target === elements.removeFriendModal) closeRemoveFriendDialog();
+});
+elements.removeFriendConfirm.addEventListener('click', async () => {
+  if (!pendingRemoveFriend || removingFriendId) return;
+  const { ritmixelId, displayName } = pendingRemoveFriend;
+  removingFriendId = ritmixelId;
+  elements.removeFriendConfirm.disabled = true;
+  elements.removeFriendConfirm.textContent = 'Removendo…';
+  renderFriendProfiles();
+  try {
+    await removeFriend(ritmixelId);
+    closeRemoveFriendDialog();
+    elements.socialStatus.textContent = `${displayName} foi removido dos seus amigos.`;
+    showToast('Amizade removida.');
+  } catch (error) {
+    elements.removeFriendConfirm.disabled = false;
+    elements.removeFriendConfirm.textContent = 'Remover amizade';
+    showToast(error.message || 'Não foi possível remover a amizade.', true);
+  } finally {
+    removingFriendId = '';
+    renderFriendProfiles();
+  }
+});
+
+elements.friendRequestsSwitch.addEventListener('click', async () => {
+  if (!profile || !signedInUser || isSavingFriendRequests) return;
+  const nextValue = profile.acceptFriendRequests === false;
+  isSavingFriendRequests = true;
+  profile.acceptFriendRequests = nextValue;
+  elements.friendRequestsStatus.textContent = 'Salvando…';
+  renderProfile();
+  try {
+    await saveAcceptFriendRequests(nextValue);
+    elements.friendRequestsStatus.textContent = nextValue
+      ? 'Solicitações de amizade ativadas.'
+      : 'Solicitações de amizade desativadas. Ninguém consegue enviar novas solicitações para você.';
+  } catch (error) {
+    profile.acceptFriendRequests = !nextValue;
+    elements.friendRequestsStatus.textContent = error.message || 'Não foi possível salvar essa preferência.';
+  } finally {
+    isSavingFriendRequests = false;
+    renderProfile();
+  }
 });
 
 elements.friendSuggestions?.addEventListener('click', async (event) => {
@@ -3133,7 +3217,8 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
+  if (event.key === 'Escape' && !elements.removeFriendModal.hidden) closeRemoveFriendDialog();
+  else if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();

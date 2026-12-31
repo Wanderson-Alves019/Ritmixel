@@ -102,7 +102,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
           'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre',
-          'termsVersion', 'privacyVersion', 'legalAcceptedAt'
+          'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests'
         ])
         && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
@@ -114,17 +114,21 @@ service cloud.firestore {
         && request.resource.data.listenTotalSeconds is number
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt == request.time
-        && allowedGenre(request.resource.data.favoriteGenre);
+        && allowedGenre(request.resource.data.favoriteGenre)
+        && (!('acceptFriendRequests' in request.resource.data)
+          || request.resource.data.acceptFriendRequests is bool);
       allow update: if hasAuthIndex()
         && ((myRitmixelId() == ritmixelId
           && request.resource.data.ritmixelId == resource.data.ritmixelId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'photoURL', 'avatarId', 'favoriteGenre', 'friends',
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
-            'termsVersion', 'privacyVersion', 'legalAcceptedAt'
+            'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests'
           ])
           && request.resource.data.updatedAt == request.time
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
+          && (!('acceptFriendRequests' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.acceptFriendRequests is bool)
           && (!('friends' in request.resource.data) || request.resource.data.friends is list)
           && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
           && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
@@ -134,13 +138,20 @@ service cloud.firestore {
           && (!('currentListening' in request.resource.data.diff(resource.data).affectedKeys())
             || validCurrentListening(request.resource.data.currentListening)))
           || (myRitmixelId() != ritmixelId
-            && acceptedFriendship(myRitmixelId(), ritmixelId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'updatedAt'])
             && request.resource.data.updatedAt == request.time
             && request.resource.data.friends is list
-            && request.resource.data.friends.hasAll(resource.data.friends)
-            && request.resource.data.friends.hasAny([myRitmixelId()])
-            && request.resource.data.friends.size() <= resource.data.friends.size() + 1));
+            && resource.data.friends is list
+            && ((acceptedFriendship(myRitmixelId(), ritmixelId)
+                && request.resource.data.friends.hasAll(resource.data.friends)
+                && request.resource.data.friends.hasAny([myRitmixelId()])
+                && request.resource.data.friends.size() <= resource.data.friends.size() + 1)
+              // Remover a amizade: no perfil do outro, só posso tirar o meu
+              // próprio ID da lista dele, sem tocar em mais nada.
+              || (resource.data.friends.hasAny([myRitmixelId()])
+                && !request.resource.data.friends.hasAny([myRitmixelId()])
+                && resource.data.friends.hasAll(request.resource.data.friends)
+                && request.resource.data.friends.size() == resource.data.friends.size() - 1))));
       allow delete: if signedIn()
         && request.auth.uid == ritmixelId
         && resource.data.uid == request.auth.uid;
@@ -231,6 +242,7 @@ service cloud.firestore {
         && isRitmixelId(request.resource.data.recipientId)
         && request.resource.data.recipientId != myRitmixelId()
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.recipientId)).data.get('acceptFriendRequests', true) == true
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
@@ -238,6 +250,8 @@ service cloud.firestore {
         && requestId == pairRequestId(request.resource.data.requesterId, request.resource.data.recipientId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requesterId', 'recipientId', 'status', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status != 'pending'
+          || get(/databases/$(database)/documents/users/$(request.resource.data.recipientId)).data.get('acceptFriendRequests', true) == true)
         && ((myRitmixelId() == resource.data.recipientId
           && resource.data.status == 'pending'
           && request.resource.data.requesterId == resource.data.requesterId
@@ -251,7 +265,14 @@ service cloud.firestore {
                 && request.resource.data.requesterId == resource.data.recipientId
                 && request.resource.data.recipientId == resource.data.requesterId))
             && request.resource.data.status == 'pending'));
-      allow delete: if false;
+      // Ao remover a amizade, um dos dois apaga a solicitação aceita para
+      // poderem se adicionar de novo depois.
+      allow delete: if hasAuthIndex()
+        && myIdIsInRequestPath(requestId)
+        && resource.data.status == 'accepted'
+        && (myRitmixelId() == resource.data.requesterId
+          || myRitmixelId() == resource.data.recipientId)
+        && requestId == pairRequestId(resource.data.requesterId, resource.data.recipientId);
     }
 
     match /notifications/{notificationId} {

@@ -246,6 +246,14 @@
             </div>
             <p class="favorite-genre-status" id="favorite-genre-status" role="status" aria-live="polite"></p>
           </form>
+          <section class="friend-requests-setting" id="friend-requests-setting" hidden aria-labelledby="friend-requests-title">
+            <div class="friend-requests-copy">
+              <h3 id="friend-requests-title">Receber solicitações de amizade</h3>
+              <p>Desativado, ninguém consegue enviar novas solicitações para você. Solicitações pendentes continuam valendo.</p>
+              <p class="friend-requests-status" id="friend-requests-status" role="status" aria-live="polite"></p>
+            </div>
+            <button class="friend-requests-switch" id="friend-requests-switch" type="button" role="switch" aria-checked="true" aria-label="Receber solicitações de amizade" disabled><span class="friend-requests-switch-track" aria-hidden="true"><span class="friend-requests-switch-thumb"></span></span><span class="friend-requests-switch-label" id="friend-requests-switch-label">Ativado</span></button>
+          </section>
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
         </div>
@@ -396,6 +404,18 @@
           <div class="friend-list" id="friend-list"></div>
           <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
         </section>
+      </section>
+    </div>
+
+    <div class="profile-modal-backdrop remove-friend-backdrop" id="remove-friend-modal" hidden>
+      <section class="notification-modal remove-friend-dialog panel" role="dialog" aria-modal="true" aria-labelledby="remove-friend-title" aria-describedby="remove-friend-text">
+        <span class="section-kicker">AMIZADES</span>
+        <h2 id="remove-friend-title">Remover amizade?</h2>
+        <p id="remove-friend-text">Vocês deixam de ser amigos no Ritmixel.</p>
+        <div class="remove-friend-actions">
+          <button class="remove-friend-cancel" id="remove-friend-cancel" type="button">Cancelar</button>
+          <button class="remove-friend-confirm" id="remove-friend-confirm" type="button">Remover amizade</button>
+        </div>
       </section>
     </div>
 

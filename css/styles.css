@@ -2728,3 +2728,35 @@ button.retrospective-page-indicator { min-width: 0; }
   .retrospective-page-button,
   button.retrospective-page-indicator { font-size: 10.5px; padding-inline: 2px; }
 }
+
+/* Amizades: remover amigo e controlar solicitações recebidas. */
+.friend-remove-button { justify-self: end; min-height: 32px; padding: 0 10px; border: 1px solid rgba(255, 120, 140, .22); border-radius: 8px; background: transparent; color: #f0a3ae; font-size: 10px; font-weight: 700; cursor: pointer; }
+.friend-remove-button:hover:not(:disabled) { background: rgba(255, 80, 110, .12); color: #ffc2ca; }
+.friend-remove-button:disabled { opacity: .55; cursor: wait; }
+.remove-friend-backdrop { z-index: 40; }
+.remove-friend-dialog { width: min(100%, 420px); }
+.remove-friend-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.remove-friend-cancel, .remove-friend-confirm { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.remove-friend-cancel { border: 1px solid rgba(177,170,221,.28); background: transparent; color: #eee9ff; }
+.remove-friend-confirm { border: 1px solid rgba(255, 120, 140, .45); background: linear-gradient(135deg, #b4233c, #7c1d3a); color: #fff; }
+.remove-friend-confirm:disabled { opacity: .6; cursor: wait; }
+.friend-requests-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; margin-top: 16px; padding: 17px; border: 1px solid rgba(156, 78, 192, .12); border-radius: 14px; background: rgba(219, 0, 201, .055); }
+.friend-requests-setting[hidden] { display: none; }
+.friend-requests-copy h3 { margin: 0; color: #f1edff; font-size: 13px; }
+.friend-requests-copy p { margin: 5px 0 0; color: #9299b2; font-size: 11px; line-height: 1.45; }
+.friend-requests-status { min-height: 1em; color: #bdadef !important; }
+.friend-requests-switch { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 999px; background: transparent; color: #eee9ff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.friend-requests-switch:disabled { opacity: .55; cursor: wait; }
+.friend-requests-switch-track { position: relative; flex: 0 0 auto; width: 48px; height: 27px; border: 1px solid rgba(177,170,221,.35); border-radius: 999px; background: #232842; transition: background .18s ease, border-color .18s ease; }
+.friend-requests-switch-thumb { position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: #aab1cc; transition: transform .18s ease, background .18s ease; }
+.friend-requests-switch[aria-checked="true"] .friend-requests-switch-track { border-color: rgba(99,230,166,.55); background: rgba(46, 160, 110, .55); }
+.friend-requests-switch[aria-checked="true"] .friend-requests-switch-thumb { transform: translateX(21px); background: #d9ffe9; }
+@media (max-width: 700px) {
+  .friend-requests-setting { grid-template-columns: minmax(0, 1fr); }
+  .friend-requests-switch { justify-self: start; }
+  .remove-friend-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .remove-friend-cancel, .remove-friend-confirm { width: 100%; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friend-requests-switch-track, .friend-requests-switch-thumb { transition: none; }
+}

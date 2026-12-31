@@ -41,6 +41,7 @@ import {
 } from './playlist-policy.js';
 import { serializeCurrentListening } from './current-listening.js';
 import { isFavoriteGenre } from './favorite-genres.js';
+import { acceptsFriendRequests, canSendFriendRequest, removeFriendId } from './friendship-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -122,6 +123,7 @@ function serializeProfile(data, user, ritmixelId) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
+    acceptFriendRequests: acceptsFriendRequests(data),
     currentListening: serializeCurrentListening(data.currentListening),
   };
 }
@@ -150,6 +152,7 @@ function profileDocument(data, ritmixelId, user) {
     createdAt: data.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
+    acceptFriendRequests: acceptsFriendRequests(data),
   };
 }
 
@@ -301,6 +304,15 @@ export async function saveFavoriteGenre(value) {
   return genre;
 }
 
+export async function saveAcceptFriendRequests(value) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para mudar essa preferência.');
+  if (typeof value !== 'boolean') throw new Error('Preferência inválida.');
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), { acceptFriendRequests: value, updatedAt: serverTimestamp() });
+  return value;
+}
+
 export async function saveAvatar(url) {
   const user = getCurrentUser();
   if (!user) throw new Error('Entre com Google para mudar seu avatar.');
@@ -330,12 +342,11 @@ export async function sendFriendRequest(targetId) {
   if (!user) throw new Error('Entre com Google para adicionar amigos.');
   const myId = await getMyRitmixelId(user);
   const target = await getPublicProfile(targetId);
-  if (!target) throw new Error('Não encontramos um perfil com esse ID.');
-  if (target.ritmixelId === myId) throw new Error('Você não pode enviar uma solicitação para si mesmo.');
   const ownRef = userDoc(myId);
   const ownSnapshot = await getDoc(ownRef);
   const ownData = ownSnapshot.data() || {};
-  if ((ownData.friends || []).includes(target.ritmixelId)) throw new Error('Vocês já são amigos.');
+  const permission = canSendFriendRequest({ target, myId, ownFriends: ownData.friends || [] });
+  if (!permission.ok) throw new Error(permission.reason);
 
   const requestId = friendshipRequestId(myId, target.ritmixelId);
   const requestRef = requestDoc(requestId);
@@ -412,6 +423,46 @@ export async function answerFriendRequest(requestId, decision) {
     createdAt: serverTimestamp(),
   });
   return decision;
+}
+
+// Remove a amizade dos dois lados numa transação e apaga o documento da
+// solicitação aceita, para os dois poderem se adicionar de novo depois.
+// Não gera notificação para o outro lado.
+export async function removeFriend(friendId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para remover amigos.');
+  const targetId = String(friendId || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(targetId)) throw new Error('Amigo inválido.');
+  const myId = await getMyRitmixelId(user);
+  if (targetId === myId) throw new Error('Você não pode remover a si mesmo.');
+  const ownRef = userDoc(myId);
+  const friendRef = userDoc(targetId);
+  const requestRef = requestDoc(friendshipRequestId(myId, targetId));
+  await runTransaction(db, async (transaction) => {
+    const [ownSnapshot, friendSnapshot, requestSnapshot] = await Promise.all([
+      transaction.get(ownRef),
+      transaction.get(friendRef),
+      transaction.get(requestRef),
+    ]);
+    if (!ownSnapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    const ownFriends = Array.isArray(ownSnapshot.data().friends) ? ownSnapshot.data().friends : [];
+    if (!ownFriends.includes(targetId)) throw new Error('Vocês não são mais amigos.');
+    transaction.update(ownRef, {
+      friends: removeFriendId(ownFriends, targetId),
+      updatedAt: serverTimestamp(),
+    });
+    if (friendSnapshot.exists()) {
+      const friendFriends = Array.isArray(friendSnapshot.data().friends) ? friendSnapshot.data().friends : [];
+      if (friendFriends.includes(myId)) {
+        transaction.update(friendRef, {
+          friends: removeFriendId(friendFriends, myId),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    if (requestSnapshot.exists()) transaction.delete(requestRef);
+  });
+  return targetId;
 }
 
 export async function markFriendRequestNotification(requestId, decision) {
@@ -496,7 +547,7 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
       mutualFriends: metadata.mutualFriends.slice(0, 3),
     };
   }));
-  return profiles.filter(Boolean).slice(0, 8);
+  return profiles.filter((profile) => profile && acceptsFriendRequests(profile)).slice(0, 8);
 }
 
 const DJ_ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{8,40}$/;

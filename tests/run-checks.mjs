@@ -9,6 +9,7 @@ import { splitListeningInterval, buildAnnualListeningComparison } from '../js/li
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
+import { acceptsFriendRequests, canSendFriendRequest, removeFriendId } from '../js/friendship-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -216,5 +217,23 @@ check('botão salvar preferência só com mudança', () => {
   assert.equal(canSaveFavoriteGenre('Samba', 'Pop', { profileLoaded: true, isSaving: true }), false);
 });
 
+
+check('amizades: solicitações ativadas/desativadas e remover amigo', () => {
+  // Campo ausente = ativado (padrão histórico).
+  assert.equal(acceptsFriendRequests({}), true);
+  assert.equal(acceptsFriendRequests({ acceptFriendRequests: true }), true);
+  assert.equal(acceptsFriendRequests({ acceptFriendRequests: false }), false);
+  assert.equal(acceptsFriendRequests(null), true);
+  const me = 'RIT-ABC234';
+  assert.equal(canSendFriendRequest({ target: { ritmixelId: 'RIT-XYZ789' }, myId: me, ownFriends: [] }).ok, true);
+  assert.equal(canSendFriendRequest({ target: { ritmixelId: 'RIT-XYZ789', acceptFriendRequests: false }, myId: me, ownFriends: [] }).ok, false);
+  assert.match(canSendFriendRequest({ target: { ritmixelId: 'RIT-XYZ789', acceptFriendRequests: false }, myId: me, ownFriends: [] }).reason, /desativou/);
+  assert.equal(canSendFriendRequest({ target: { ritmixelId: me }, myId: me, ownFriends: [] }).ok, false);
+  assert.equal(canSendFriendRequest({ target: { ritmixelId: 'RIT-XYZ789' }, myId: me, ownFriends: ['RIT-XYZ789'] }).ok, false);
+  assert.equal(canSendFriendRequest({ target: null, myId: me, ownFriends: [] }).ok, false);
+  assert.deepEqual(removeFriendId(['RIT-AAA111', 'RIT-BBB222', 'RIT-CCC333'], 'RIT-BBB222'), ['RIT-AAA111', 'RIT-CCC333']);
+  assert.deepEqual(removeFriendId(['RIT-AAA111'], 'RIT-ZZZ999'), ['RIT-AAA111']);
+  assert.deepEqual(removeFriendId('não é lista', 'RIT-AAA111'), []);
+});
 
 console.log(`\n${passed} verificações passaram.`);
