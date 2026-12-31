@@ -97,3 +97,18 @@ lista arquivos), então não precisou mudar.
   alvos de toque de 44px e estado "tocando" destacado.
 - Player com cor mais fraca: gradiente pastel pêssego/rosa com texto
   escuro legível, no mini player do celular e no painel do desktop.
+
+## Correção a partir do print no celular (30/12/2026)
+
+- Cards não saem mais da tela no mobile: a grade da lista passou a usar
+  `minmax(0, 1fr)` (antes a coluna assumia a largura mínima do conteúdo —
+  nome/subtítulo sem quebra — e o card vazava pela direita), com
+  `min-width: 0`/`max-width: 100%` no card, no conteúdo e nos textos, que
+  agora quebram ou truncam dentro do card.
+- Player mais escuro: fundo ameixa/navy profundo com toque laranja contido,
+  texto branco e botão principal laranja queimado, no mini player e no
+  painel do desktop. Substitui o pastel anterior.
+- Mini player do celular reorganizado em linhas (arte + nome em cima,
+  controles + volume embaixo) para o nome da emissora não ficar espremido.
+- Se o celular ainda mostrar a cor antiga, recarregue a página sem cache
+  (o GitHub Pages e o navegador podem segurar o CSS anterior por um tempo).
