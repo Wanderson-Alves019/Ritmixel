@@ -5,10 +5,9 @@
 1. **Atalhos de teclado** no player: Espaço/K play-pause, ←/J faixa anterior,
    →/L próxima, ↑/↓ volume, M mudo, F favoritar a atual, Q ir para a fila,
    ? abrir a ajuda. Não disparam digitando em campo, com modal/gaveta abertos
-   nem com Ctrl/Meta/Alt. Em telas ≥1024px aparece uma aba lateral flutuante
-   "Atalhos" na borda direita, que abre um painel com cada atalho e as teclas
-   desenhadas (`<kbd>`); fecha com ×, Escape ou clique fora. No mobile a aba
-   não aparece.
+   nem com Ctrl/Meta/Alt. O item "Atalhos" da barra lateral (gaveta) abre um
+   painel com cada atalho e as teclas desenhadas (`<kbd>`); fecha com ×,
+   Escape ou clique fora.
 2. **Sugestões de links na Sala DJ**: ouvintes sugerem músicas (máximo de 5
    pendentes na sala); o DJ não vê o formulário e decide cada sugestão com
    "+ Fila" (entra na fila compartilhada pelo caminho normal) ou "Ignorar".
@@ -71,7 +70,7 @@
   limite de 5 e o DJ sem formulário de sugestão.
 - Ouvir rádio logado por alguns minutos e abrir a retrospectiva para ver a
   página laranja da rádio.
-- Conferir no celular e em tela grande (aba "Atalhos" só em tela grande),
+- Conferir no celular e em tela grande (item "Atalhos" na barra lateral),
   recarregando sem cache se algo antigo aparecer.
 
 ## Ajuste posterior
@@ -81,3 +80,10 @@
   nem mexer na fila.
 - A música favorita fixada aparece acima do "Ouvindo agora" no Meu perfil e
   no perfil público.
+
+## Ajuste posterior — atalhos na barra lateral
+
+- A aba flutuante "Atalhos" da borda direita saiu. Os atalhos agora moram
+  só no item "Atalhos" da barra lateral (gaveta do player), visível para
+  visitante e logado em qualquer largura, abrindo o mesmo painel. A tecla
+  ? continua abrindo a ajuda.

@@ -2992,25 +2992,18 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
 .surprise-note-close:hover{background:rgba(255,255,255,.12)}
 .surprise-note-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
-/* Aba de atalhos: só em telas grandes */
-.shortcuts-tab{display:none}
-.shortcuts-backdrop{display:none}
-.shortcuts-panel{display:none}
-@media (min-width:1024px){
-  .shortcuts-tab{display:flex;align-items:center;gap:8px;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;writing-mode:vertical-rl;padding:16px 9px;border:1px solid rgba(255,131,228,.45);border-right:0;border-radius:14px 0 0 14px;background:rgba(24,12,44,.92);color:#f3e9ff;font-weight:700;cursor:pointer;box-shadow:-6px 0 24px rgba(0,0,0,.35)}
-  .shortcuts-tab:hover{background:rgba(52,22,86,.95)}
-  .shortcuts-backdrop{display:block;position:fixed;inset:0;z-index:61;background:rgba(5,3,14,.45)}
-  .shortcuts-backdrop[hidden]{display:none}
-  .shortcuts-panel{display:block;position:fixed;right:0;top:0;bottom:0;z-index:62;width:min(360px,88vw);overflow-y:auto;padding:28px 24px;background:linear-gradient(180deg,#1d0f38,#120826);border-left:1px solid rgba(255,131,228,.35);box-shadow:-18px 0 48px rgba(0,0,0,.5);color:#f7f1ff}
-  .shortcuts-panel[hidden]{display:none}
-  .shortcuts-panel h2{margin:6px 0 8px;font-family:"Space Grotesk",sans-serif}
-  .shortcuts-panel>p{color:#c9bdd8;margin:0 0 18px}
-  .shortcuts-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-  .shortcuts-list li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 13px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.045)}
-  .shortcuts-keys{display:flex;gap:6px;flex:0 0 auto}
-  .shortcuts-list kbd{display:inline-block;min-width:34px;text-align:center;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;background:#2a174d;color:#fff;font:700 13px Inter,sans-serif}
-  .shortcuts-list span{color:#e9def7}
-}
+/* Atalhos de teclado: item na barra lateral abre o painel */
+.shortcuts-backdrop{position:fixed;inset:0;z-index:61;background:rgba(5,3,14,.45)}
+.shortcuts-backdrop[hidden]{display:none}
+.shortcuts-panel{position:fixed;right:0;top:0;bottom:0;z-index:62;width:min(360px,88vw);overflow-y:auto;padding:28px 24px;background:linear-gradient(180deg,#1d0f38,#120826);border-left:1px solid rgba(255,131,228,.35);box-shadow:-18px 0 48px rgba(0,0,0,.5);color:#f7f1ff}
+.shortcuts-panel[hidden]{display:none}
+.shortcuts-panel h2{margin:6px 0 8px;font-family:"Space Grotesk",sans-serif}
+.shortcuts-panel>p{color:#c9bdd8;margin:0 0 18px}
+.shortcuts-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.shortcuts-list li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 13px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.045)}
+.shortcuts-keys{display:flex;gap:6px;flex:0 0 auto}
+.shortcuts-list kbd{display:inline-block;min-width:34px;text-align:center;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;background:#2a174d;color:#fff;font:700 13px Inter,sans-serif}
+.shortcuts-list span{color:#e9def7}
 
 /* Minha semana: resumo e conquistas em painel próprio */
 .week-dialog{width:min(100%,640px)}
@@ -3102,5 +3095,5 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
   .public-pinned-track button{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){
-  .surprise-button,.shortcuts-tab{transition:none}
+  .surprise-button{transition:none}
 }

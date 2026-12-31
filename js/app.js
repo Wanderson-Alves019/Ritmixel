@@ -215,7 +215,7 @@ const elements = {
   surpriseNoteText: $('#surprise-note-text'),
   surpriseUndo: $('#surprise-undo'),
   surpriseNoteClose: $('#surprise-note-close'),
-  shortcutsTab: $('#shortcuts-tab'),
+  shortcutsNav: $('#shortcuts-nav'),
   shortcutsBackdrop: $('#shortcuts-backdrop'),
   shortcutsPanel: $('#shortcuts-panel'),
   shortcutsClose: $('#shortcuts-close'),
@@ -3608,7 +3608,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .week-nav, .playlists-nav, .notifications-nav, .friends-nav, .warped-vinyl-nav, .global-ranking-nav, .dj-nav');
+  const opensDialog = link.matches('.profile-nav, .week-nav, .playlists-nav, .notifications-nav, .friends-nav, .warped-vinyl-nav, .global-ranking-nav, .dj-nav, .shortcuts-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -4217,15 +4217,15 @@ function openShortcutsPanel() {
   if (!elements.shortcutsPanel) return;
   elements.shortcutsPanel.hidden = false;
   elements.shortcutsBackdrop.hidden = false;
-  elements.shortcutsTab.setAttribute('aria-expanded', 'true');
+  elements.shortcutsNav?.setAttribute('aria-expanded', 'true');
   elements.shortcutsClose.focus();
 }
 function closeShortcutsPanel() {
   if (!elements.shortcutsPanel || elements.shortcutsPanel.hidden) return;
   elements.shortcutsPanel.hidden = true;
   elements.shortcutsBackdrop.hidden = true;
-  elements.shortcutsTab.setAttribute('aria-expanded', 'false');
-  elements.shortcutsTab.focus({ preventScroll: true });
+  elements.shortcutsNav?.setAttribute('aria-expanded', 'false');
+  restoreNavigationFocus();
 }
 function anyModalOpen() {
   return [...document.querySelectorAll('.profile-modal-backdrop')].some((modal) => !modal.hidden)
@@ -4265,7 +4265,10 @@ document.addEventListener('keydown', (event) => {
     document.querySelector('#queue-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (action === 'help') openShortcutsPanel();
 });
-elements.shortcutsTab?.addEventListener('click', openShortcutsPanel);
+elements.shortcutsNav?.addEventListener('click', (event) => {
+  event.preventDefault();
+  openShortcutsPanel();
+});
 elements.shortcutsClose?.addEventListener('click', closeShortcutsPanel);
 elements.shortcutsBackdrop?.addEventListener('click', closeShortcutsPanel);
 
