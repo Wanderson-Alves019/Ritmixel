@@ -1,9 +1,20 @@
-const PERIODS = [
-  { name: 'night', startHour: 0, endHour: 5 },
-  { name: 'morning', startHour: 5, endHour: 12 },
-  { name: 'afternoon', startHour: 12, endHour: 18 },
-  { name: 'evening', startHour: 18, endHour: 24 },
+/**
+ * Definição única dos períodos do dia, compartilhada entre gravação
+ * (este módulo) e exibição (retrospective-metrics.js importa daqui).
+ * Escolha: quatro blocos iguais de 6 horas — madrugada 00h–06h, manhã
+ * 06h–12h, tarde 12h–18h e noite 18h–24h — que é a faixa que a arte da
+ * retrospectiva já anunciava. Antes a gravação cortava a madrugada às
+ * 05h, então segundos históricos entre 05h e 06h foram gravados como
+ * "manhã" e continuam aparecendo nesse período; a partir desta unificação
+ * gravação e exibição usam exatamente as mesmas fronteiras.
+ */
+export const LISTENING_PERIOD_DEFINITIONS = [
+  { name: 'night', label: 'Madrugada', startHour: 0, endHour: 6 },
+  { name: 'morning', label: 'Manhã', startHour: 6, endHour: 12 },
+  { name: 'afternoon', label: 'Tarde', startHour: 12, endHour: 18 },
+  { name: 'evening', label: 'Noite', startHour: 18, endHour: 24 },
 ];
+const PERIODS = LISTENING_PERIOD_DEFINITIONS;
 const EMPTY_PERIOD_TOTALS = () => ({ night: 0, morning: 0, afternoon: 0, evening: 0 });
 
 function formatLocalDate(date) {
@@ -87,11 +98,18 @@ export function buildAnnualListeningComparison(year, {
   const previousMinutes = Math.floor((Number(listenSecondsByYear[String(previousYear)]) || 0) / 60);
   const videoPlays = Number(selectedStats.videoPlays) || 0;
   const previousVideoPlays = Number(previousStats.videoPlays) || 0;
+  // Contrato com retrospective-metrics.js: os campos canônicos são
+  // currentMinutes/currentPlays/previousPlays. Os nomes antigos
+  // (minutes/videoPlays/previousVideoPlays) seguem como aliases para
+  // qualquer consumidor que ainda os leia.
   return {
     year: selectedYear,
     previousYear,
-    minutes,
+    currentMinutes: minutes,
     previousMinutes,
+    currentPlays: videoPlays,
+    previousPlays: previousVideoPlays,
+    minutes,
     videoPlays,
     previousVideoPlays,
     minutesDelta: minutes - previousMinutes,
