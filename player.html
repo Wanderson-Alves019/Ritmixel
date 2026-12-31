@@ -263,14 +263,6 @@
             </div>
             <button class="friend-requests-switch" id="invisible-mode-switch" type="button" role="switch" aria-checked="false" aria-label="Modo invisível" disabled><span class="friend-requests-switch-track" aria-hidden="true"><span class="friend-requests-switch-thumb"></span></span><span class="friend-requests-switch-label" id="invisible-mode-switch-label">Desativado</span></button>
           </section>
-          <section class="blocked-users-section" id="blocked-users-section" hidden aria-labelledby="blocked-users-title">
-            <div class="blocked-users-heading">
-              <h3 id="blocked-users-title">Usuários bloqueados</h3>
-              <p>Quem você bloqueou não vê seu perfil nem consegue te enviar solicitações. Desbloquear não restaura a amizade.</p>
-            </div>
-            <div class="blocked-users-list" id="blocked-users-list"></div>
-            <p class="friend-requests-status" id="blocked-users-status" role="status" aria-live="polite"></p>
-          </section>
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
         </div>
@@ -408,11 +400,11 @@
         <section class="profile-tool-card friends-social-content" id="friends-social-content" hidden aria-label="Buscar perfis e amigos">
           <form class="id-search-form" id="friend-form">
             <label for="friend-id">Enviar solicitação de amizade</label>
-            <div class="id-input-row"><input id="friend-id" autocomplete="off" placeholder="Ex.: RIT-ABC234" maxlength="10" /><button type="submit">Solicitar</button></div>
+            <div class="id-input-row"><input class="native-clear-input" id="friend-id" type="search" data-native-clear autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: RIT-ABC234" maxlength="10" /><button type="submit">Solicitar</button></div>
           </form>
           <form class="id-search-form" id="profile-search-form">
             <label for="search-user-id">Ver perfil por ID</label>
-            <div class="id-input-row"><input id="search-user-id" autocomplete="off" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
+            <div class="id-input-row"><input class="native-clear-input" id="search-user-id" type="search" data-native-clear autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
           </form>
           <section class="friend-suggestions-card" aria-labelledby="friend-suggestions-title">
             <div class="friend-suggestions-heading"><div><span class="section-kicker">DESCUBRA NOVAS CONEXÕES</span><h3 id="friend-suggestions-title">Talvez você conheça</h3></div><span class="friend-suggestions-note">Amigos em comum</span></div>
@@ -420,10 +412,31 @@
           </section>
           <div class="friend-search" id="friend-search" hidden>
             <label for="friend-search-input">Buscar nos seus amigos</label>
-            <input id="friend-search-input" type="search" autocomplete="off" placeholder="Nome ou ID do amigo" />
+            <input class="native-clear-input" id="friend-search-input" type="search" data-native-clear autocomplete="off" placeholder="Nome ou ID do amigo" />
           </div>
           <div class="friend-list" id="friend-list"></div>
           <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+    </div>
+
+    <div class="profile-modal-backdrop warped-vinyl-backdrop" id="warped-vinyl-modal" hidden>
+      <section class="notification-modal warped-vinyl-dialog panel" role="dialog" aria-modal="true" aria-labelledby="warped-vinyl-title" aria-describedby="warped-vinyl-description">
+        <button class="profile-modal-close" id="warped-vinyl-close" type="button" aria-label="Fechar Vinil empenado">×</button>
+        <div class="warped-vinyl-heading">
+          <span class="warped-vinyl-heading-disc" aria-hidden="true"><svg class="warped-vinyl-disc" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3c8-1 16 3 21 9 6 7 8 16 6 25-2 10-9 18-18 22-8 3-17 2-24-3C9 50 4 41 5 31 6 20 13 10 23 6c3-1 6-2 9-3Z" fill="#10071d" stroke="#ff72dd" stroke-width="2"/><path d="M32 11c6 0 12 3 16 8 4 6 5 13 3 19-2 7-8 13-15 15-6 2-13 1-18-3-6-4-9-11-8-18 1-8 6-15 13-18 3-1 6-2 9-3Z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.4"/><path d="M32 18c5 0 9 2 12 6 3 4 4 10 2 15-2 5-6 9-11 11-5 1-10 0-14-3-4-3-7-8-6-14 1-6 5-11 10-13 2-1 5-2 7-2Z" fill="none" stroke="rgba(188,170,255,.45)" stroke-width="1.4"/><circle cx="32" cy="32" r="10" fill="#db00c9"/><circle cx="32" cy="32" r="7.5" fill="#ff72dd" opacity=".55"/><circle cx="32" cy="32" r="2.4" fill="#fff"/><path d="M15 18c5-5 12-8 19-7" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div>
+            <span class="section-kicker">LADO B DA SUA FREQUÊNCIA</span>
+            <h2 id="warped-vinyl-title">Vinil empenado</h2>
+            <p id="warped-vinyl-description">Usuários bloqueados ficam guardados aqui, fora da sua rotação. Quem você bloqueou não vê seu perfil nem consegue te enviar solicitações. Desbloquear não restaura a amizade.</p>
+          </div>
+        </div>
+        <section class="blocked-users-section" id="blocked-users-section" aria-labelledby="blocked-users-title">
+          <div class="blocked-users-heading">
+            <h3 id="blocked-users-title">Usuários bloqueados</h3>
+          </div>
+          <div class="blocked-users-list" id="blocked-users-list"></div>
+          <p class="friend-requests-status" id="blocked-users-status" role="status" aria-live="polite"></p>
         </section>
       </section>
     </div>
@@ -478,6 +491,12 @@
         <div class="cassette-track-list" id="cassettes-track-list"></div>
       </section>
     </div>
+
+    <button class="warped-vinyl-tab" id="warped-vinyl-tab" type="button" hidden aria-haspopup="dialog" aria-controls="warped-vinyl-modal" aria-expanded="false" aria-label="Vinil empenado: usuários bloqueados">
+      <svg class="warped-vinyl-disc" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3c8-1 16 3 21 9 6 7 8 16 6 25-2 10-9 18-18 22-8 3-17 2-24-3C9 50 4 41 5 31 6 20 13 10 23 6c3-1 6-2 9-3Z" fill="#10071d" stroke="#ff72dd" stroke-width="2"/><path d="M32 11c6 0 12 3 16 8 4 6 5 13 3 19-2 7-8 13-15 15-6 2-13 1-18-3-6-4-9-11-8-18 1-8 6-15 13-18 3-1 6-2 9-3Z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.4"/><path d="M32 18c5 0 9 2 12 6 3 4 4 10 2 15-2 5-6 9-11 11-5 1-10 0-14-3-4-3-7-8-6-14 1-6 5-11 10-13 2-1 5-2 7-2Z" fill="none" stroke="rgba(188,170,255,.45)" stroke-width="1.4"/><circle cx="32" cy="32" r="10" fill="#db00c9"/><circle cx="32" cy="32" r="7.5" fill="#ff72dd" opacity=".55"/><circle cx="32" cy="32" r="2.4" fill="#fff"/><path d="M15 18c5-5 12-8 19-7" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="warped-vinyl-tab-label">Vinil empenado</span>
+      <span class="warped-vinyl-count" id="warped-vinyl-count" hidden>0</span>
+    </button>
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>

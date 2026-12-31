@@ -2803,3 +2803,142 @@ button.retrospective-page-indicator { min-width: 0; }
   .friend-row-actions { justify-content: stretch; }
   .friend-row-actions button { flex: 1 1 0; min-width: 0; padding: 6px 4px; white-space: normal; line-height: 1.25; text-align: center; }
 }
+
+/* Campos de amigos: só o x branco padrão dentro do campo.
+   Os três campos usam type="search" + data-native-clear, então o JS não
+   injeta o botão x roxo (.input-clear-button) neles. */
+.native-clear-input { padding-right: 38px !important; }
+.native-clear-input::-webkit-search-decoration,
+.native-clear-input::-webkit-search-results-button,
+.native-clear-input::-webkit-search-results-decoration { display: none; }
+.native-clear-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  cursor: pointer;
+  opacity: .95;
+}
+.native-clear-input::-webkit-search-cancel-button:hover { opacity: 1; }
+
+/* Vinil empenado: aba flutuante lateral com os usuários bloqueados.
+   Fica na borda direita, no meio da tela, longe dos controles do player,
+   das fitas/retrospectiva (em fluxo abaixo do player) e do toast. */
+.warped-vinyl-tab {
+  position: fixed;
+  z-index: 26;
+  top: 50%;
+  right: env(safe-area-inset-right, 0px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 54px;
+  min-height: 188px;
+  padding: 14px 7px;
+  border: 1px solid rgba(255, 114, 221, .38);
+  border-right: 0;
+  border-radius: 18px 0 0 18px;
+  background: linear-gradient(165deg, rgba(52, 32, 91, .96), rgba(23, 19, 41, .96));
+  box-shadow: -10px 14px 34px rgba(0, 0, 0, .42), 0 0 24px rgba(219, 0, 201, .2);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%) rotate(-1deg);
+  transition: transform .2s ease, filter .2s ease, border-color .2s ease;
+  touch-action: manipulation;
+}
+.warped-vinyl-tab:hover:not(:disabled) {
+  transform: translateY(-50%) translateX(-3px) rotate(-2.5deg);
+  border-color: rgba(255, 131, 228, .75);
+  filter: brightness(1.12);
+}
+.warped-vinyl-tab:focus-visible { outline: 2px solid var(--violet-light); outline-offset: 3px; }
+.warped-vinyl-tab:disabled { opacity: .55; cursor: wait; }
+.warped-vinyl-tab[hidden] { display: none; }
+body.modal-open .warped-vinyl-tab,
+body.mobile-sidebar-open .warped-vinyl-tab { visibility: hidden; }
+.warped-vinyl-disc {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  transform: rotate(-7deg) scaleY(.94);
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+}
+.warped-vinyl-tab:hover:not(:disabled) .warped-vinyl-disc { transform: rotate(5deg) scaleY(.94); }
+.warped-vinyl-disc { transition: transform .35s ease; }
+.warped-vinyl-tab-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.warped-vinyl-count {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ed5b8c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.warped-vinyl-count[hidden] { display: none; }
+.warped-vinyl-backdrop { z-index: 38; }
+.warped-vinyl-dialog { width: min(100%, 520px); }
+.warped-vinyl-heading {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding-right: 38px;
+}
+.warped-vinyl-heading-disc { display: grid; place-items: center; }
+.warped-vinyl-heading-disc .warped-vinyl-disc {
+  width: 64px;
+  height: 64px;
+  animation: warped-vinyl-wobble 5s ease-in-out infinite;
+}
+@keyframes warped-vinyl-wobble {
+  0%, 100% { transform: rotate(-8deg) scaleY(.93); }
+  50% { transform: rotate(4deg) scaleY(.97); }
+}
+.warped-vinyl-heading h2 { margin: 6px 0; }
+.warped-vinyl-heading p { margin: 0; color: #9299b2; font-size: 12px; line-height: 1.55; }
+.warped-vinyl-dialog .blocked-users-section { margin-top: 18px; }
+.warped-vinyl-dialog .blocked-users-empty {
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.warped-vinyl-dialog .blocked-user-unblock { min-height: 44px; }
+@media (max-width: 700px) {
+  .warped-vinyl-tab {
+    width: 48px;
+    min-height: 176px;
+    padding: 12px 5px;
+    border-radius: 16px 0 0 16px;
+  }
+  .warped-vinyl-disc { width: 32px; height: 32px; }
+  .warped-vinyl-tab-label { font-size: 11px; }
+  .warped-vinyl-heading { grid-template-columns: 54px minmax(0, 1fr); gap: 11px; padding-right: 34px; }
+  .warped-vinyl-heading-disc .warped-vinyl-disc { width: 52px; height: 52px; }
+}
+@media (max-height: 560px) {
+  .warped-vinyl-tab { min-height: 152px; gap: 7px; padding-block: 10px; }
+  .warped-vinyl-disc { width: 28px; height: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .warped-vinyl-tab, .warped-vinyl-disc { transition: none; }
+  .warped-vinyl-heading-disc .warped-vinyl-disc { animation: none; }
+}

@@ -189,6 +189,10 @@ const elements = {
   invisibleModeNotice: $('#invisible-mode-notice'),
   invisibleModeStatus: $('#invisible-mode-status'),
   blockedUsersSection: $('#blocked-users-section'),
+  warpedVinylTab: $('#warped-vinyl-tab'),
+  warpedVinylCount: $('#warped-vinyl-count'),
+  warpedVinylModal: $('#warped-vinyl-modal'),
+  warpedVinylClose: $('#warped-vinyl-close'),
   blockedUsersList: $('#blocked-users-list'),
   blockedUsersStatus: $('#blocked-users-status'),
   blockUserModal: $('#block-user-modal'),
@@ -827,7 +831,7 @@ function initializeClearableInputs(root = document) {
   fields.forEach((field) => {
     const isTextarea = field instanceof HTMLTextAreaElement;
     const type = isTextarea ? 'textarea' : (field.getAttribute('type') || '').toLowerCase();
-    if ((!isTextarea && !allowedTypes.has(type)) || field.closest('.input-clear-wrap')) return;
+    if ((!isTextarea && !allowedTypes.has(type)) || field.closest('.input-clear-wrap') || field.hasAttribute('data-native-clear')) return;
 
     const wrapper = document.createElement('span');
     wrapper.className = 'input-clear-wrap';
@@ -1268,8 +1272,18 @@ function syncFavoriteGenreSaveButton(profileLoaded) {
 function renderBlockedUsers() {
   if (!elements.blockedUsersList) return;
   const blockedIds = Array.isArray(profile?.blockedUsers) ? profile.blockedUsers : [];
+  if (elements.warpedVinylCount) {
+    elements.warpedVinylCount.hidden = blockedIds.length === 0;
+    elements.warpedVinylCount.textContent = String(blockedIds.length);
+  }
+  elements.warpedVinylTab?.setAttribute(
+    'aria-label',
+    blockedIds.length
+      ? `Vinil empenado: ${blockedIds.length} ${blockedIds.length === 1 ? 'usuário bloqueado' : 'usuários bloqueados'}`
+      : 'Vinil empenado: usuários bloqueados',
+  );
   if (!blockedIds.length) {
-    elements.blockedUsersList.innerHTML = '<p class="blocked-users-empty">Você não bloqueou ninguém.</p>';
+    elements.blockedUsersList.innerHTML = '<p class="blocked-users-empty">Nenhum usuário bloqueado. Seu vinil está tocando liso. 🎶</p>';
     return;
   }
   const byId = new Map(blockedProfiles.map((item) => [item.ritmixelId, item]));
@@ -1372,7 +1386,8 @@ function renderProfile() {
   elements.invisibleModeSwitchLabel.textContent = invisible ? 'Ativado' : 'Desativado';
   elements.invisibleModeSwitch.disabled = !profileLoaded || isSavingInvisibleMode;
   elements.invisibleModeNotice.hidden = !profileLoaded || !invisible;
-  elements.blockedUsersSection.hidden = !isLoggedIn;
+  elements.warpedVinylTab.hidden = !isLoggedIn;
+  elements.warpedVinylTab.disabled = !profileLoaded;
   if (profileLoaded) void refreshBlockedProfiles();
   else renderBlockedUsers();
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
@@ -2848,10 +2863,12 @@ function closeRemoveFriendDialog() {
   syncModalOpenState();
 }
 
-elements.friendSearchInput?.addEventListener('input', () => {
+function syncFriendSearchQuery() {
   friendSearchQuery = elements.friendSearchInput.value;
   renderFriendProfiles();
-});
+}
+elements.friendSearchInput?.addEventListener('input', syncFriendSearchQuery);
+elements.friendSearchInput?.addEventListener('search', syncFriendSearchQuery);
 
 function openBlockUserDialog(action, ritmixelId, displayName) {
   if (!ritmixelId || blockingUserId) return;
@@ -3144,6 +3161,22 @@ function closeFriendsModal() {
   restoreNavigationFocus(elements.friendsNav);
 }
 
+function openWarpedVinylModal() {
+  if (!signedInUser || !profile) return;
+  elements.warpedVinylModal.hidden = false;
+  elements.warpedVinylTab.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  void refreshBlockedProfiles();
+  elements.warpedVinylClose.focus();
+}
+
+function closeWarpedVinylModal() {
+  elements.warpedVinylModal.hidden = true;
+  elements.warpedVinylTab.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  elements.warpedVinylTab.focus({ preventScroll: true });
+}
+
 let modalBodyScrollY = 0;
 function syncModalOpenState() {
   const body = document.body;
@@ -3412,6 +3445,11 @@ elements.friendsModalClose.addEventListener('click', closeFriendsModal);
 elements.friendsModal.addEventListener('click', (event) => {
   if (event.target === elements.friendsModal) closeFriendsModal();
 });
+elements.warpedVinylTab.addEventListener('click', openWarpedVinylModal);
+elements.warpedVinylClose.addEventListener('click', closeWarpedVinylModal);
+elements.warpedVinylModal.addEventListener('click', (event) => {
+  if (event.target === elements.warpedVinylModal) closeWarpedVinylModal();
+});
 elements.profilePanelClose.addEventListener('click', closeProfilePanel);
 elements.profilePanelModal.addEventListener('click', (event) => {
   if (event.target === elements.profilePanelModal) closeProfilePanel();
@@ -3507,6 +3545,7 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.blockUserModal.hidden) closeBlockUserDialog();
   else if (event.key === 'Escape' && !elements.removeFriendModal.hidden) closeRemoveFriendDialog();
+  else if (event.key === 'Escape' && !elements.warpedVinylModal.hidden) closeWarpedVinylModal();
   else if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
@@ -3818,6 +3857,9 @@ watchAuth(async (user) => {
   blockedProfiles = [];
   blockedProfilesKey = '';
   blockedProfilesRequestId += 1;
+  elements.warpedVinylModal.hidden = true;
+  elements.warpedVinylTab.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
   pendingBlockAction = null;
   blockingUserId = '';
   savingFavoriteFriendIds.clear();

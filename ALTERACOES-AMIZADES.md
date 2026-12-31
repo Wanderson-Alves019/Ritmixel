@@ -44,7 +44,8 @@
   também é recusado com essa mensagem, e as regras bloqueiam criar, reenviar
   ou aceitar solicitação havendo bloqueio em qualquer sentido. Quem bloqueou
   também não vê o bloqueado nas sugestões (e vice-versa).
-- Desbloquear fica em Meu perfil → "Usuários bloqueados", com confirmação.
+- Desbloquear fica na aba flutuante "Vinil empenado" → "Usuários bloqueados",
+  com confirmação.
   Desbloquear não restaura a amizade.
 
 ### Amigos favoritos e busca
@@ -75,3 +76,14 @@
 - Testar com duas contas: bloquear um amigo, pesquisar o ID de quem bloqueou,
   favoritar e ver no topo, buscar amigo, amigos em comum no perfil público e
   modo invisível no player e no rádio.
+
+## X branco nos campos e Vinil empenado
+- Os campos "Enviar solicitação de amizade", "Ver perfil por ID" e "Buscar
+  nos seus amigos" usam só o x branco padrão dentro do campo para limpar o
+  texto; o botão x roxo ao lado do campo de busca foi removido nesses três
+  campos. Limpar a busca de amigos volta a mostrar a lista inteira.
+- A seção "Usuários bloqueados" saiu do Meu perfil e foi para a aba
+  flutuante "Vinil empenado", na lateral do player, visível só para usuário
+  logado, com disco de vinil torto decorativo e contagem de bloqueados.
+  Bloquear/desbloquear continua igual, com confirmação; estado vazio:
+  "Nenhum usuário bloqueado. Seu vinil está tocando liso. 🎶"
