@@ -8,6 +8,15 @@ service cloud.firestore {
     function myRitmixelId() {
       return get(/databases/$(database)/documents/authUserIndex/$(request.auth.uid)).data.ritmixelId;
     }
+    // Identidade criada/recuperada numa única transação: índice e perfil
+    // precisam existir juntos ao fim da gravação (getAfter/existsAfter).
+    function myRitmixelIdAfter() {
+      return getAfter(/databases/$(database)/documents/authUserIndex/$(request.auth.uid)).data.ritmixelId;
+    }
+    function hasAuthIndexAfter() {
+      return signedIn()
+        && existsAfter(/databases/$(database)/documents/authUserIndex/$(request.auth.uid));
+    }
     function isRitmixelId(value) {
       return value is string && value.matches('^RIT-[2-9A-HJ-NP-Z]{6}$');
     }
@@ -120,16 +129,25 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['ritmixelId', 'createdAt'])
         && isRitmixelId(request.resource.data.ritmixelId)
-        && !exists(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        // Só nasce junto do perfil (mesma transação) ou apontando para o
+        // perfil legado já migrado; índice órfão não é mais aceito.
+        && existsAfter(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId)).data.ritmixelId
+          == request.resource.data.ritmixelId;
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['ritmixelId', 'createdAt'])
         && isRitmixelId(request.resource.data.ritmixelId)
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ritmixelId'])
-        && (request.resource.data.ritmixelId == resource.data.ritmixelId
-          || (!exists(/databases/$(database)/documents/users/$(resource.data.ritmixelId))
-            && !exists(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))));
+        && (!('createdAt' in resource.data)
+          || request.resource.data.createdAt == resource.data.createdAt)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ritmixelId', 'createdAt'])
+        // ID válido é imutável. Só um índice corrompido (sem ID válido) pode
+        // ser reparado, e apenas junto do perfil correspondente.
+        && (request.resource.data.ritmixelId == resource.data.get('ritmixelId', '')
+          || !isRitmixelId(resource.data.get('ritmixelId', '')))
+        && existsAfter(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId))
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.ritmixelId)).data.ritmixelId
+          == request.resource.data.ritmixelId;
       allow delete: if false;
     }
 
@@ -139,8 +157,8 @@ service cloud.firestore {
       allow get: if signedIn()
         && (isRitmixelId(ritmixelId) || request.auth.uid == ritmixelId);
       allow list: if false;
-      allow create: if hasAuthIndex()
-        && myRitmixelId() == ritmixelId
+      allow create: if ((hasAuthIndex() && myRitmixelId() == ritmixelId)
+          || (hasAuthIndexAfter() && myRitmixelIdAfter() == ritmixelId))
         && request.resource.data.keys().hasOnly([
           'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
           'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre',
@@ -177,9 +195,10 @@ service cloud.firestore {
           || request.resource.data.hasUsedDjRoom is bool);
       allow update: if hasAuthIndex()
         && ((myRitmixelId() == ritmixelId
-          && request.resource.data.ritmixelId == resource.data.ritmixelId
+          && (!('ritmixelId' in request.resource.data)
+            || request.resource.data.ritmixelId == ritmixelId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'photoURL', 'avatarId', 'favoriteGenre', 'friends',
+            'ritmixelId', 'photoURL', 'avatarId', 'favoriteGenre', 'friends',
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
             'blockedUsers', 'favoriteFriendIds', 'invisibleMode',

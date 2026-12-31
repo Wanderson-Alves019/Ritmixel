@@ -4218,9 +4218,9 @@ watchAuth(async (user) => {
       if (sequence === authStateSequence && getCurrentUser()?.uid === user.uid) {
         profileLoadError = true;
         elements.notificationList.innerHTML = '<p class="notification-empty">Não foi possível carregar o perfil. Tente novamente mais tarde.</p>';
-        elements.favoriteGenreStatus.textContent = error.code === 'permission-denied'
-          ? 'Não foi possível carregar seu perfil agora. Tente novamente.'
-          : 'Não foi possível carregar seu perfil agora.';
+        elements.favoriteGenreStatus.textContent = error.code === 'profile-identity-unconfirmed'
+          ? error.message
+          : 'Não foi possível carregar seu perfil agora. Tente novamente.';
         renderProfile();
         showToast(elements.favoriteGenreStatus.textContent, true);
       }

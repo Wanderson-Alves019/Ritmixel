@@ -12,6 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
+import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -517,6 +518,39 @@ check('retry da API do YouTube: 3 tentativas com espera crescente e teto razoáv
   const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.equal(appSource.includes('youtubeApiRetry'), true);
   assert.equal(appSource.includes('bloqueador de anúncios'), false); // texto vive no erro/aviso, não duplicado
+});
+
+
+
+check('identidade do perfil recupera antes de criar', () => {
+  assert.deepEqual(
+    decideProfileIdentity({ indexExists: true, indexId: 'RIT-ABC234', legacyExists: true, legacyUidMatches: true, legacyId: 'RIT-XYZ789' }),
+    { action: 'use-index', ritmixelId: 'RIT-ABC234' },
+  );
+  assert.deepEqual(
+    decideProfileIdentity({ legacyExists: true, legacyUidMatches: true, legacyId: 'RIT-XYZ789' }),
+    { action: 'adopt-legacy', ritmixelId: 'RIT-XYZ789' },
+  );
+  assert.deepEqual(
+    decideProfileIdentity({ indexExists: true, indexId: 'quebrado', legacyExists: true, legacyUidMatches: true, legacyId: 'RIT-XYZ789' }),
+    { action: 'repair-index-from-legacy', ritmixelId: 'RIT-XYZ789' },
+  );
+  assert.equal(decideProfileIdentity({ indexExists: true, indexId: 'quebrado' }).action, 'repair-invalid-index-with-candidate');
+  assert.equal(decideProfileIdentity({ legacyExists: true, legacyUidMatches: false, legacyId: 'RIT-XYZ789' }).action, 'create-candidate');
+  assert.equal(decideProfileIdentity({}).action, 'create-candidate');
+});
+
+check('erro de rede não cria perfil novo', () => {
+  assert.equal(isProfileNetworkError({ code: 'unavailable' }), true);
+  assert.equal(isProfileNetworkError({ code: 'firestore/deadline-exceeded' }), true);
+  assert.equal(isProfileNetworkError({ code: 'permission-denied' }), false);
+  const friendly = profileIdentityError({ code: 'unavailable' });
+  assert.equal(friendly.code, 'profile-identity-unconfirmed');
+  assert.match(friendly.message, /nenhum perfil novo foi criado/);
+  const firebaseSource = readFileSync(new URL('../js/firebase.js', import.meta.url), 'utf8');
+  assert.equal(firebaseSource.includes('getDocFromServer(authIndexDoc(user.uid))'), true);
+  assert.equal(firebaseSource.includes('profileLoadPromises'), true);
+  assert.equal(firebaseSource.includes("await setDoc(indexRef"), false);
 });
 
 console.log(`\n${passed} verificações passaram.`);

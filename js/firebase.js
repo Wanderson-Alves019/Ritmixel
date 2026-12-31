@@ -16,6 +16,7 @@ import {
   deleteDoc,
   FieldPath,
   getDoc,
+  getDocFromServer,
   getFirestore,
   limit,
   increment,
@@ -45,6 +46,7 @@ import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening } from './dj-room-policy.js';
 import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js';
+import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -138,12 +140,21 @@ function serializeProfile(data, user, ritmixelId) {
   };
 }
 
+const profileLoadPromises = new Map();
+
 async function getMyRitmixelId(user = getCurrentUser()) {
   if (!user) throw new Error('Entre com Google para acessar seu perfil.');
-  const snapshot = await getDoc(authIndexDoc(user.uid));
-  const id = snapshot.exists() ? snapshot.data().ritmixelId : '';
-  if (!RITMIXEL_ID_PATTERN.test(id)) throw new Error('Não foi possível localizar seu ID Ritmixel. Entre novamente.');
-  return id;
+  try {
+    const snapshot = await getDocFromServer(authIndexDoc(user.uid));
+    const id = snapshot.exists() ? snapshot.data().ritmixelId : '';
+    if (isRitmixelId(id)) return id;
+  } catch (error) {
+    throw profileIdentityError(error);
+  }
+  // Índice ausente/inválido não é sentença de conta nova: a recuperação
+  // completa relê do servidor, tenta o legado e só então cria, atomicamente.
+  const profile = await loadOrCreateProfile(user);
+  return profile.ritmixelId;
 }
 
 function profileDocument(data, ritmixelId, user) {
@@ -154,11 +165,13 @@ function profileDocument(data, ritmixelId, user) {
     avatarId: data.avatarId || 'roxo',
     badgeIds: ['ouvinte'],
     friends: Array.isArray(data.friends)
-      ? [...new Set(data.friends.filter((id) => typeof id === 'string' && RITMIXEL_ID_PATTERN.test(id)))]
+      ? [...new Set(data.friends.filter((id) => isRitmixelId(id)))]
       : [],
     listenSecondsByYear: data.listenSecondsByYear && typeof data.listenSecondsByYear === 'object' ? data.listenSecondsByYear : {},
     listenTotalSeconds: Number(data.listenTotalSeconds) || 0,
-    djRoomId: typeof data.djRoomId === 'string' ? data.djRoomId : '',
+    // djRoomId fica fora da criação: não está na lista de campos permitidos
+    // pelas regras versionadas e fazia a gravação do perfil falhar depois de
+    // o índice já ter sido gravado. A leitura continua aceitando o campo.
     createdAt: data.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
@@ -173,89 +186,139 @@ function profileDocument(data, ritmixelId, user) {
   };
 }
 
-export async function loadOrCreateProfile(user) {
-  const indexRef = authIndexDoc(user.uid);
-  const indexSnapshot = await getDoc(indexRef);
-  let hasIndex = indexSnapshot.exists();
-  let ritmixelId = indexSnapshot.exists() ? indexSnapshot.data().ritmixelId : '';
-  let legacyData = {};
-
-  // Migra o perfil antigo users/{firebaseUid}, se houver, para users/{ritmixelId}.
-  if (!ritmixelId) {
-    const legacySnapshot = await getDoc(userDoc(user.uid));
-    if (legacySnapshot.exists() && legacySnapshot.data().uid === user.uid) {
-      legacyData = legacySnapshot.data();
-      if (RITMIXEL_ID_PATTERN.test(legacyData.ritmixelId || '')) ritmixelId = legacyData.ritmixelId;
-    }
-  }
-
-  let profileRef;
-  let profileSnapshot;
-  if (ritmixelId) {
-    profileRef = userDoc(ritmixelId);
-    profileSnapshot = await getDoc(profileRef);
-    if (!profileSnapshot.exists()) {
-      if (!hasIndex) {
-        await setDoc(indexRef, { ritmixelId, createdAt: serverTimestamp() });
-        hasIndex = true;
-      }
-      await setDoc(profileRef, profileDocument(legacyData, ritmixelId, user));
-      profileSnapshot = await getDoc(profileRef);
-    } else if (!hasIndex) {
-      // Um ID legado pode já estar ocupado por outra conta; nunca sobrescreva esse perfil.
-      ritmixelId = '';
-    }
-  }
-
-  if (!ritmixelId) {
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const candidate = makeShortId();
-      const candidateRef = userDoc(candidate);
-      if ((await getDoc(candidateRef)).exists()) continue;
-      if (!hasIndex) {
-        await setDoc(indexRef, { ritmixelId: candidate, createdAt: serverTimestamp() });
-        hasIndex = true;
-      } else if (candidate !== ritmixelId) {
-        await updateDoc(indexRef, { ritmixelId: candidate });
-      }
-      try {
-        await setDoc(candidateRef, profileDocument(legacyData, candidate, user));
-        ritmixelId = candidate;
-        profileRef = candidateRef;
-        profileSnapshot = await getDoc(candidateRef);
-        break;
-      } catch (error) {
-        if (attempt === 11) throw error;
-      }
-    }
-  }
-
-  if (!ritmixelId || !profileSnapshot?.exists()) throw new Error('Não foi possível criar seu perfil Ritmixel. Tente novamente.');
-  const data = profileSnapshot.data();
+function profileMigration(data, ritmixelId) {
   const migration = {};
   if (!data.ritmixelId) migration.ritmixelId = ritmixelId;
   if (!data.avatarId) { migration.photoURL = DEFAULT_AVATAR; migration.avatarId = 'roxo'; }
   if (!Array.isArray(data.friends)) migration.friends = [];
   if (!data.listenSecondsByYear) migration.listenSecondsByYear = {};
   if (typeof data.listenTotalSeconds !== 'number') migration.listenTotalSeconds = 0;
-  if (Object.keys(migration).length) {
-    await updateDoc(profileRef, { ...migration, updatedAt: serverTimestamp() });
-  }
-  const serialized = serializeProfile({ ...data, ...migration }, user, ritmixelId);
-  if (legacyData.uid === user.uid && user.uid !== ritmixelId) {
-    // O perfil canônico já foi gravado/verificado; agora pode remover a cópia antiga por UID.
-    await deleteDoc(userDoc(user.uid)).catch((error) => {
-      console.warn('A cópia antiga do perfil não foi removida; publique as regras Firestore atualizadas.', error);
+  return migration;
+}
+
+class ProfileCandidateCollision extends Error {}
+
+// Uma transação decide e grava índice + perfil juntos. Se outra aba/aparelho
+// venceu a corrida, a transação enxerga o índice válido e usa esse ID; um
+// candidato ocupado só gera outra tentativa, sem tocar em índice válido.
+async function ensureProfileIdentity(user, candidateId = '') {
+  const indexRef = authIndexDoc(user.uid);
+  const legacyRef = userDoc(user.uid);
+  return runTransaction(db, async (transaction) => {
+    const [indexSnapshot, legacySnapshot] = await Promise.all([
+      transaction.get(indexRef),
+      transaction.get(legacyRef),
+    ]);
+    const legacyData = legacySnapshot.exists() && legacySnapshot.data().uid === user.uid
+      ? legacySnapshot.data()
+      : {};
+    const decision = decideProfileIdentity({
+      indexExists: indexSnapshot.exists(),
+      indexId: indexSnapshot.exists() ? indexSnapshot.data().ritmixelId : '',
+      legacyExists: legacySnapshot.exists(),
+      legacyUidMatches: legacyData.uid === user.uid,
+      legacyId: legacyData.ritmixelId,
     });
+    const ritmixelId = decision.ritmixelId || candidateId;
+    if (!isRitmixelId(ritmixelId)) throw new ProfileCandidateCollision('candidate-required');
+
+    const profileRef = userDoc(ritmixelId);
+    const profileSnapshot = await transaction.get(profileRef);
+    const indexId = indexSnapshot.exists() ? indexSnapshot.data().ritmixelId : '';
+    const indexAlreadyPointsHere = indexSnapshot.exists() && indexId === ritmixelId;
+
+    if (profileSnapshot.exists() && !indexAlreadyPointsHere
+      && decision.action !== 'adopt-legacy'
+      && decision.action !== 'repair-index-from-legacy') {
+      // Candidato gerado agora já pertence a outra pessoa: tentar outro.
+      throw new ProfileCandidateCollision('candidate-taken');
+    }
+
+    if (!indexAlreadyPointsHere) {
+      // Nunca sobrescreve índice válido com outro ID. Só cria o índice ou
+      // repara um índice inválido, sempre na mesma transação do perfil.
+      if (indexSnapshot.exists() && isRitmixelId(indexId)) {
+        throw new ProfileCandidateCollision('index-changed');
+      }
+      const indexData = { ritmixelId };
+      if (!indexSnapshot.exists() || !indexSnapshot.data().createdAt) {
+        indexData.createdAt = serverTimestamp();
+      }
+      transaction.set(indexRef, indexData, { merge: true });
+    }
+
+    let data;
+    if (!profileSnapshot.exists()) {
+      data = profileDocument(legacyData, ritmixelId, user);
+      transaction.set(profileRef, data);
+    } else {
+      data = profileSnapshot.data();
+      const migration = profileMigration(data, ritmixelId);
+      if (Object.keys(migration).length) {
+        transaction.update(profileRef, { ...migration, updatedAt: serverTimestamp() });
+        data = { ...data, ...migration };
+      }
+    }
+    return { ritmixelId, data, legacyData };
+  });
+}
+
+async function loadOrCreateProfileOnce(user) {
+  // Leitura decisiva do servidor: cache local dizendo "não existe" nunca
+  // autoriza criar outra identidade. Erro de rede vira erro amigável.
+  try {
+    await getDocFromServer(authIndexDoc(user.uid));
+  } catch (error) {
+    throw profileIdentityError(error);
   }
-  return {
-    ...serialized,
-    legalAcceptance: {
-      termsVersion: typeof data.termsVersion === 'string' ? data.termsVersion : '',
-      privacyVersion: typeof data.privacyVersion === 'string' ? data.privacyVersion : '',
-      legalAcceptedAt: data.legalAcceptedAt || null,
-    },
+
+  let lastError;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    try {
+      const { ritmixelId, data, legacyData } = await ensureProfileIdentity(
+        user,
+        attempt === 0 ? '' : makeShortId(),
+      );
+      if (legacyData.uid === user.uid && user.uid !== ritmixelId) {
+        await deleteDoc(userDoc(user.uid)).catch((error) => {
+          console.warn('A cópia antiga do perfil não foi removida; publique as regras Firestore atualizadas.', error);
+        });
+      }
+      const serialized = serializeProfile(data, user, ritmixelId);
+      return {
+        ...serialized,
+        legalAcceptance: {
+          termsVersion: typeof data.termsVersion === 'string' ? data.termsVersion : '',
+          privacyVersion: typeof data.privacyVersion === 'string' ? data.privacyVersion : '',
+          legalAcceptedAt: data.legalAcceptedAt || null,
+        },
+      };
+    } catch (error) {
+      lastError = error;
+      if (error instanceof ProfileCandidateCollision) continue;
+      throw profileIdentityError(error);
+    }
+  }
+  throw profileIdentityError(lastError || new Error('Não foi possível criar seu perfil Ritmixel. Tente novamente.'));
+}
+
+export function loadOrCreateProfile(user) {
+  if (!user?.uid) return Promise.reject(new Error('Entre com Google para acessar seu perfil.'));
+  const pending = profileLoadPromises.get(user.uid);
+  if (pending) return pending;
+  const run = async () => {
+    // Trava entre abas quando o navegador oferece; a transação continua
+    // sendo a garantia principal entre aparelhos.
+    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      return navigator.locks.request(`ritmixel-profile-${user.uid}`, () => loadOrCreateProfileOnce(user));
+    }
+    return loadOrCreateProfileOnce(user);
   };
+  const promise = run().finally(() => {
+    if (profileLoadPromises.get(user.uid) === promise) profileLoadPromises.delete(user.uid);
+  });
+  profileLoadPromises.set(user.uid, promise);
+  return promise;
 }
 
 export async function setDjRoomReference(roomId) {
