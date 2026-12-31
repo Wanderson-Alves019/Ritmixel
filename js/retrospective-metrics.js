@@ -1,9 +1,13 @@
-const PERIODS = [
-  { key: 'night', label: 'Madrugada', range: '00h–06h' },
-  { key: 'morning', label: 'Manhã', range: '06h–12h' },
-  { key: 'afternoon', label: 'Tarde', range: '12h–18h' },
-  { key: 'evening', label: 'Noite', range: '18h–24h' },
-];
+import { LISTENING_PERIOD_DEFINITIONS } from './listening-interval.js';
+
+// Mesma definição usada na gravação (ver listening-interval.js): quatro
+// blocos de 6 horas, madrugada 00h–06h. Não duplicar as fronteiras aqui.
+const padHour = (hour) => `${String(hour).padStart(2, '0')}h`;
+const PERIODS = LISTENING_PERIOD_DEFINITIONS.map(({ name, label, startHour, endHour }) => ({
+  key: name,
+  label,
+  range: `${padHour(startHour)}–${padHour(endHour)}`,
+}));
 
 function nonNegativeNumber(value) {
   const number = Number(value);
@@ -68,7 +72,7 @@ export function calculateRetrospectiveMetrics(data = {}) {
   const streakDays = countLongestStreak(activeDates);
   const badges = [
     { id: 'explorer', name: 'Explorador', symbol: '✦', earned: distinctVideos >= 10, criterion: '10 vídeos distintos' },
-    { id: 'repeat-fan', name: 'Fã de repeat', symbol: '↻', earned: replays >= 10, criterion: '10 replays no ano' },
+    { id: 'repeat-fan', name: 'Fã de repetição', symbol: '↻', earned: replays >= 10, criterion: '10 repetições no ano' },
     { id: 'marathoner', name: 'Maratonista', symbol: '◷', earned: minutes >= 600, criterion: '600 min de escuta' },
     { id: 'steady-rhythm', name: 'Ritmo constante', symbol: '≈', earned: streakDays >= 7, criterion: '7 dias seguidos' },
   ];
@@ -98,9 +102,13 @@ export function getComparisonValues(comparison) {
   const year = readNumber(comparison.year);
   const previousYear = readNumber(comparison.previousYear);
   const previousMinutes = readNumber(comparison.previousMinutes);
-  const currentMinutes = readNumber(comparison.currentMinutes);
-  const previousPlays = readNumber(comparison.previousPlays);
-  const currentPlays = readNumber(comparison.currentPlays);
+  // buildAnnualListeningComparison (listening-interval.js) historicamente
+  // emitia minutes/videoPlays/previousVideoPlays; os nomes canônicos são
+  // currentMinutes/currentPlays/previousPlays. Aceitar os dois formatos
+  // para nunca exibir "—"/zero por divergência de nome de campo.
+  const currentMinutes = readNumber(comparison.currentMinutes) ?? readNumber(comparison.minutes);
+  const previousPlays = readNumber(comparison.previousPlays) ?? readNumber(comparison.previousVideoPlays);
+  const currentPlays = readNumber(comparison.currentPlays) ?? readNumber(comparison.videoPlays);
   const suppliedMinutesDelta = readNumber(comparison.minutesDelta);
   const suppliedPlaysDelta = readNumber(comparison.playsDelta);
   const minutesDelta = suppliedMinutesDelta ?? (previousMinutes !== null && currentMinutes !== null ? currentMinutes - previousMinutes : null);
