@@ -2842,6 +2842,51 @@ body.player-page .top-nav.player-sidebar-nav .warped-vinyl-nav-disc {
   flex: 0 0 26px;
 }
 body.player-page .top-nav.player-sidebar-nav .warped-vinyl-nav:hover .warped-vinyl-disc { transform: rotate(5deg) scaleY(.94); }
+
+/* Ícones dos itens das barras laterais (gavetas), no mesmo tamanho do
+   disquinho do Vinil empenado. Decorativos: aria-hidden no HTML. */
+body .top-nav.page-sidebar-nav .nav-icon,
+body.player-page .top-nav.player-sidebar-nav .nav-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  fill: none;
+  stroke: #b794ff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .3s ease, stroke .2s ease;
+}
+body .top-nav.page-sidebar-nav .nav-icon .nav-icon-fill,
+body.player-page .top-nav.player-sidebar-nav .nav-icon .nav-icon-fill {
+  fill: #ff72dd;
+  stroke: none;
+}
+body .top-nav.page-sidebar-nav .nav-link:hover .nav-icon,
+body.player-page .top-nav.player-sidebar-nav .nav-link:hover .nav-icon {
+  stroke: #d9c6ff;
+  transform: translateY(-1px) rotate(-4deg);
+}
+body .top-nav.page-sidebar-nav .nav-link.active .nav-icon,
+body.player-page .top-nav.player-sidebar-nav .nav-link.active .nav-icon { stroke: #ffffff; }
+/* VIP mantém o dourado da identidade VIP. */
+body .top-nav.page-sidebar-nav .vip-nav-link .nav-icon,
+body.player-page .top-nav.player-sidebar-nav .vip-nav-link .nav-icon { stroke: var(--vip-gold, #f6c85b); }
+body .top-nav.page-sidebar-nav .vip-nav-link:hover .nav-icon,
+body.player-page .top-nav.player-sidebar-nav .vip-nav-link:hover .nav-icon { stroke: var(--vip-gold-light, #ffe1a1); }
+/* O pontinho de ativo vai para a direita, para os ícones alinharem. */
+body .top-nav.page-sidebar-nav .nav-link .nav-dot,
+body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
+  order: 2;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  body .top-nav.page-sidebar-nav .nav-icon,
+  body.player-page .top-nav.player-sidebar-nav .nav-icon { transition: none; }
+  body .top-nav.page-sidebar-nav .nav-link:hover .nav-icon,
+  body.player-page .top-nav.player-sidebar-nav .nav-link:hover .nav-icon { transform: none; }
+}
 .warped-vinyl-count {
   display: grid;
   min-width: 22px;
