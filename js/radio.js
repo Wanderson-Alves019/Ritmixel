@@ -690,7 +690,7 @@ function markPreferredSleep() {
   if (timerCustomSubmit) timerCustomSubmit.disabled = !vip;
   if (timerNote) timerNote.textContent = vip
     ? 'Você é VIP: todas as opções e o tempo personalizado estão liberados.'
-    : 'Opções com 👑 são exclusivas para VIP.';
+    : 'Opções com selo VIP são exclusivas para VIP.';
 }
 function cancelSleepCountdown() {
   window.clearInterval(sleepInterval);

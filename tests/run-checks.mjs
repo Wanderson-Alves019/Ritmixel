@@ -827,7 +827,7 @@ check('VIP: página, player e rádio têm os benefícios', () => {
     assert.equal(player.includes(`data-dj-reaction="${reaction}"`), true);
   }
   const css = read('../css/styles.css');
-  assert.equal(css.includes('@media (min-width:1024px) { .party-mode-button'), true);
+  assert.equal(css.includes('@media (min-width:1024px) { .vip-track-actions .party-mode-button'), true);
   const app = read('../js/app.js');
   assert.equal(app.includes('lrclib.net/api/get'), true);
   assert.equal(app.includes('lrclib.net/api/search'), true);
@@ -889,6 +889,23 @@ check('VIP: retrospectiva com páginas extras e alta qualidade só VIP', () => {
   assert.equal(retro.includes('drawVipEvolutionPage'), true);
   assert.equal(retro.includes('drawVipRecordsPage'), true);
   assert.equal(retro.includes('exportContext.scale(spec.pngScale, spec.pngScale)'), true);
+});
+
+
+check('VIP: sem emoji de coroa e Modo festa ao lado da Letra', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  for (const file of ['../player.html', '../vip.html', '../radio.html', '../js/app.js', '../js/radio.js', '../js/retrospective.js']) {
+    assert.equal(read(file).includes(String.fromCodePoint(0x1F451)), false, file);
+  }
+  const player = read('../player.html');
+  const row = player.indexOf('class="vip-track-actions"');
+  const lyrics = player.indexOf('id="lyrics-button"');
+  const party = player.indexOf('id="party-mode-button"');
+  assert.equal(row > -1 && row < lyrics && lyrics < party, true);
+  assert.equal(player.includes('class="vip-crown-icon"'), true);
+  const css = read('../css/styles.css');
+  assert.equal(css.includes('.vip-track-actions { display:flex;'), true);
+  assert.equal(css.includes('@media (min-width:1024px) { .vip-track-actions .party-mode-button { display:inline-flex; } }'), true);
 });
 
 

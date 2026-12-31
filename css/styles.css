@@ -3262,9 +3262,17 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 .vip-feature-button { min-height:40px; padding:0 14px; border:1px solid rgba(246,200,91,.4); border-radius:99px; background:rgba(246,200,91,.08); color:#ffe8a2; font-weight:700; cursor:pointer; }
 .vip-feature-button:hover { border-color:rgba(246,200,91,.8); }
 .vip-feature-button:focus-visible { outline:2px solid #f6c85b; outline-offset:2px; }
-.vip-lock { font-size:10px; font-weight:800; }
-.party-mode-button { display:none; }
-@media (min-width:1024px) { .party-mode-button { display:inline-flex; align-items:center; gap:6px; } }
+.vip-lock { display:inline-flex; align-items:center; gap:3px; font-size:10px; font-weight:800; }
+.vip-lock[hidden] { display:none; }
+.vip-crown-icon { width:15px; height:15px; flex:0 0 auto; vertical-align:-3px; fill:rgba(246,200,91,.25); stroke:#f6c85b; stroke-width:1.7; stroke-linejoin:round; }
+.vip-tag .vip-crown-icon, .vip-reactions-showcase .vip-crown-icon { width:14px; height:14px; }
+.vip-benefit-icon .vip-crown-icon { width:28px; height:28px; }
+.retrospective-vip-lock-icon .vip-crown-icon { width:30px; height:30px; }
+.avatar-lock .vip-crown-icon { width:18px; height:18px; }
+.vip-track-actions { display:flex; align-items:center; gap:7px; }
+.vip-track-actions .vip-feature-button { display:inline-flex; align-items:center; gap:6px; }
+.vip-track-actions .party-mode-button { display:none; }
+@media (min-width:1024px) { .vip-track-actions .party-mode-button { display:inline-flex; } }
 .special-avatar-title { margin:18px 0 4px; }
 .special-avatar-note { margin:0 0 10px; color:#b6aed6; font-size:12px; line-height:1.5; }
 .avatar-choice { position:relative; }

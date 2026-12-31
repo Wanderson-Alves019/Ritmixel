@@ -1214,7 +1214,7 @@ function renderAvatarPicker() {
   const choice = (avatar) => {
     const locked = avatar.vip && !vip;
     const selected = profile?.photoURL === avatar.url;
-    return `<button class="avatar-choice${selected ? ' is-selected' : ''}${locked ? ' is-locked-vip' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" data-avatar-vip="${avatar.vip ? 'true' : 'false'}" aria-label="Avatar ${escapeHtml(avatar.name || avatar.id)}${avatar.vip ? ' (VIP)' : ''}${locked ? ' — exclusivo para VIP' : ''}" title="${escapeHtml(avatar.name || avatar.id)}${locked ? ' · exclusivo VIP' : ''}" aria-pressed="${selected}"><img src="${escapeHtml(avatar.url)}" alt="" />${locked ? '<span class="avatar-lock" aria-hidden="true">👑</span>' : ''}</button>`;
+    return `<button class="avatar-choice${selected ? ' is-selected' : ''}${locked ? ' is-locked-vip' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" data-avatar-vip="${avatar.vip ? 'true' : 'false'}" aria-label="Avatar ${escapeHtml(avatar.name || avatar.id)}${avatar.vip ? ' (VIP)' : ''}${locked ? ' — exclusivo para VIP' : ''}" title="${escapeHtml(avatar.name || avatar.id)}${locked ? ' · exclusivo VIP' : ''}" aria-pressed="${selected}"><img src="${escapeHtml(avatar.url)}" alt="" />${locked ? '<span class="avatar-lock" aria-hidden="true"><svg class="vip-crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 17.5 3 8.8l4.8 3.4L12 5.6l4.2 6.6L21 8.8l-1 8.7Z"/><path d="M4.6 20.4h14.8"/></svg></span>' : ''}</button>`;
   };
   elements.avatarPicker.innerHTML = COMMON_AVATARS.map(choice).join('');
   if (elements.specialAvatarPicker) elements.specialAvatarPicker.innerHTML = SPECIAL_AVATARS.map(choice).join('');

@@ -79,3 +79,12 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   Não-VIP mantém as páginas atuais e vê cartão bloqueado levando à
   `vip.html`. Exportação VIP: PNG 2160×3840 renderizado em 2x e GIF
   720×1280; comum continua PNG 1080×1920 e GIF 540×960.
+
+## Coroa desenhada e Modo festa ao lado da Letra
+
+- Nenhum texto VIP usa o emoji padrão de coroa: onde há ícone, é a coroa
+  dourada desenhada do selo de perfil (SVG); onde é só texto, fica "VIP"
+  limpo (ex.: "Salvar PNG em alta qualidade VIP", timers "5 min VIP").
+- Em telas grandes (≥1024px), o botão Modo festa fica ao lado do botão
+  Letra, na mesma fileira das ações da faixa; no celular ele continua
+  sem aparecer.

@@ -265,13 +265,13 @@ function syncDownloadButtons() {
   const spec = exportSpec();
   if (download) {
     download.disabled = !ready || gifGenerating;
-    download.textContent = spec.vip ? 'Salvar PNG em alta qualidade 👑' : 'Salvar imagem PNG';
+    download.textContent = spec.vip ? 'Salvar PNG em alta qualidade VIP' : 'Salvar imagem PNG';
     download.title = `Exportar a página atual em PNG ${spec.pngWidth} × ${spec.pngHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
   }
   if (gifDownload) {
     gifDownload.disabled = !ready && !gifGenerating;
     if (!gifGenerating) {
-      gifDownload.textContent = spec.vip ? 'Salvar GIF em alta qualidade 👑' : 'Salvar GIF animado';
+      gifDownload.textContent = spec.vip ? 'Salvar GIF em alta qualidade VIP' : 'Salvar GIF animado';
       gifDownload.title = `Criar GIF animado ${spec.gifWidth} × ${spec.gifHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
     }
   }
