@@ -6,7 +6,7 @@ import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-polic
 import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.js';
 import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
-import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter } from '../js/radio-data.js';
+import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -142,6 +142,16 @@ check('favoritar rádio só logado', () => {
   assert.equal(resolveRadioFilter('favorites', true), 'favorites');
   assert.equal(resolveRadioFilter('Publica', false), 'Publica');
   assert.equal(resolveRadioFilter('lixo', true), 'all');
+});
+
+check('uma cor de rádio para cada emissora', () => {
+  const catalog = Array.from({ length: 15 }, (_, i) => ({ id: `estacao-${i}` }));
+  const colored = assignRadioStationColors(catalog);
+  // Sem cor repetida em vizinhas; repetição só depois de esgotar a paleta.
+  for (let i = 1; i < colored.length; i += 1) assert.notEqual(colored[i].color, colored[i - 1].color);
+  assert.equal(new Set(colored.slice(0, RADIO_COLOR_SEQUENCE.length).map((s) => s.color)).size, RADIO_COLOR_SEQUENCE.length);
+  assert.equal(colored[0].color, 'laranja');
+  assert.deepEqual(assignRadioStationColors('não é lista'), []);
 });
 
 console.log(`\n${passed} verificações passaram.`);

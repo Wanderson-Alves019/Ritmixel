@@ -455,16 +455,66 @@ body.radio-page .radio-topbar {
 .radio-player.is-playing .radio-icon-play { display: none; }
 .radio-player.is-playing .radio-icon-stop { display: block; }
 .radio-volume { display: flex; align-items: center; gap: 12px; }
-.radio-volume-label { display: grid; flex: 0 0 auto; place-items: center; }
+.radio-volume-label { display: grid; flex: 0 0 auto; place-items: center; color: #ffb37a; }
 .radio-volume-label svg { width: 24px; height: 24px; }
+/* Volume laranja: o preenchimento acompanha o valor via --volume-percent,
+   atualizado pelo JS ao carregar a preferência e a cada mudança. */
 .radio-volume input[type="range"] {
+  --volume-percent: 70%;
   flex: 1 1 auto;
   min-width: 0;
   height: 44px;
-  accent-color: #ff8a2a;
+  margin: 0;
+  background: transparent;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.radio-volume-value { flex: 0 0 auto; min-width: 44px; font-weight: 700; text-align: right; }
+.radio-volume input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, #c2410c, #f97316 55%, #fbbf24)
+      0 / var(--volume-percent) 100% no-repeat,
+    rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+.radio-volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -8px;
+  border: 3px solid #fff7ed;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fdba74, #f97316 65%, #ea580c);
+  box-shadow: 0 2px 10px rgba(249, 115, 22, .55);
+}
+.radio-volume input[type="range"]::-moz-range-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45);
+}
+.radio-volume input[type="range"]::-moz-range-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c2410c, #f97316 55%, #fbbf24);
+}
+.radio-volume input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff7ed;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fdba74, #f97316 65%, #ea580c);
+  box-shadow: 0 2px 10px rgba(249, 115, 22, .55);
+}
+.radio-volume input[type="range"]:focus-visible {
+  outline: 2px solid #ffb37a;
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.radio-volume-value { flex: 0 0 auto; min-width: 44px; font-weight: 700; text-align: right; color: #ffd9b3; }
 .radio-visually-hidden {
   position: absolute;
   width: 1px;

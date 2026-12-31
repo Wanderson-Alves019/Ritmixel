@@ -18,6 +18,25 @@ export const RADIO_SLEEP_OPTIONS = [0, 15, 30, 60];
 export const RADIO_RECENT_LIMIT = 10;
 export const RADIO_FAVORITES_LIMIT = 100;
 
+// Uma cor de rádio para cada emissora: a sequência percorre a paleta sem
+// repetir cor em emissoras vizinhas; a repetição só acontece depois de
+// esgotar as 13 cores. O preto ficou fora porque some sobre o fundo escuro
+// do card e do player.
+export const RADIO_COLOR_SEQUENCE = [
+  'laranja', 'roxo', 'azul', 'amarelo', 'magenta', 'verde', 'vermelho',
+  'ciano', 'rosa', 'verde-lima', 'marrom', 'branco', 'cinza',
+];
+
+// Atribui a cor uma única vez, na ordem do catálogo completo, e guarda no
+// objeto da emissora: trocar de aba, filtrar ou favoritar não muda a cor.
+export function assignRadioStationColors(stations) {
+  if (!Array.isArray(stations)) return [];
+  return stations.map((station, index) => ({
+    ...station,
+    color: RADIO_COLOR_SEQUENCE[index % RADIO_COLOR_SEQUENCE.length],
+  }));
+}
+
 export const DEFAULT_RADIO_PREFS = Object.freeze({
   favorites: [],
   lastStationId: '',

@@ -134,3 +134,20 @@ lista arquivos), então não precisou mudar.
   recorte quadrado), com os mesmos nomes de arquivo — nenhuma referência
   em `radio.html`/`js/radio.js` mudou.
 - Se o celular ainda mostrar os logos antigos, recarregue sem cache.
+
+## Volume laranja e uma cor para cada emissora (30/12/2026)
+
+- Volume em tom de laranja: trilha com preenchimento em gradiente
+  (laranja queimado → laranja vivo → âmbar) que acompanha o valor de
+  verdade via `--volume-percent`, botão laranja com borda clara e brilho,
+  ícone e percentual em laranja claro. Vale no mini player e no painel
+  de tela grande (é o mesmo slider).
+- Cada emissora com uma cor de rádio diferente: a cor é atribuída uma
+  vez, na ordem do catálogo completo, percorrendo 13 cores sem repetir
+  em vizinhas — trocar de aba, filtrar ou favoritar não muda a cor, e o
+  player/Media Session usam a cor da emissora atual. Entraram três cores
+  novas em alta qualidade (`radio-marrom.svg`, `radio-branco.svg`,
+  `radio-cinza.svg`); o preto ficou fora porque some sobre o fundo
+  escuro. Com 15 emissoras, as duas últimas repetem as duas primeiras
+  cores, longe das vizinhas.
+- Se o celular ainda mostrar o visual anterior, recarregue sem cache.

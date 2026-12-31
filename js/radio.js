@@ -11,6 +11,7 @@
 // para quem entra com Google. Nada aqui toca no modo DJ/Sala DJ.
 
 import {
+  assignRadioStationColors,
   canUseRadioFavorites,
   connectRadioAccount,
   loadLocalRadioPrefs,
@@ -30,6 +31,9 @@ const ART_BY_COLOR = {
   amarelo: './assets/radio/radio-amarelo.svg',
   magenta: './assets/radio/radio-magenta.svg',
   'verde-lima': './assets/radio/radio-verde-lima.svg',
+  marrom: './assets/radio/radio-marrom.svg',
+  branco: './assets/radio/radio-branco.svg',
+  cinza: './assets/radio/radio-cinza.svg',
 };
 const HERO_ART = './assets/radio/radio-laranja.svg';
 
@@ -42,8 +46,6 @@ const BASE_STATIONS = [
     subtitle: 'Câmara dos Deputados • Jornalismo & debates',
     url: 'https://stream3.camara.leg.br/radiocamara1t64',
     officialUrl: 'https://www.camara.leg.br/radio',
-    color: 'laranja',
-    tileColor: '#ff7a00',
   },
   {
     id: 'senado-oficial',
@@ -52,8 +54,6 @@ const BASE_STATIONS = [
     subtitle: 'Senado Federal • Informação pública',
     url: 'https://www12.senado.leg.br/radiosenado/fmaac/playlist.m3u8',
     officialUrl: 'https://www12.senado.leg.br/radio',
-    color: 'roxo',
-    tileColor: '#8b5cf6',
   },
 ];
 
@@ -64,64 +64,48 @@ const INSTITUTIONAL_RULES = [
     category: 'Publica',
     subtitle: 'EBC • Radiodifusão pública',
     fallbackUrl: 'https://radios.ebc.com.br/',
-    color: 'azul',
-    tileColor: '#3896ff',
   },
   {
     match: (s) => hostText(s).includes('justica.jus.br') || s.name.toLowerCase().includes('rádio justiça'),
     category: 'Legislativo',
     subtitle: 'STF • Informação & cidadania',
     fallbackUrl: 'https://radioetvjustica.jus.br/',
-    color: 'vermelho',
-    tileColor: '#ef4444',
   },
   {
     match: (s) => hostText(s).includes('usp.br'),
     category: 'Universitaria',
     subtitle: 'Universidade de São Paulo • Educativa',
     fallbackUrl: 'https://jornal.usp.br/radio/',
-    color: 'ciano',
-    tileColor: '#22d3ee',
   },
   {
     match: (s) => hostText(s).includes('ufmg.br'),
     category: 'Universitaria',
     subtitle: 'Universidade Federal de Minas Gerais',
     fallbackUrl: 'https://www.ufmg.br/comunicacao/radio-ufmg-educativa/',
-    color: 'amarelo',
-    tileColor: '#eab308',
   },
   {
     match: (s) => hostText(s).includes('unb.br'),
     category: 'Universitaria',
     subtitle: 'Universidade de Brasília • Educativa',
     fallbackUrl: 'https://www.unb.br/',
-    color: 'verde-lima',
-    tileColor: '#84cc16',
   },
   {
     match: (s) => hostText(s).includes('ufscar.br'),
     category: 'Universitaria',
     subtitle: 'Universidade Federal de São Carlos',
     fallbackUrl: 'https://www.radio.ufscar.br/',
-    color: 'verde',
-    tileColor: '#22c55e',
   },
   {
     match: (s) => hostText(s).includes('cultura.uol.com.br') || hostText(s).includes('tvcultura.com.br'),
     category: 'Universitaria',
     subtitle: 'Fundação Padre Anchieta • Pública',
     fallbackUrl: 'https://culturaplay.tvcultura.com.br/',
-    color: 'rosa',
-    tileColor: '#ec4899',
   },
   {
     match: (s) => hostText(s).includes('inconfidencia.com.br'),
     category: 'Publica',
     subtitle: 'EMC Minas Gerais • Pública',
     fallbackUrl: 'https://www.inconfidencia.com.br/',
-    color: 'magenta',
-    tileColor: '#d946ef',
   },
 ];
 
@@ -155,7 +139,7 @@ const authLabel = $('#radio-auth-label');
 const toastEl = $('#radio-toast');
 const favoritesTabEl = $('#radio-favorites-tab');
 
-let stations = [...BASE_STATIONS];
+let stations = assignRadioStationColors(BASE_STATIONS);
 let prefs = loadLocalRadioPrefs();
 let currentStation = null;
 let isPlaying = false;
@@ -262,7 +246,6 @@ function renderList() {
 
     const art = document.createElement('span');
     art.className = 'radio-station-art';
-    art.style.setProperty('--station-color', station.tileColor);
     const artImg = document.createElement('img');
     artImg.src = ART_BY_COLOR[station.color] || ART_BY_COLOR.laranja;
     artImg.alt = '';
@@ -518,6 +501,7 @@ $('#radio-next').addEventListener('click', () => zapStation(1));
 function applyVolume(volume) {
   const percent = Math.round(volume * 100);
   volumeRange.value = String(percent);
+  volumeRange.style.setProperty('--volume-percent', `${percent}%`);
   volumeValue.textContent = `${percent}%`;
   audioEl.volume = volume;
 }
@@ -754,9 +738,14 @@ async function syncInstitutionalStations() {
       subtitle: rule.subtitle,
       url: streamUrl,
       officialUrl: httpsUrl(raw.homepage || '') || rule.fallbackUrl,
-      color: rule.color,
-      tileColor: rule.tileColor,
     });
+  }
+  // Uma cor para cada emissora, atribuída uma vez na ordem do catálogo
+  // completo e guardada no objeto: filtrar/favoritar não muda a cor.
+  stations = assignRadioStationColors(stations);
+  if (currentStation) {
+    const current = stations.find((s) => s.id === currentStation.id);
+    if (current) selectStation(current);
   }
   applyPrefsToUi();
 }
