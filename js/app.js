@@ -68,10 +68,6 @@ const elements = {
   youtubeApiAlertText: $('#youtube-api-alert-text'),
   youtubeApiRetry: $('#youtube-api-retry'),
   playerBackdropLayers: [...document.querySelectorAll('.player-backdrop-layer')],
-  authAction: $('#auth-action'),
-  authLabel: $('#auth-label'),
-  authActionHome: $('#auth-action-home'),
-  profileAccountSlot: $('#profile-account-slot'),
   queueLoginNotice: $('#queue-login-notice'),
   queueLoginAction: $('#queue-login-action'),
   liveAnnouncement: $('#live-announcement'),
@@ -1070,36 +1066,21 @@ function announce(message) {
   elements.liveAnnouncement.textContent = message;
 }
 
+// Entrar/sair fica só no Meu perfil (botão #profile-login); o topo não tem
+// mais botão de conta. Os avisos de fila/amigos/Sala DJ disparam este botão.
 function renderAuth() {
-  elements.authAction.classList.toggle('is-signed-in', Boolean(signedInUser));
+  if (!elements.profileLogin) return;
+  elements.profileLogin.classList.toggle('is-signed-in', Boolean(signedInUser));
   if (signedInUser) {
     const name = profile?.displayName || signedInUser.displayName || signedInUser.email || 'Ouvinte';
-    elements.authLabel.textContent = 'Sair';
-    elements.authAction.setAttribute('aria-label', `Sair da conta de ${name}`);
-    elements.authAction.title = `Sair de ${name}`;
+    elements.profileLogin.textContent = 'Sair da conta';
+    elements.profileLogin.setAttribute('aria-label', `Sair da conta de ${name}`);
+    elements.profileLogin.title = `Sair de ${name}`;
   } else {
-    elements.authLabel.textContent = 'Entrar com Google';
-    elements.authAction.setAttribute('aria-label', 'Entrar com Google');
-    elements.authAction.removeAttribute('title');
+    elements.profileLogin.textContent = 'Entrar com Google';
+    elements.profileLogin.setAttribute('aria-label', 'Entrar com Google');
+    elements.profileLogin.removeAttribute('title');
   }
-  syncAccountActionPlacement();
-}
-
-function syncAccountActionPlacement() {
-  const isSmallScreen = window.matchMedia('(max-width: 700px)').matches;
-  const destination = signedInUser && isSmallScreen
-    ? elements.profileAccountSlot
-    : elements.authActionHome?.parentElement;
-  if (!destination || elements.authAction.parentElement === destination) return;
-  if (destination === elements.profileAccountSlot) destination.append(elements.authAction);
-  else elements.authActionHome.after(elements.authAction);
-}
-
-const accountActionMediaQuery = window.matchMedia('(max-width: 700px)');
-if (accountActionMediaQuery.addEventListener) {
-  accountActionMediaQuery.addEventListener('change', syncAccountActionPlacement);
-} else {
-  accountActionMediaQuery.addListener(syncAccountActionPlacement);
 }
 
 function profileDate(value) {
@@ -1116,7 +1097,7 @@ function profileDate(value) {
 
 function renderAvatarPicker() {
   if (!elements.avatarPicker) return;
-  elements.avatarPicker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-choice${profile?.photoURL === avatar.url ? ' is-selected' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" aria-label="Avatar ${avatar.id}" aria-pressed="${profile?.photoURL === avatar.url}"><img src="${escapeHtml(avatar.url)}" alt="" /></button>`).join('');
+  elements.avatarPicker.innerHTML = AVATARS.map((avatar) => `<button class="avatar-choice${profile?.photoURL === avatar.url ? ' is-selected' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" aria-label="Avatar ${escapeHtml(avatar.name || avatar.id)}" title="${escapeHtml(avatar.name || avatar.id)}" aria-pressed="${profile?.photoURL === avatar.url}"><img src="${escapeHtml(avatar.url)}" alt="" /></button>`).join('');
 }
 
 function formatMinutes(seconds) { return `${Math.floor(Math.max(0, seconds) / 60)} min`; }
@@ -1568,7 +1549,7 @@ function renderProfile() {
     }
   }
 
-  elements.profileLogin.hidden = isLoggedIn;
+  elements.profileLogin.hidden = false; // entrar/sair mora no perfil
   elements.favoriteGenreForm.hidden = !isLoggedIn;
   elements.friendRequestsSetting.hidden = !isLoggedIn;
   const acceptRequests = profile?.acceptFriendRequests !== false;
@@ -3025,7 +3006,7 @@ elements.seek.addEventListener('change', () => {
   persistPlaybackState(true, duration * Number(elements.seek.value) / 1000);
 });
 
-elements.authAction.addEventListener('click', async () => {
+elements.profileLogin.addEventListener('click', async () => {
   if (signedInUser) {
     showAccountTransition('exit');
     try {
@@ -3039,8 +3020,8 @@ elements.authAction.addEventListener('click', async () => {
     return;
   }
 
-  elements.authAction.disabled = true;
-  elements.authLabel.textContent = 'Conectando…';
+  elements.profileLogin.disabled = true;
+  elements.profileLogin.textContent = 'Conectando…';
   showAccountTransition('enter');
   try {
     await signInWithGoogle();
@@ -3054,13 +3035,12 @@ elements.authAction.addEventListener('click', async () => {
     renderAuth();
   } finally {
     hideAccountTransition();
-    elements.authAction.disabled = false;
+    elements.profileLogin.disabled = false;
   }
 });
 
-elements.queueLoginAction.addEventListener('click', () => elements.authAction.click());
-elements.profileLogin.addEventListener('click', () => elements.authAction.click());
-elements.friendsLoginAction.addEventListener('click', () => elements.authAction.click());
+elements.queueLoginAction.addEventListener('click', () => elements.profileLogin.click());
+elements.friendsLoginAction.addEventListener('click', () => elements.profileLogin.click());
 
 elements.avatarPicker.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-avatar]');
@@ -3759,7 +3739,7 @@ elements.djModalClose.addEventListener('click', closeDjModal);
 elements.djModal.addEventListener('click', (event) => {
   if (event.target === elements.djModal) closeDjModal();
 });
-elements.djLoginAction.addEventListener('click', () => elements.authAction.click());
+elements.djLoginAction.addEventListener('click', () => elements.profileLogin.click());
 elements.djCreateButton.addEventListener('click', () => void createDjRoomFromQueue());
 elements.djJoinForm.addEventListener('submit', (event) => {
   event.preventDefault();

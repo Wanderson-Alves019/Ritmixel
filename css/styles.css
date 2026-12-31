@@ -62,11 +62,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .nav-link:hover, .nav-link.active { color: #f3f0ff; }
 .nav-link.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--violet-light), transparent); content: ''; }
 .nav-dot { width: 6px; height: 6px; border-radius: 99px; background: var(--violet-light); box-shadow: 0 0 12px var(--violet); }
-.account-button { justify-self: end; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 41px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(22, 27, 49, .8); color: #e5e2f8; font-size: 11px; font-weight: 600; cursor: pointer; transition: border-color .2s ease, background .2s ease; }
-.account-button:hover { border-color: rgba(222, 111, 255, .52); background: #1a1d38; }
-.account-button.is-signed-in { min-width: 74px; border-color: rgba(222, 111, 255, .35); background: rgba(64, 47, 104, .48); color: #e7dcff; }
-.account-button.is-signed-in:hover { border-color: rgba(244, 142, 255, .65); background: rgba(90, 65, 145, .55); }
-.account-button.is-signed-in .google-mark { display: none; }
 .google-mark { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; background: #f6f5fa; color: #4285f4; font: 700 13px Arial, sans-serif; }
 
 .intro-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 55px 0 36px; }
@@ -246,7 +241,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .brand-copy strong { font-size: 20px; }
   .top-nav { position: fixed; z-index: 6; right: 0; bottom: 0; left: 0; justify-content: center; gap: 58px; height: 58px; border-top: 1px solid rgba(190, 186, 231, .12); background: rgba(9, 13, 28, .95); backdrop-filter: blur(18px); }
   .nav-link { height: 58px; font-size: 10px; }
-  .account-button { min-height: 38px; padding: 0 10px; font-size: 9px; }
   .intro-row { align-items: start; padding: 38px 0 24px; }
   .intro-copy h1 { font-size: clamp(40px, 11vw, 55px); }
   .intro-copy > p { max-width: 360px; font-size: 12px; }
@@ -288,7 +282,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .brand { gap: 8px; }
   .brand-mark { width: 35px; height: 35px; }
   .brand-copy strong { font-size: 18px; }
-  .account-button { gap: 6px; padding: 0 8px; }
   .intro-copy h1 { font-size: 39px; }
   .artist-panel { grid-template-columns: minmax(100px, .7fr) 1fr; gap: 10px; padding: 12px; }
   .artist-frame, .artist-frame img { min-height: 162px; }
@@ -360,7 +353,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .brand-mark { width: 40px; height: 40px; flex-basis: 40px; }
   .brand-copy strong { font-size: 17px; }
   .brand-copy small { font-size: 6px; letter-spacing: .1em; }
-  .account-button { gap: 5px; padding-inline: 7px; }
   .top-nav { gap: 7px; }
   .nav-link { min-width: 58px; font-size: 10px; }
   .favorite-genre-controls { grid-template-columns: minmax(0, 1fr); }
@@ -386,7 +378,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .nav-link { min-width: 84px; min-height: 44px; height: 100%; justify-content: center; font-size: 12px; }
   .brand { min-height: 44px; }
   .brand-mark { width: 44px; height: 44px; }
-  .account-button { min-height: 44px; font-size: 11px; }
   .intro-copy > p { font-size: 15px; line-height: 1.55; }
   .eyebrow, .section-kicker, .live-label, .youtube-label { font-size: 11px; }
   .track-copy p { font-size: 13px; }
@@ -437,7 +428,6 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 @media (max-width: 390px) {
   /* Galaxy A05s: viewport compacto em torno de 360 px CSS. */
   .artist-panel .artist-frame { aspect-ratio: 1.28; }
-  .account-button { white-space: nowrap; }
   .app-shell { width: calc(100% - 22px); }
   .player-panel { padding-right: 11px; padding-left: 11px; }
   .panel-topline { flex-wrap: wrap; }
@@ -679,21 +669,12 @@ body.modal-open { overflow: hidden; }
   }
   .brand-copy { min-width: 0; }
   .brand-copy strong { white-space: nowrap; }
-  .account-button {
-    display: inline-flex;
-    min-width: max-content;
-    min-height: 44px;
-    justify-self: end;
-    padding-inline: 9px;
-    white-space: nowrap;
-  }
 }
 
 @media (max-width: 390px) {
   .brand-mark { flex-basis: 36px; width: 36px; height: 36px; }
   .brand-copy strong { font-size: 17px; }
   .brand-copy small { display: none; }
-  .account-button { gap: 5px; padding-inline: 7px; font-size: 10px; }
 }
 
 @media (max-width: 340px) {
@@ -701,16 +682,13 @@ body.modal-open { overflow: hidden; }
   .brand { gap: 6px; }
   .brand-mark { flex-basis: 34px; width: 34px; height: 34px; }
   .brand-copy strong { font-size: 16px; }
-  .account-button { gap: 4px; padding-inline: 6px; font-size: 9px; }
   .google-mark { width: 17px; height: 17px; font-size: 12px; }
 }
 
 .profile-heading-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-.profile-account-slot:empty { display: none; }
 @media (max-width: 700px) {
   .profile-heading { flex-wrap: wrap; align-items: flex-start; }
   .profile-heading-actions { margin-left: auto; }
-  .profile-account-slot .account-button { justify-self: auto; }
 }
 
 
@@ -1666,7 +1644,6 @@ body.modal-open { overflow: hidden; }
   }
   .profile-panel-dialog .profile-heading { gap: 10px; padding-right: 42px; }
   .profile-panel-dialog .profile-heading-actions { max-width: 100%; }
-  .profile-panel-dialog .profile-account-slot .account-button { max-width: 100%; }
   .retrospective-dialog {
     width: min(100%, 560px);
     max-height: min(91vh, 920px);
@@ -2290,7 +2267,6 @@ button.retrospective-page-indicator:hover { border-color: rgba(255, 154, 230, .6
   .sidebar-layout-page .page-menu-toggle,
   .sidebar-layout-page .page-sidebar-close,
   .sidebar-layout-page .page-sidebar-backdrop { display: none; }
-  .sidebar-layout-page .page-topbar .account-button,
   .sidebar-layout-page .page-topbar .vip-header-link { grid-column: 2; justify-self: end; }
   .sidebar-layout-page .page-sidebar-nav {
     position: fixed;
@@ -2704,7 +2680,6 @@ body.vip-page .top-nav.page-sidebar-nav .vip-nav-link.active {
     margin-inline: calc((100vw - 100%) / -2);
     padding-inline: calc((100vw - 100%) / 2);
   }
-  .sidebar-layout-page .page-topbar .account-button,
   .sidebar-layout-page .page-topbar .vip-header-link {
     grid-column: auto;
     justify-self: end;
@@ -3132,3 +3107,29 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
   .surprise-button{transition:none}
   .pinned-track-vinyl{animation:none}
 }
+
+/* Conta só no perfil: topo sem botão Entrar/Sair (player e início).
+   VIP e rádio mantêm o terceiro item do topo (link do VIP / timer). */
+body.player-page .topbar,
+body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+.profile-login.is-signed-in {
+  border-color: rgba(244, 142, 255, .4);
+  background: rgba(64, 47, 104, .55);
+  color: #e7dcff;
+}
+.profile-login { min-height: 44px; }
+.profile-login:disabled { opacity: .6; cursor: wait; }
+/* Seletor com 30 maguinhos: grade rolável, alvo tocável e selecionado visível. */
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 9px;
+  max-height: 244px;
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.avatar-choice { width: 100%; height: auto; aspect-ratio: 1; min-height: 52px; }
+.avatar-choice:focus-visible { outline: 2px solid #ffb37a; outline-offset: 2px; }

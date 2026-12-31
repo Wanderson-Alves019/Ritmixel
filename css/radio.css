@@ -47,7 +47,6 @@ body.radio-page .radio-topbar {
 .radio-fav-button:focus-visible,
 .radio-official-link:focus-visible,
 .radio-control:focus-visible,
-.radio-auth-button:focus-visible,
 .radio-legal-button:focus-visible,
 .radio-dialog button:focus-visible {
   outline: 2px solid var(--radio-amber);
@@ -153,7 +152,6 @@ body.radio-page .radio-topbar {
   background: rgba(21, 26, 48, .75);
 }
 .radio-sync-status { flex: 1 1 260px; margin: 0; color: var(--radio-muted); font-size: 13px; line-height: 1.45; }
-.radio-auth-button { min-height: 44px; flex: 0 0 auto; }
 
 .radio-tabs {
   display: flex;
@@ -877,3 +875,12 @@ body.radio-page .radio-topbar {
   line-height: 1.5;
 }
 .radio-profile-invisible[hidden] { display: none; }
+
+/* Sair também mora no perfil flutuante da rádio. */
+.radio-profile-login.is-signed-in {
+  border-color: rgba(222, 111, 255, .45);
+  background: rgba(64, 47, 104, .55);
+  color: #e7dcff;
+}
+.radio-profile-login.is-signed-in .google-mark { display: none; }
+.radio-profile-login:disabled { opacity: .6; cursor: wait; }

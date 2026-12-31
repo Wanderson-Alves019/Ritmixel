@@ -1,6 +1,6 @@
 // Verificações leves, sem dependências: node tests/run-checks.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { canAddQueueEntry, canAddDuplicateLink, sanitizeRestoredQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from '../js/queue-policy.js';
 import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-policy.js';
 import { parseYouTubeLink, isUnavailableErrorCode, YOUTUBE_API_RETRY_POLICY, youtubeApiRetryDelayMs } from '../js/youtube-player.js';
@@ -551,6 +551,67 @@ check('erro de rede não cria perfil novo', () => {
   assert.equal(firebaseSource.includes('getDocFromServer(authIndexDoc(user.uid))'), true);
   assert.equal(firebaseSource.includes('profileLoadPromises'), true);
   assert.equal(firebaseSource.includes("await setDoc(indexRef"), false);
+});
+
+
+check('maguinhos: 30 avatares por famílias de cor, ids únicos e arquivos locais', () => {
+  const firebaseSource = readFileSync(new URL('../js/firebase.js', import.meta.url), 'utf8');
+  const block = firebaseSource.match(/export const AVATARS = \[([\s\S]*?)\n\];/)[1];
+  const entries = [...block.matchAll(/\{ id: '([^']+)', name: '([^']+)', url: (?:'([^']+)'|DEFAULT_AVATAR) \}/g)]
+    .map((m) => ({ id: m[1], name: m[2], url: m[3] || './assets/avatars/maguinho_roxo.png' }));
+  assert.equal(entries.length, 30);
+  assert.equal(new Set(entries.map((e) => e.id)).size, 30);
+  assert.equal(new Set(entries.map((e) => e.url)).size, 30);
+  // Ordem por famílias de cor semelhantes (degradê).
+  assert.deepEqual(entries.map((e) => e.id), [
+    'vermelho', 'coral', 'terracota', 'salmao', 'marrom', 'caramelo',
+    'laranja', 'pessego', 'amarelo', 'amarelo-claro', 'oliva', 'verdelimao',
+    'verde', 'verde-escuro', 'menta', 'ciano', 'celeste', 'azul',
+    'azulmarinho', 'anil', 'lavanda', 'roxo', 'fucsia', 'rosa',
+    'rosa-claro', 'vinho', 'bege', 'branco', 'cinza', 'preto',
+  ]);
+  // Quem já tinha avatar continua com o mesmo id/url; padrão continua roxo.
+  const byId = Object.fromEntries(entries.map((e) => [e.id, e.url]));
+  assert.equal(byId.amarelo, './assets/avatars/maguinho_amarelo_dourado.png');
+  assert.equal(byId.roxo, './assets/avatars/maguinho_roxo.png');
+  assert.equal(byId.azulmarinho, './assets/avatars/maguinho_azul_marinho.png');
+  for (const entry of entries) {
+    const file = new URL(`../${entry.url.replace('./', '')}`, import.meta.url);
+    assert.equal(existsSync(file), true, `avatar sem arquivo: ${entry.url}`);
+    assert.ok(entry.url.length <= 500, 'photoURL curta para as regras');
+    if (entry.url.endsWith('.svg')) {
+      const svg = readFileSync(file, 'utf8');
+      assert.equal(svg.startsWith('<svg'), true);
+      assert.ok(statSync(file).size < 40000, `SVG pesado: ${entry.url}`);
+    }
+  }
+});
+
+check('conta só no perfil: sem botão Entrar/Sair no topo', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const player = read('../player.html');
+  const home = read('../index.html');
+  const radio = read('../radio.html');
+  for (const page of [player, home, radio]) {
+    assert.equal(page.includes('id="auth-action"'), false);
+    assert.equal(page.includes('id="home-auth-action"'), false);
+    assert.equal(page.includes('id="radio-auth-button"'), false);
+  }
+  // Entrar/sair continua no Perfil do player e no perfil flutuante da rádio,
+  // além dos avisos que já pediam login (fila, amigos e Sala DJ).
+  assert.equal(player.includes('id="profile-login"'), true);
+  assert.equal(player.includes('id="queue-login-action"'), true);
+  assert.equal(player.includes('id="friends-login-action"'), true);
+  assert.equal(player.includes('id="dj-login-action"'), true);
+  assert.equal(radio.includes('id="radio-profile-login"'), true);
+  const app = read('../js/app.js');
+  assert.equal(app.includes("elements.profileLogin.textContent = 'Sair da conta'"), true);
+  assert.equal(app.includes('authAction'), false);
+  const radioJs = read('../js/radio.js');
+  assert.equal(radioJs.includes("'Sair da conta'"), true);
+  assert.equal(radioJs.includes('authButton'), false);
+  const homeJs = read('../js/home.js');
+  assert.equal(homeJs.includes('signInWithGoogle'), false);
 });
 
 console.log(`\n${passed} verificações passaram.`);

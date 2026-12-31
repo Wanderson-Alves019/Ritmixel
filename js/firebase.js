@@ -74,25 +74,40 @@ const NOTIFICATIONS = 'notifications';
 
 
 export const DEFAULT_AVATAR = './assets/avatars/maguinho_roxo.png';
+// Maguinhos organizados por famílias de cor semelhantes (degradê):
+// vermelhos/terrosos, laranjas, amarelos, verdes, azuis, roxos, rosas e neutros.
+// IDs e URLs antigos intactos; os novos são SVG de texto com WebP embutido.
 export const AVATARS = [
- { id: 'vermelho', url: './assets/avatars/maguinho_vermelho.png' },
-  { id: 'vinho', url: './assets/avatars/maguinho_vinho.png' },
-  { id: 'rosa', url: './assets/avatars/maguinho_rosa.png' },
-  { id: 'roxo', url: DEFAULT_AVATAR },
-  { id: 'lavanda', url: './assets/avatars/maguinho_lavanda.png' },
-  { id: 'azulmarinho', url: './assets/avatars/maguinho_azul_marinho.png' },
-  { id: 'azul', url: './assets/avatars/maguinho_azul.png' },
-  { id: 'ciano', url: './assets/avatars/maguinho_ciano.png' },
-  { id: 'menta', url: './assets/avatars/maguinho_menta.png' },
-  { id: 'verde', url: './assets/avatars/maguinho_verde.png' },
-  { id: 'verdelimao', url: './assets/avatars/maguinho_verde_limao.png' },
-  { id: 'amarelo', url: './assets/avatars/maguinho_amarelo_dourado.png' },
-  { id: 'laranja', url: './assets/avatars/maguinho_laranja.png' },
-  { id: 'salmao', url: './assets/avatars/maguinho_salmao.png' },
-  { id: 'marrom', url: './assets/avatars/maguinho_marrom.png' },
-  { id: 'branco', url: './assets/avatars/maguinho_branco.png' },
-  { id: 'cinza', url: './assets/avatars/maguinho_cinza.png' },
-  { id: 'preto', url: "./assets/avatars/maguinho_preto.png"}
+  { id: 'vermelho', name: 'Vermelho', url: './assets/avatars/maguinho_vermelho.png' },
+  { id: 'coral', name: 'Coral', url: './assets/avatars/maguinho_coral.svg' },
+  { id: 'terracota', name: 'Terracota', url: './assets/avatars/maguinho_terracota.svg' },
+  { id: 'salmao', name: 'Salmão', url: './assets/avatars/maguinho_salmao.png' },
+  { id: 'marrom', name: 'Marrom', url: './assets/avatars/maguinho_marrom.png' },
+  { id: 'caramelo', name: 'Caramelo', url: './assets/avatars/maguinho_caramelo.svg' },
+  { id: 'laranja', name: 'Laranja', url: './assets/avatars/maguinho_laranja.png' },
+  { id: 'pessego', name: 'Pêssego', url: './assets/avatars/maguinho_pessego.svg' },
+  { id: 'amarelo', name: 'Amarelo dourado', url: './assets/avatars/maguinho_amarelo_dourado.png' },
+  { id: 'amarelo-claro', name: 'Amarelo claro', url: './assets/avatars/maguinho_amarelo_claro.svg' },
+  { id: 'oliva', name: 'Oliva', url: './assets/avatars/maguinho_oliva.svg' },
+  { id: 'verdelimao', name: 'Verde-limão', url: './assets/avatars/maguinho_verde_limao.png' },
+  { id: 'verde', name: 'Verde', url: './assets/avatars/maguinho_verde.png' },
+  { id: 'verde-escuro', name: 'Verde escuro', url: './assets/avatars/maguinho_verde_escuro.svg' },
+  { id: 'menta', name: 'Menta', url: './assets/avatars/maguinho_menta.png' },
+  { id: 'ciano', name: 'Ciano', url: './assets/avatars/maguinho_ciano.png' },
+  { id: 'celeste', name: 'Celeste', url: './assets/avatars/maguinho_celeste.svg' },
+  { id: 'azul', name: 'Azul', url: './assets/avatars/maguinho_azul.png' },
+  { id: 'azulmarinho', name: 'Azul-marinho', url: './assets/avatars/maguinho_azul_marinho.png' },
+  { id: 'anil', name: 'Anil', url: './assets/avatars/maguinho_anil.svg' },
+  { id: 'lavanda', name: 'Lavanda', url: './assets/avatars/maguinho_lavanda.png' },
+  { id: 'roxo', name: 'Roxo', url: DEFAULT_AVATAR },
+  { id: 'fucsia', name: 'Fúcsia', url: './assets/avatars/maguinho_fucsia.svg' },
+  { id: 'rosa', name: 'Rosa', url: './assets/avatars/maguinho_rosa.png' },
+  { id: 'rosa-claro', name: 'Rosa claro', url: './assets/avatars/maguinho_rosa_claro.svg' },
+  { id: 'vinho', name: 'Vinho', url: './assets/avatars/maguinho_vinho.png' },
+  { id: 'bege', name: 'Bege', url: './assets/avatars/maguinho_bege.svg' },
+  { id: 'branco', name: 'Branco', url: './assets/avatars/maguinho_branco.png' },
+  { id: 'cinza', name: 'Cinza', url: './assets/avatars/maguinho_cinza.png' },
+  { id: 'preto', name: 'Preto', url: './assets/avatars/maguinho_preto.png' },
 ];
 
 export function getCurrentUser() { return auth.currentUser; }

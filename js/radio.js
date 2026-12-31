@@ -134,8 +134,6 @@ const timerLabel = $('#radio-timer-label');
 const timerDialog = $('#radio-timer-dialog');
 const legalDialog = $('#radio-legal-dialog');
 const syncStatusEl = $('#radio-sync-status');
-const authButton = $('#radio-auth-button');
-const authLabel = $('#radio-auth-label');
 const toastEl = $('#radio-toast');
 const favoritesTabEl = $('#radio-favorites-tab');
 const profileButton = $('#radio-profile-button');
@@ -151,6 +149,7 @@ const profileNowSubEl = $('#radio-profile-now-sub');
 const profileNoteEl = $('#radio-profile-note');
 const profileInvisibleEl = $('#radio-profile-invisible');
 const profileLoginButton = $('#radio-profile-login');
+const profileLoginLabel = $('#radio-profile-login-label');
 
 let stations = assignRadioStationColors(BASE_STATIONS);
 let prefs = loadLocalRadioPrefs();
@@ -305,7 +304,11 @@ function renderProfilePanel() {
     : signedInProfile
       ? 'É assim que sua rádio aparece no seu perfil, para você e seus amigos.'
       : 'Entre com Google para favoritar emissoras, sincronizar preferências e mostrar a rádio no seu perfil.';
-  profileLoginButton.hidden = Boolean(signedInProfile);
+  // Entrar/sair mora no perfil flutuante; sem botão de conta fora dele.
+  profileLoginButton.hidden = false;
+  profileLoginButton.classList.toggle('is-signed-in', Boolean(signedInProfile));
+  if (profileLoginLabel) profileLoginLabel.textContent = signedInProfile ? 'Sair da conta' : 'Entrar com Google';
+  profileLoginButton.setAttribute('aria-label', signedInProfile ? `Sair da conta de ${signedInProfile.displayName}` : 'Entrar com Google');
 }
 
 // Favoritar é só logado: sem conta confirmada, a aba Favoritas some e o
@@ -758,9 +761,7 @@ function syncFavoritesVisibility() {
 function setVisitorUi(message) {
   signedInProfile = null;
   syncStatusEl.textContent = message
-    || 'Você está como visitante: suas preferências ficam neste aparelho. Entre com Google para favoritar emissoras e sincronizar.';
-  authLabel.textContent = 'Entrar com Google';
-  authButton.classList.remove('is-signed-in');
+    || 'Você está como visitante: suas preferências ficam neste aparelho. Entre com Google pelo botão Perfil para favoritar emissoras e sincronizar.';
   syncFavoritesVisibility();
   renderProfilePanel();
   renderList();
@@ -773,8 +774,6 @@ async function ensureAccount() {
       signedInProfile = profile;
       prefs = sanitizeRadioPrefs(merged);
       syncStatusEl.textContent = `Conectado como ${profile.displayName}: favoritos, recentes e preferências sincronizam com a sua conta.`;
-      authLabel.textContent = 'Sair';
-      authButton.classList.add('is-signed-in');
       syncFavoritesVisibility();
       applyPrefsToUi();
       publishRadioListening();
@@ -802,7 +801,6 @@ async function ensureAccount() {
 }
 
 async function handleAuthClick() {
-  authButton.disabled = true;
   profileLoginButton.disabled = true;
   try {
     const connected = await ensureAccount();
@@ -818,11 +816,9 @@ async function handleAuthClick() {
       showToast('Não foi possível entrar agora. Você pode continuar como visitante, com tudo salvo neste aparelho.', true);
     }
   } finally {
-    authButton.disabled = false;
     profileLoginButton.disabled = false;
   }
 }
-authButton.addEventListener('click', handleAuthClick);
 profileLoginButton.addEventListener('click', handleAuthClick);
 
 // Sair da página não deixa "ouvindo agora" fantasma no perfil.

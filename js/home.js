@@ -1,10 +1,7 @@
-import { getCurrentUser, loadOrCreateProfile, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, DEFAULT_AVATAR } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js';
 import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js';
-import { requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 
 const $ = (selector) => document.querySelector(selector);
-const authButton = $('#home-auth-action');
-const authLabel = $('#home-auth-label');
 const eyebrow = $('#home-eyebrow');
 const title = $('#home-title');
 const description = $('#home-description');
@@ -44,9 +41,7 @@ function showMessage(message, isError = false) {
 function renderHome(user, profile = null) {
   const loggedIn = Boolean(user);
   welcome.hidden = !loggedIn;
-  authButton.classList.toggle('is-signed-in', loggedIn);
-  authButton.setAttribute('aria-label', loggedIn ? `Sair da conta de ${profile?.displayName || user.displayName || 'usuário'}` : 'Entrar com Google');
-  authLabel.textContent = loggedIn ? 'Sair' : 'Entrar com Google';
+  // Sem botão de conta no topo: entrar/sair fica no Perfil do player.
 
   if (!loggedIn) {
     eyebrow.textContent = 'SUA PRÓXIMA DESCOBERTA COMEÇA AQUI';
@@ -112,41 +107,6 @@ async function refreshHome(user) {
   }
 }
 
-authButton.addEventListener('click', () => {
-  if (getCurrentUser()) {
-    authButton.disabled = true;
-    showAccountTransition('exit');
-    void (async () => {
-      try {
-      await signOutGoogle();
-      showMessage('Você saiu da sua conta Google.');
-      } catch {
-        showMessage('Não foi possível atualizar sua conta agora.', true);
-      } finally {
-        hideAccountTransition();
-        authButton.disabled = false;
-      }
-    })();
-    return;
-  }
-
-  requestRitmixelConsent(() => {
-    authButton.disabled = true;
-    showAccountTransition('enter');
-    void (async () => {
-      try {
-      await signInWithGoogle();
-        try { await saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION); }
-        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showMessage('Você entrou, mas não foi possível salvar o registro do aceite agora. Tente novamente.', true); }
-      } catch (error) {
-        showMessage(error.message || 'Não foi possível atualizar sua conta agora.', true);
-      } finally {
-        hideAccountTransition();
-        authButton.disabled = false;
-      }
-    })();
-  });
-});
 
 avatar.addEventListener('error', () => { avatar.src = DEFAULT_AVATAR; });
 void startArtistRotation();
