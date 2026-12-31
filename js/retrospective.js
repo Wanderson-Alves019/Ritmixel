@@ -66,17 +66,32 @@ let previewPaused = false;
 let gifGenerating = false;
 let gifCancelRequested = false;
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const mobileNavQuery = window.matchMedia('(max-width: 700px)');
 // Cache dos textos acessíveis: aria-live só é tocado quando o estágio muda.
 const accessibleTextCache = new Map();
+let lastIndicatorValue = '';
+// No mobile os botões da retrospectiva são menores: o rótulo visível encurta
+// ("2 de 3"), mas o aria-label mantém o texto completo.
+function shortIndicatorLabel(value) {
+  if (!mobileNavQuery.matches) return value;
+  const page = /^Página (\d+) de (\d+)$/.exec(value);
+  if (page) return `${page[1]} de ${page[2]}`;
+  if (value.startsWith('Abertura')) return 'Abertura';
+  if (value.startsWith('Encerramento')) return 'Encerramento';
+  if (value === 'Sem dados ainda') return 'Sem dados';
+  if (value === 'Não foi possível carregar') return 'Erro ao carregar';
+  return value;
+}
 function setAccessibleText(element, key, value) {
   if (!element || accessibleTextCache.get(key) === value) return;
   accessibleTextCache.set(key, value);
   if (key === 'canvas-label') element.setAttribute('aria-label', value);
-  else {
+  else if (element === pageIndicator) {
+    lastIndicatorValue = value;
+    element.textContent = shortIndicatorLabel(value);
+    element.setAttribute('aria-label', `${value}. Pausar ou retomar o avanço automático das páginas da retrospectiva`);
+  } else {
     element.textContent = value;
-    if (element === pageIndicator) {
-      element.setAttribute('aria-label', `${value}. Pausar ou retomar o avanço automático das páginas da retrospectiva`);
-    }
   }
 }
 
@@ -224,9 +239,14 @@ function syncPauseToggle() {
   if (pauseToggle) {
     pauseToggle.disabled = retrospectiveState !== 'ready' || reduced;
     pauseToggle.setAttribute('aria-pressed', String(paused));
-    pauseToggle.textContent = reduced
+    pauseToggle.textContent = mobileNavQuery.matches
+      ? (reduced ? 'Desativado' : previewPaused ? 'Retomar' : 'Pausar')
+      : reduced
+        ? 'Avanço automático desativado'
+        : previewPaused ? 'Retomar avanço automático' : 'Pausar avanço automático';
+    pauseToggle.setAttribute('aria-label', reduced
       ? 'Avanço automático desativado'
-      : previewPaused ? 'Retomar avanço automático' : 'Pausar avanço automático';
+      : previewPaused ? 'Retomar avanço automático' : 'Pausar avanço automático');
     pauseToggle.title = reduced
       ? 'Desativado porque seu sistema prefere menos movimento.'
       : 'Pausa ou retoma a troca automática de páginas da retrospectiva.';
@@ -258,6 +278,12 @@ function ensurePauseToggle() {
   }
   syncPauseToggle();
 }
+// Ao cruzar o breakpoint, reaplica os rótulos curtos/completos dos botões.
+mobileNavQuery.addEventListener?.('change', () => {
+  accessibleTextCache.delete('indicator');
+  if (lastIndicatorValue) setAccessibleText(pageIndicator, 'indicator', lastIndicatorValue);
+  syncPauseToggle();
+});
 function drawStageOpaque(stage) {
   if (!canvas || !ctx) return;
   visibleStage = stage;

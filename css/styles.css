@@ -2693,3 +2693,38 @@ body.sidebar-layout-page .page-sidebar-close { display: grid; }
 body.sidebar-layout-page .mobile-sidebar-backdrop.page-sidebar-backdrop { display: block; }
 body.sidebar-layout-page .mobile-sidebar-backdrop.page-sidebar-backdrop[hidden] { display: none; }
 body.sidebar-layout-page .page-topbar-brand { display: inline-flex; }
+
+/* Retrospectiva: 4 botões de navegação cabendo na tela (o JS injeta o
+   pausar/retomar entre o indicador e o Próxima). Grade que encolhe com
+   minmax(0, 1fr) em vez de larguras mínimas que estouravam o modal. */
+.retrospective-page-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 560px);
+  gap: 8px;
+}
+.retrospective-page-nav > button {
+  min-width: 0;
+  width: 100%;
+}
+.retrospective-page-button { min-width: 0; }
+button.retrospective-page-indicator { min-width: 0; }
+@media (max-width: 700px) {
+  .retrospective-page-nav { width: 100%; gap: 6px; margin: -2px auto 12px; }
+  .retrospective-page-button,
+  button.retrospective-page-indicator {
+    min-height: 44px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    font-size: 11px;
+    line-height: 1.15;
+    gap: 4px;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .retrospective-download { min-height: 44px; padding-inline: 12px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .retrospective-page-button,
+  button.retrospective-page-indicator { font-size: 10.5px; padding-inline: 2px; }
+}
