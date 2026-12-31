@@ -18,13 +18,15 @@
 3. **Música favorita fixada no perfil**: em Meu perfil dá para fixar a música
    atual, escolher dos Favoritos ou colar um link do YouTube, trocar e
    remover. O perfil público mostra capa, título e artista com botão "+ Fila".
-4. **Resumo da semana** em Meu perfil (semana de segunda a domingo): minutos
+4. **Resumo da semana** na aba lateral "Minha semana" (semana de segunda a
+   domingo): minutos
    ouvidos, reproduções, dias ativos, sequência atual, artista em destaque,
    música da semana e comparação de minutos com a semana passada.
 5. **Surpreenda-me**: botão na fila que mistura favoritos, playlists, o que
    você mais ouviu, top dos amigos, Top 10 e fitas cassetes (com o gênero
    favorito na explicação), sem repetir o que já está na fila e respeitando o
-   limite de 3 do visitante. Mostra de onde veio a seleção e tem "Desfazer".
+   limite de 3 do visitante. Não mostra texto explicando as fontes; só o
+   aviso curto de quantas músicas entraram, com "Desfazer".
    Como ouvinte na Sala DJ ele não mexe na fila compartilhada.
 6. **Rádio na retrospectiva**: ouvindo rádio logado, o tempo por emissora é
    registrado de forma agregada e privada (total do ano + por emissora, sem
@@ -42,7 +44,8 @@
    100/500 reproduções, 10h de escuta, 7/30 dias de sequência, primeira Sala
    DJ, 5 amigos, primeira rádio favorita, gênero definido, música fixada e
    50 vídeos diferentes), com ícones SVG próprios, progresso nas bloqueadas
-   ("faltam X") em Meu perfil e selos desbloqueados no perfil público.
+   ("faltam X") na aba lateral "Minha semana", junto do resumo da semana, e
+   selos desbloqueados no perfil público.
 
 ## O que passa a ser gravado (usuário logado)
 
@@ -63,7 +66,7 @@
 - Testar `firestore.rules` no emulador e publicar no Firebase: sem isso, os
   campos/estatísticas novos acima não gravam em produção (o app não quebra,
   só não salva). Publicar no GitHub **não** publica as regras.
-- Testar logado: fixar música, resumo da semana, conquistas, top dos amigos.
+- Testar logado: fixar música, aba Minha semana (resumo e conquistas), top dos amigos.
 - Testar a Sala DJ com duas contas: sugerir, "+ Fila", "Ignorar", retirar,
   limite de 5 e o DJ sem formulário de sugestão.
 - Ouvir rádio logado por alguns minutos e abrir a retrospectiva para ver a

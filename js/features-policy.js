@@ -278,13 +278,6 @@ export function selectSurpriseTracks({ pools = [], queue = [], limit = 8, random
   return { tracks: selected, sources: usedLabels };
 }
 
-export function surpriseExplanation(sources = []) {
-  const labels = [...new Set((Array.isArray(sources) ? sources : []).filter(Boolean))];
-  if (!labels.length) return '';
-  if (labels.length === 1) return `Misturei ${labels[0]} para você.`;
-  const last = labels.pop();
-  return `Misturei ${labels.join(', ')} e ${last} para você.`;
-}
 
 // ---------- Estatísticas de rádio ----------
 export function sanitizeRadioStats(value) {

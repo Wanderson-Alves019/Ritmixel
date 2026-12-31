@@ -13,7 +13,7 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, djCurrentQueueItemKey, djQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions } from './dj-room-policy.js';
-import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, surpriseExplanation, weekKeyFor } from './features-policy.js';
+import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
@@ -200,6 +200,9 @@ const elements = {
   warpedVinylCount: $('#warped-vinyl-count'),
   warpedVinylModal: $('#warped-vinyl-modal'),
   warpedVinylClose: $('#warped-vinyl-close'),
+  weekNav: $('#week-nav'),
+  weekModal: $('#week-modal'),
+  weekClose: $('#week-close'),
   blockedUsersList: $('#blocked-users-list'),
   blockedUsersStatus: $('#blocked-users-status'),
   blockUserModal: $('#block-user-modal'),
@@ -1571,6 +1574,8 @@ function renderProfile() {
   elements.invisibleModeNotice.hidden = !profileLoaded || !invisible;
   elements.warpedVinylNav.hidden = !isLoggedIn;
   elements.warpedVinylNav.setAttribute('aria-disabled', String(!profileLoaded));
+  elements.weekNav.hidden = !isLoggedIn;
+  elements.weekNav.setAttribute('aria-disabled', String(!profileLoaded));
   if (profileLoaded) void refreshBlockedProfiles();
   else renderBlockedUsers();
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
@@ -3366,8 +3371,27 @@ function openWarpedVinylModal() {
 function closeWarpedVinylModal() {
   elements.warpedVinylModal.hidden = true;
   elements.warpedVinylNav.setAttribute('aria-expanded', 'false');
+  elements.weekModal.hidden = true;
+  elements.weekNav.setAttribute('aria-expanded', 'false');
   syncModalOpenState();
   restoreNavigationFocus(elements.warpedVinylNav);
+}
+
+function openWeekModal() {
+  if (!signedInUser || !profile) return;
+  void refreshWeeklySummary();
+  void refreshAchievements();
+  elements.weekModal.hidden = false;
+  elements.weekNav.setAttribute('aria-expanded', 'true');
+  syncModalOpenState();
+  elements.weekClose.focus();
+}
+
+function closeWeekModal() {
+  elements.weekModal.hidden = true;
+  elements.weekNav.setAttribute('aria-expanded', 'false');
+  syncModalOpenState();
+  restoreNavigationFocus(elements.weekNav);
 }
 
 let modalBodyScrollY = 0;
@@ -3399,8 +3423,6 @@ function syncModalOpenState() {
 }
 
 function openProfilePanel() {
-  void refreshWeeklySummary();
-  void refreshAchievements();
   renderPinnedTrack();
   elements.profilePanelModal.hidden = false;
   elements.profileNav.setAttribute('aria-expanded', 'true');
@@ -3585,7 +3607,7 @@ elements.mobileSidebarBackdrop.addEventListener('click', () => setMobileMenuOpen
 elements.topNav.addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
   if (!link) return;
-  const opensDialog = link.matches('.profile-nav, .playlists-nav, .notifications-nav, .friends-nav, .warped-vinyl-nav, .global-ranking-nav, .dj-nav');
+  const opensDialog = link.matches('.profile-nav, .week-nav, .playlists-nav, .notifications-nav, .friends-nav, .warped-vinyl-nav, .global-ranking-nav, .dj-nav');
   setMobileMenuOpen(false, !opensDialog);
 });
 elements.topNav.addEventListener('keydown', (event) => {
@@ -3648,6 +3670,14 @@ elements.warpedVinylNav.addEventListener('click', (event) => {
 elements.warpedVinylClose.addEventListener('click', closeWarpedVinylModal);
 elements.warpedVinylModal.addEventListener('click', (event) => {
   if (event.target === elements.warpedVinylModal) closeWarpedVinylModal();
+});
+elements.weekNav.addEventListener('click', (event) => {
+  event.preventDefault();
+  openWeekModal();
+});
+elements.weekClose.addEventListener('click', closeWeekModal);
+elements.weekModal.addEventListener('click', (event) => {
+  if (event.target === elements.weekModal) closeWeekModal();
 });
 elements.profilePanelClose.addEventListener('click', closeProfilePanel);
 elements.profilePanelModal.addEventListener('click', (event) => {
@@ -3769,6 +3799,7 @@ document.addEventListener('keydown', (event) => {
   else if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !elements.weekModal.hidden) closeWeekModal();
   if (event.key === 'Escape' && !elements.profilePanelModal.hidden) closeProfilePanel();
   if (event.key === 'Escape' && !elements.playlistModal.hidden) closePlaylistManager();
   if (event.key === 'Escape' && !elements.retrospectiveModal.hidden) closeRetrospectiveModal();
@@ -4250,7 +4281,7 @@ async function surpriseMe() {
     return;
   }
   elements.surpriseButton.disabled = true;
-  elements.surpriseButton.textContent = 'Misturando…';
+  elements.surpriseButton.textContent = 'Preparando…';
   try {
     if (!Object.keys(cassetteCatalog).length && !cassetteCatalogLoading) {
       try { cassetteCatalog = await loadCassetteCatalog(); } catch { /* fitas são uma fonte entre outras */ }
@@ -4278,7 +4309,7 @@ async function surpriseMe() {
         } : null;
       }).filter(Boolean));
     const genre = profile?.favoriteGenre || '';
-    const { tracks, sources } = selectSurpriseTracks({
+    const { tracks } = selectSurpriseTracks({
       pools: [
         { label: 'seus favoritos', tracks: favorites },
         { label: 'o que você mais ouviu', tracks: historyTracks },
@@ -4314,9 +4345,8 @@ async function surpriseMe() {
     renderQueue();
     added.forEach((entry) => void enrichQueueVideo(entry));
     void syncDjQueueIfHost();
-    const explanation = surpriseExplanation(sources);
     elements.surpriseNote.hidden = false;
-    elements.surpriseNoteText.textContent = `${explanation} ${added.length} ${added.length === 1 ? 'música entrou' : 'músicas entraram'} na sua fila.`;
+    elements.surpriseNoteText.textContent = `${added.length} ${added.length === 1 ? 'música entrou' : 'músicas entraram'} na sua fila.`;
     announce(elements.surpriseNoteText.textContent);
     if (!currentQueueId) void playQueueEntry(added[0].queueId);
   } catch (error) {
@@ -4345,7 +4375,7 @@ elements.surpriseUndo?.addEventListener('click', () => {
   showToast('Fila surpresa desfeita.');
 });
 
-// --- Música fixada, semana e conquistas no Meu perfil ---
+// --- Música fixada no Meu perfil; semana e conquistas na aba Minha semana ---
 function renderPinnedTrack() {
   if (!elements.pinnedTrackSection) return;
   const loaded = Boolean(signedInUser && profile);

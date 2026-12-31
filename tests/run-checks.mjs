@@ -9,7 +9,7 @@ import { splitListeningInterval, buildAnnualListeningComparison } from '../js/li
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening, isInvisibleMode, shouldPublishCurrentListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
-import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, surpriseExplanation, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
+import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
 
@@ -432,7 +432,7 @@ check('semana: segunda-feira, resumo e sequência', () => {
   ], new Date(2026, 11, 31)), 2);
 });
 
-check('surpreenda-me: sem duplicar fila, respeita limite e explica fontes', () => {
+check('surpreenda-me: sem duplicar fila e respeita limite', () => {
   const track = (n) => ({ videoId: `video${n}xxxxx`.slice(0, 11), title: `T${n}`, artist: 'A' });
   const { tracks, sources } = selectSurpriseTracks({
     pools: [
@@ -447,7 +447,6 @@ check('surpreenda-me: sem duplicar fila, respeita limite e explica fontes', () =
   assert.ok(!tracks.some((item) => item.videoId === track(1).videoId));
   assert.equal(new Set(tracks.map((item) => item.videoId)).size, 3);
   assert.ok(sources.length >= 1);
-  assert.match(surpriseExplanation(['seus favoritos', 'o Top 10']), /Misturei seus favoritos e o Top 10/);
   assert.equal(selectSurpriseTracks({ pools: [{ label: 'x', tracks: [track(9)] }], queue: [], limit: 0 }).tracks.length, 0);
 });
 

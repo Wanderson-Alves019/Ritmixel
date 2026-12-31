@@ -2863,7 +2863,8 @@ button.retrospective-page-indicator { min-width: 0; }
 
 /* Vinil empenado: item da barra lateral (gaveta) com os usuários
    bloqueados, no mesmo padrão dos outros itens de navegação. */
-body.player-page .top-nav.player-sidebar-nav .warped-vinyl-nav[hidden] { display: none; }
+body.player-page .top-nav.player-sidebar-nav .warped-vinyl-nav[hidden],
+body.player-page .top-nav.player-sidebar-nav .week-nav[hidden] { display: none; }
 body.player-page .top-nav.player-sidebar-nav .warped-vinyl-nav[aria-disabled="true"] { opacity: .55; }
 .warped-vinyl-disc {
   display: block;
@@ -3007,7 +3008,12 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
   .shortcuts-list span{color:#e9def7}
 }
 
-/* Perfil: música fixada, semana e conquistas */
+/* Minha semana: resumo e conquistas em painel próprio */
+.week-dialog{width:min(100%,640px)}
+.week-dialog .weekly-summary-section{margin-top:6px}
+.week-dialog .achievements-section{margin-top:16px}
+
+/* Perfil: música fixada; semana e conquistas na aba Minha semana */
 .profile-section-heading h3{margin:0 0 4px}
 .profile-section-heading p{margin:0;color:#c9bdd8}
 .pinned-track-section,.weekly-summary-section,.achievements-section{margin-top:20px;padding:18px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(255,255,255,.04)}
