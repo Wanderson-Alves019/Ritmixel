@@ -39,9 +39,9 @@ import {
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
 } from './playlist-policy.js';
-import { serializeCurrentListening } from './current-listening.js';
+import { serializeCurrentListening, isInvisibleMode } from './current-listening.js';
 import { isFavoriteGenre } from './favorite-genres.js';
-import { acceptsFriendRequests, canSendFriendRequest, removeFriendId } from './friendship-policy.js';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -124,6 +124,9 @@ function serializeProfile(data, user, ritmixelId) {
     updatedAt: data.updatedAt || null,
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
     acceptFriendRequests: acceptsFriendRequests(data),
+    blockedUsers: sanitizeRitmixelIdList(data.blockedUsers, MAX_BLOCKED_USERS),
+    favoriteFriendIds: sanitizeRitmixelIdList(data.favoriteFriendIds, MAX_FAVORITE_FRIENDS),
+    invisibleMode: isInvisibleMode(data),
     currentListening: serializeCurrentListening(data.currentListening),
   };
 }
@@ -153,6 +156,9 @@ function profileDocument(data, ritmixelId, user) {
     updatedAt: serverTimestamp(),
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
     acceptFriendRequests: acceptsFriendRequests(data),
+    blockedUsers: sanitizeRitmixelIdList(data.blockedUsers, MAX_BLOCKED_USERS),
+    favoriteFriendIds: sanitizeRitmixelIdList(data.favoriteFriendIds, MAX_FAVORITE_FRIENDS),
+    invisibleMode: isInvisibleMode(data),
   };
 }
 
@@ -259,8 +265,14 @@ export async function clearDjRoomReference() {
 
 export async function updateCurrentListening(currentListening) {
   const user = getCurrentUser();
-  if (!user) return;
+  if (!user) return false;
   const ritmixelId = await getMyRitmixelId(user);
+  if (currentListening) {
+    // Modo invisível: nunca publica o "Ouvindo agora" (música ou rádio).
+    // A leitura antes da gravação cobre o interruptor mexido em outra aba.
+    const ownSnapshot = await getDoc(userDoc(ritmixelId));
+    if (ownSnapshot.exists() && isInvisibleMode(ownSnapshot.data())) return false;
+  }
   const next = currentListening ? {
     kind: ['playlist', 'radio'].includes(currentListening.kind) ? currentListening.kind : 'video',
     source: String(currentListening.source || '').slice(0, 500),
@@ -272,6 +284,22 @@ export async function updateCurrentListening(currentListening) {
     updatedAt: serverTimestamp(),
   } : null;
   await updateDoc(userDoc(ritmixelId), { currentListening: next, updatedAt: serverTimestamp() });
+  return true;
+}
+
+// Modo invisível do "Ouvindo agora". Ao ligar, limpa na mesma gravação o
+// que já estava publicado; ao desligar, quem chama republica o que toca.
+export async function saveInvisibleMode(value) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para mudar essa preferência.');
+  if (typeof value !== 'boolean') throw new Error('Preferência inválida.');
+  const ritmixelId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ritmixelId), {
+    invisibleMode: value,
+    ...(value ? { currentListening: null } : {}),
+    updatedAt: serverTimestamp(),
+  });
+  return value;
 }
 
 export async function saveLegalAcceptance(termsVersion, privacyVersion) {
@@ -327,12 +355,30 @@ export async function saveAvatar(url) {
   return url;
 }
 
+// Campos que não vão para a tela de perfil público de outra pessoa. A lista
+// de bloqueados só é usada aqui dentro para decidir se o perfil pode abrir.
+function publicProfileView(data, ritmixelId) {
+  const { blockedUsers, favoriteFriendIds, invisibleMode, ...rest } = data || {};
+  return { ...rest, currentListening: serializeCurrentListening(data?.currentListening), ritmixelId };
+}
+
 export async function getPublicProfile(ritmixelId) {
   if (!getCurrentUser()) throw new Error('Entre com Google para pesquisar perfis.');
   const id = String(ritmixelId || '').trim().toUpperCase();
   if (!RITMIXEL_ID_PATTERN.test(id)) throw new Error('Digite um ID no formato RIT-ABC123.');
-  const snapshot = await getDoc(userDoc(id));
-  return snapshot.exists() ? { ...snapshot.data(), ritmixelId: id } : null;
+  const myId = await getMyRitmixelId();
+  const [snapshot, ownSnapshot] = await Promise.all([getDoc(userDoc(id)), getDoc(userDoc(myId))]);
+  if (!snapshot.exists()) return null;
+  const target = { ...snapshot.data(), ritmixelId: id };
+  if (id !== myId) {
+    const view = canViewProfile({ ownProfile: ownSnapshot.exists() ? ownSnapshot.data() : {}, target, myId });
+    if (!view.ok) {
+      const error = new Error(view.reason);
+      error.code = view.relation === 'blocked-by-target' ? 'blocked-by-user' : 'blocked-user';
+      throw error;
+    }
+  }
+  return publicProfileView(snapshot.data(), id);
 }
 
 function friendshipRequestId(idA, idB) { return [idA, idB].sort().join('__'); }
@@ -345,7 +391,8 @@ export async function sendFriendRequest(targetId) {
   const ownRef = userDoc(myId);
   const ownSnapshot = await getDoc(ownRef);
   const ownData = ownSnapshot.data() || {};
-  const permission = canSendFriendRequest({ target, myId, ownFriends: ownData.friends || [] });
+  // getPublicProfile já recusa com a mensagem de bloqueio nos dois sentidos.
+  const permission = canSendFriendRequest({ target, myId, ownFriends: ownData.friends || [], ownProfile: ownData });
   if (!permission.ok) throw new Error(permission.reason);
 
   const requestId = friendshipRequestId(myId, target.ritmixelId);
@@ -398,6 +445,10 @@ export async function answerFriendRequest(requestId, decision) {
   const requesterRef = userDoc(request.requesterId);
   const requesterSnapshot = await getDoc(requesterRef);
   const requester = requesterSnapshot.exists() ? requesterSnapshot.data() : null;
+  if (decision === 'accepted'
+    && (hasBlockedUser(ownData, request.requesterId) || hasBlockedUser(requester, myId))) {
+    throw new Error('Não é possível aceitar: existe um bloqueio entre vocês.');
+  }
 
   await updateDoc(requestRef, { status: decision, updatedAt: serverTimestamp() });
   if (decision === 'accepted') {
@@ -449,20 +500,137 @@ export async function removeFriend(friendId) {
     if (!ownFriends.includes(targetId)) throw new Error('Vocês não são mais amigos.');
     transaction.update(ownRef, {
       friends: removeFriendId(ownFriends, targetId),
+      favoriteFriendIds: removeFriendId(sanitizeRitmixelIdList(ownSnapshot.data().favoriteFriendIds, MAX_FAVORITE_FRIENDS), targetId),
       updatedAt: serverTimestamp(),
     });
     if (friendSnapshot.exists()) {
       const friendFriends = Array.isArray(friendSnapshot.data().friends) ? friendSnapshot.data().friends : [];
-      if (friendFriends.includes(myId)) {
-        transaction.update(friendRef, {
-          friends: removeFriendId(friendFriends, myId),
-          updatedAt: serverTimestamp(),
-        });
-      }
+      const friendFavorites = sanitizeRitmixelIdList(friendSnapshot.data().favoriteFriendIds, MAX_FAVORITE_FRIENDS);
+      const friendUpdate = { updatedAt: serverTimestamp() };
+      if (friendFriends.includes(myId)) friendUpdate.friends = removeFriendId(friendFriends, myId);
+      if (friendFavorites.includes(myId)) friendUpdate.favoriteFriendIds = removeFriendId(friendFavorites, myId);
+      if (friendUpdate.friends || friendUpdate.favoriteFriendIds) transaction.update(friendRef, friendUpdate);
     }
     if (requestSnapshot.exists()) transaction.delete(requestRef);
   });
   return targetId;
+}
+
+
+// Bloquear: desfaz a amizade dos dois lados (se houver), apaga a solicitação
+// do par em qualquer estado, tira dos favoritos e registra em blockedUsers.
+// São duas gravações: primeiro o meu perfil (é o bloqueio gravado que libera
+// nas regras apagar a solicitação pendente/rejeitada), depois o perfil do
+// outro e a solicitação. Se a segunda falhar, bloquear de novo conclui.
+// Não gera notificação para o outro lado.
+export async function blockUser(targetIdValue) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para bloquear usuários.');
+  const targetId = String(targetIdValue || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(targetId)) throw new Error('Usuário inválido.');
+  const myId = await getMyRitmixelId(user);
+  if (targetId === myId) throw new Error('Você não pode bloquear a si mesmo.');
+  const ownRef = userDoc(myId);
+  const targetRef = userDoc(targetId);
+  const requestRef = requestDoc(friendshipRequestId(myId, targetId));
+  const targetSnapshot = await getDoc(targetRef);
+  if (!targetSnapshot.exists()) throw new Error('Não encontramos um perfil com esse ID.');
+  await runTransaction(db, async (transaction) => {
+    const ownSnapshot = await transaction.get(ownRef);
+    if (!ownSnapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    const ownData = ownSnapshot.data();
+    transaction.update(ownRef, {
+      friends: removeFriendId(Array.isArray(ownData.friends) ? ownData.friends : [], targetId),
+      favoriteFriendIds: removeFriendId(sanitizeRitmixelIdList(ownData.favoriteFriendIds, MAX_FAVORITE_FRIENDS), targetId),
+      blockedUsers: sanitizeRitmixelIdList(
+        [...sanitizeRitmixelIdList(ownData.blockedUsers, MAX_BLOCKED_USERS), targetId],
+        MAX_BLOCKED_USERS,
+      ),
+      updatedAt: serverTimestamp(),
+    });
+  });
+  await runTransaction(db, async (transaction) => {
+    const [targetNow, requestSnapshot] = await Promise.all([
+      transaction.get(targetRef),
+      transaction.get(requestRef),
+    ]);
+    if (targetNow.exists()) {
+      const targetData = targetNow.data();
+      const targetFriends = Array.isArray(targetData.friends) ? targetData.friends : [];
+      const targetFavorites = sanitizeRitmixelIdList(targetData.favoriteFriendIds, MAX_FAVORITE_FRIENDS);
+      const targetUpdate = { updatedAt: serverTimestamp() };
+      if (targetFriends.includes(myId)) targetUpdate.friends = removeFriendId(targetFriends, myId);
+      if (targetFavorites.includes(myId)) targetUpdate.favoriteFriendIds = removeFriendId(targetFavorites, myId);
+      if (targetUpdate.friends || targetUpdate.favoriteFriendIds) transaction.update(targetRef, targetUpdate);
+    }
+    if (requestSnapshot.exists()) transaction.delete(requestRef);
+  });
+  return targetId;
+}
+
+// Desbloquear não restaura a amizade: só libera ver o perfil e solicitar de novo.
+export async function unblockUser(targetIdValue) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para desbloquear usuários.');
+  const targetId = String(targetIdValue || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(targetId)) throw new Error('Usuário inválido.');
+  const myId = await getMyRitmixelId(user);
+  const ownRef = userDoc(myId);
+  await runTransaction(db, async (transaction) => {
+    const ownSnapshot = await transaction.get(ownRef);
+    if (!ownSnapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    transaction.update(ownRef, {
+      blockedUsers: removeFriendId(sanitizeRitmixelIdList(ownSnapshot.data().blockedUsers, MAX_BLOCKED_USERS), targetId),
+      updatedAt: serverTimestamp(),
+    });
+  });
+  return targetId;
+}
+
+// Amigo favorito/fixado: fica no topo da lista, salvo no perfil.
+export async function setFavoriteFriend(friendIdValue, favorite) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para favoritar amigos.');
+  const friendId = String(friendIdValue || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(friendId)) throw new Error('Amigo inválido.');
+  const myId = await getMyRitmixelId(user);
+  const ownRef = userDoc(myId);
+  let nextFavorites = [];
+  await runTransaction(db, async (transaction) => {
+    const ownSnapshot = await transaction.get(ownRef);
+    if (!ownSnapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    const ownData = ownSnapshot.data();
+    const ownFriends = Array.isArray(ownData.friends) ? ownData.friends : [];
+    if (favorite && !ownFriends.includes(friendId)) throw new Error('Só dá para favoritar quem é seu amigo.');
+    const current = sanitizeRitmixelIdList(ownData.favoriteFriendIds, MAX_FAVORITE_FRIENDS);
+    nextFavorites = favorite
+      ? sanitizeRitmixelIdList([...current, friendId], MAX_FAVORITE_FRIENDS)
+      : removeFriendId(current, friendId);
+    transaction.update(ownRef, { favoriteFriendIds: nextFavorites, updatedAt: serverTimestamp() });
+  });
+  return nextFavorites;
+}
+
+// Lista de bloqueados para o Meu perfil: só nome, foto e ID de cada um.
+export async function loadBlockedUserProfiles() {
+  const user = getCurrentUser();
+  if (!user) return [];
+  const myId = await getMyRitmixelId(user);
+  const ownSnapshot = await getDoc(userDoc(myId));
+  const blockedIds = ownSnapshot.exists()
+    ? sanitizeRitmixelIdList(ownSnapshot.data().blockedUsers, MAX_BLOCKED_USERS)
+    : [];
+  const profiles = await Promise.all(blockedIds.map(async (ritmixelId) => {
+    const snapshot = await getDoc(userDoc(ritmixelId));
+    if (!snapshot.exists()) return { ritmixelId, displayName: 'Perfil não encontrado', photoURL: DEFAULT_AVATAR };
+    const data = snapshot.data();
+    return {
+      ritmixelId,
+      displayName: typeof data.displayName === 'string' && data.displayName ? data.displayName : 'Ouvinte Ritmixel',
+      photoURL: typeof data.photoURL === 'string' && data.photoURL ? data.photoURL : DEFAULT_AVATAR,
+    };
+  }));
+  return profiles;
 }
 
 export async function markFriendRequestNotification(requestId, decision) {
@@ -488,11 +656,14 @@ export async function loadFriendProfiles() {
   if (!user) return [];
   const myId = await getMyRitmixelId(user);
   const snapshot = await getDoc(userDoc(myId));
-  const friendIds = snapshot.exists() && Array.isArray(snapshot.data().friends) ? snapshot.data().friends : [];
+  const ownData = snapshot.exists() ? snapshot.data() : {};
+  const friendIds = Array.isArray(ownData.friends) ? ownData.friends : [];
   const friends = await Promise.all(friendIds.map(async (ritmixelId) => {
     if (!RITMIXEL_ID_PATTERN.test(ritmixelId)) return null;
+    if (hasBlockedUser(ownData, ritmixelId)) return null;
     const friendSnapshot = await getDoc(userDoc(ritmixelId));
-    return friendSnapshot.exists() ? { ...friendSnapshot.data(), ritmixelId } : null;
+    if (!friendSnapshot.exists() || hasBlockedUser(friendSnapshot.data(), myId)) return null;
+    return publicProfileView(friendSnapshot.data(), ritmixelId);
   }));
   return friends.filter(Boolean);
 }
@@ -508,12 +679,14 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
     : await loadFriendProfiles();
   const directFriendIds = new Set(friends.map((friend) => friend.ritmixelId));
   if (!directFriendIds.size) return [];
+  const ownSnapshot = await getDoc(userDoc(myId));
+  const ownBlocked = ownSnapshot.exists() ? sanitizeRitmixelIdList(ownSnapshot.data().blockedUsers, MAX_BLOCKED_USERS) : [];
 
   const [sentRequests, receivedRequests] = await Promise.all([
     getDocs(query(collection(db, REQUESTS), where('requesterId', '==', myId))),
     getDocs(query(collection(db, REQUESTS), where('recipientId', '==', myId))),
   ]);
-  const excludedIds = new Set([myId, ...directFriendIds]);
+  const excludedIds = new Set([myId, ...directFriendIds, ...ownBlocked]);
   [...sentRequests.docs, ...receivedRequests.docs].forEach((requestSnapshot) => {
     const request = requestSnapshot.data();
     if (request.status === 'pending' || request.status === 'accepted') {
@@ -540,9 +713,9 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
   const profiles = await Promise.all(rankedCandidates.map(async ([ritmixelId, metadata]) => {
     const snapshot = await getDoc(userDoc(ritmixelId));
     if (!snapshot.exists()) return null;
+    if (hasBlockedUser(snapshot.data(), myId)) return null;
     return {
-      ...snapshot.data(),
-      ritmixelId,
+      ...publicProfileView(snapshot.data(), ritmixelId),
       mutualCount: metadata.mutualCount,
       mutualFriends: metadata.mutualFriends.slice(0, 3),
     };
@@ -1194,9 +1367,17 @@ export function subscribeToPublicProfile(ritmixelId, onNext, onError) {
   const id = String(ritmixelId || '').trim().toUpperCase();
   validSubscriptionId(id);
   const scope = createSubscriptionScope(onError);
+  // Se a pessoa bloquear você com o perfil aberto, o perfil fecha com aviso.
+  let myId = '';
+  getMyRitmixelId().then((value) => { myId = value; }).catch(() => {});
   scope.track(onSnapshot(userDoc(id), (snapshot) => {
     if (!scope.active) return;
-    onNext(snapshot.exists() ? { ...snapshot.data(), currentListening: serializeCurrentListening(snapshot.data().currentListening), ritmixelId: id } : null);
+    if (!snapshot.exists()) { onNext(null); return; }
+    if (myId && id !== myId && hasBlockedUser(snapshot.data(), myId)) {
+      onNext({ ritmixelId: id, blockedByTarget: true });
+      return;
+    }
+    onNext(publicProfileView(snapshot.data(), id));
   }, (error) => scope.fail(error)));
   return scope.unsubscribe;
 }
@@ -1207,12 +1388,19 @@ export function subscribeToFriendProfiles(ownerId, onNext, onError) {
   const friendStops = new Map();
   const friendProfiles = new Map();
   let friendIds = [];
+  let ownBlockedIds = [];
   const publish = () => {
-    if (scope.active) onNext(friendIds.map((id) => friendProfiles.get(id)).filter(Boolean));
+    if (scope.active) {
+      onNext(friendIds
+        .filter((id) => !ownBlockedIds.includes(id))
+        .map((id) => friendProfiles.get(id))
+        .filter(Boolean));
+    }
   };
   scope.track(onSnapshot(userDoc(ownerId), (snapshot) => {
     if (!scope.active) return;
     const rawIds = snapshot.exists() && Array.isArray(snapshot.data().friends) ? snapshot.data().friends : [];
+    ownBlockedIds = snapshot.exists() ? sanitizeRitmixelIdList(snapshot.data().blockedUsers, MAX_BLOCKED_USERS) : [];
     friendIds = [...new Set(rawIds.filter((id) => typeof id === 'string' && RITMIXEL_ID_PATTERN.test(id)))];
     for (const [id, stop] of friendStops) {
       if (!friendIds.includes(id)) {
@@ -1227,7 +1415,9 @@ export function subscribeToFriendProfiles(ownerId, onNext, onError) {
       friendStops.set(id, listener);
       listener.stop = scope.track(onSnapshot(userDoc(id), (friendSnapshot) => {
         if (!scope.active || friendStops.get(id) !== listener) return;
-        friendProfiles.set(id, friendSnapshot.exists() ? { ...friendSnapshot.data(), currentListening: serializeCurrentListening(friendSnapshot.data().currentListening), ritmixelId: id } : null);
+        friendProfiles.set(id, friendSnapshot.exists() && !hasBlockedUser(friendSnapshot.data(), ownerId)
+          ? publicProfileView(friendSnapshot.data(), id)
+          : null);
         publish();
       }, (error) => {
         if (friendStops.get(id) === listener) scope.fail(error);

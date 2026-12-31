@@ -2760,3 +2760,46 @@ button.retrospective-page-indicator { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .friend-requests-switch-track, .friend-requests-switch-thumb { transition: none; }
 }
+
+/* Amizades 2: bloquear, favoritos, busca, em comum e modo invisível. */
+.friend-search { display: grid; gap: 6px; margin-top: 14px; }
+.friend-search[hidden] { display: none; }
+.friend-search label { color: #bcaaff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.friend-search input { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid rgba(177,170,221,.22); border-radius: 10px; background: rgba(8,12,27,.55); color: #f2efff; font-size: 13px; }
+.friend-search input::placeholder { color: #858ca7; }
+.friend-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.friend-favorite-button, .friend-block-button { min-height: 32px; padding: 0 10px; border-radius: 8px; background: transparent; font-size: 10px; font-weight: 700; cursor: pointer; }
+.friend-favorite-button { border: 1px solid rgba(255, 209, 102, .3); color: #ffd166; }
+.friend-favorite-button:hover:not(:disabled) { background: rgba(255, 209, 102, .12); }
+.friend-favorite-button.is-favorite { background: rgba(255, 209, 102, .16); border-color: rgba(255, 209, 102, .55); }
+.friend-favorite-button:disabled, .friend-block-button:disabled { opacity: .55; cursor: wait; }
+.friend-favorite-mark { color: #ffd166; font-size: 10px; }
+.friend-block-button { border: 1px solid rgba(255, 120, 140, .22); color: #f0a3ae; }
+.friend-block-button:hover:not(:disabled) { background: rgba(255, 80, 110, .12); color: #ffc2ca; }
+.friend-suggestion-actions { display: grid; gap: 5px; justify-items: stretch; margin-left: auto; flex: 0 0 auto; }
+.friend-suggestion-actions .friend-block-button { min-height: 26px; padding: 0 8px; font-size: 9px; }
+.mutual-friends-card p { margin: 6px 0 0; color: #c9c2e8; font-size: 12px; line-height: 1.5; }
+.public-block-card { display: grid; gap: 8px; justify-items: start; }
+.public-block-card p { margin: 0; color: #9299b2; font-size: 11px; line-height: 1.45; }
+.public-block-button { min-height: 38px; padding: 0 14px; font-size: 11px; }
+.invisible-mode-notice { margin-top: 10px !important; padding: 10px 12px; border: 1px solid rgba(255, 209, 102, .35); border-radius: 10px; background: rgba(255, 209, 102, .1); color: #ffe3a3 !important; font-size: 12px !important; font-weight: 700; }
+.invisible-mode-notice[hidden] { display: none; }
+.blocked-users-section { margin-top: 16px; padding: 17px; border: 1px solid rgba(156, 78, 192, .12); border-radius: 14px; background: rgba(219, 0, 201, .055); }
+.blocked-users-section[hidden] { display: none; }
+.blocked-users-heading h3 { margin: 0; color: #f1edff; font-size: 13px; }
+.blocked-users-heading p { margin: 5px 0 0; color: #9299b2; font-size: 11px; line-height: 1.45; }
+.blocked-users-list { display: grid; gap: 7px; margin-top: 12px; }
+.blocked-users-empty { margin: 0; color: #9299b2; font-size: 11px; }
+.blocked-user-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px; border: 1px solid rgba(177,170,221,.1); border-radius: 10px; background: rgba(8,12,27,.34); }
+.blocked-user-row img { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 11px; object-fit: cover; }
+.blocked-user-row span { display: grid; min-width: 0; gap: 2px; flex: 1 1 auto; }
+.blocked-user-row strong { overflow: hidden; color: #f2efff; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.blocked-user-row code { color: #9d91bf; font-size: 10px; }
+.blocked-user-unblock { min-height: 36px; flex: 0 0 auto; padding: 0 12px; border: 1px solid rgba(99,230,166,.35); border-radius: 8px; background: transparent; color: #83e8bd; font-size: 11px; font-weight: 800; cursor: pointer; }
+.blocked-user-unblock:hover:not(:disabled) { background: rgba(99,230,166,.12); }
+.blocked-user-unblock:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 700px) {
+  .invisible-mode-setting { grid-template-columns: minmax(0, 1fr); }
+  .friend-row-actions { justify-content: stretch; }
+  .friend-row-actions button { flex: 1 1 0; min-width: 0; padding: 6px 4px; white-space: normal; line-height: 1.25; text-align: center; }
+}

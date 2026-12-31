@@ -149,6 +149,7 @@ const profileNowArtEl = $('#radio-profile-now-art');
 const profileNowNameEl = $('#radio-profile-now-name');
 const profileNowSubEl = $('#radio-profile-now-sub');
 const profileNoteEl = $('#radio-profile-note');
+const profileInvisibleEl = $('#radio-profile-invisible');
 const profileLoginButton = $('#radio-profile-login');
 
 let stations = assignRadioStationColors(BASE_STATIONS);
@@ -214,6 +215,12 @@ function enqueueListeningWrite(write) {
 
 function publishRadioListening() {
   if (!signedInProfile || !account?.signedIn || !currentStation || !isPlaying) return;
+  if (signedInProfile.invisibleMode === true) {
+    // Modo invisível: toca, mas não aparece no perfil para os outros.
+    publishedListeningStationId = '';
+    renderProfilePanel();
+    return;
+  }
   const station = currentStation;
   if (publishedListeningStationId === station.id) return;
   publishedListeningStationId = station.id;
@@ -239,25 +246,32 @@ function renderProfilePanel() {
   profileFabImg.src = avatar;
   profileTitleEl.textContent = signedInProfile?.displayName || 'Visitante';
   profileIdEl.textContent = signedInProfile?.ritmixelId || 'Entre para ver seu ID';
+  const invisible = signedInProfile?.invisibleMode === true;
   const listening = Boolean(signedInProfile && isPlaying && currentStation);
-  profileLiveEl.hidden = !listening;
+  // No modo invisível o painel mostra a emissora para você, mas avisa que
+  // ela NÃO está aparecendo no seu perfil para os outros (sem selo AO VIVO).
+  profileLiveEl.hidden = !listening || invisible;
   profileNowArtEl.hidden = !listening;
+  if (profileInvisibleEl) profileInvisibleEl.hidden = !invisible;
   if (listening) {
     profileNowArtEl.src = stationArtPath(currentStation);
     profileNowNameEl.textContent = currentStation.name;
-    profileNowSubEl.textContent = currentStation.subtitle;
-  } else if (signedInProfile && isPlaying && currentStation) {
-    profileNowNameEl.textContent = currentStation.name;
-    profileNowSubEl.textContent = currentStation.subtitle;
+    profileNowSubEl.textContent = invisible
+      ? 'Modo invisível: esta emissora não está aparecendo no seu perfil para os outros.'
+      : currentStation.subtitle;
   } else {
     profileNowNameEl.textContent = 'Nada tocando agora';
-    profileNowSubEl.textContent = signedInProfile
-      ? 'Quando você ouvir uma emissora, ela aparece aqui e no seu perfil.'
-      : 'Quando você ouvir uma emissora logado, ela aparece aqui e no seu perfil.';
+    profileNowSubEl.textContent = invisible
+      ? 'Modo invisível ligado: quando você ouvir uma emissora, ela não aparece no seu perfil para os outros.'
+      : signedInProfile
+        ? 'Quando você ouvir uma emissora, ela aparece aqui e no seu perfil.'
+        : 'Quando você ouvir uma emissora logado, ela aparece aqui e no seu perfil.';
   }
-  profileNoteEl.textContent = signedInProfile
-    ? 'É assim que sua rádio aparece no seu perfil, para você e seus amigos.'
-    : 'Entre com Google para favoritar emissoras, sincronizar preferências e mostrar a rádio no seu perfil.';
+  profileNoteEl.textContent = invisible
+    ? 'Seu “Ouvindo agora” está oculto: ninguém está vendo o que você está ouvindo. Desligue o modo invisível em Meu perfil para voltar a aparecer.'
+    : signedInProfile
+      ? 'É assim que sua rádio aparece no seu perfil, para você e seus amigos.'
+      : 'Entre com Google para favoritar emissoras, sincronizar preferências e mostrar a rádio no seu perfil.';
   profileLoginButton.hidden = Boolean(signedInProfile);
 }
 
@@ -728,6 +742,19 @@ async function ensureAccount() {
       syncFavoritesVisibility();
       applyPrefsToUi();
       publishRadioListening();
+      renderProfilePanel();
+    },
+    onProfileUpdated: (patch) => {
+      if (!signedInProfile) return;
+      const wasInvisible = signedInProfile.invisibleMode === true;
+      signedInProfile = { ...signedInProfile, ...patch };
+      const invisible = signedInProfile.invisibleMode === true;
+      if (invisible && publishedListeningStationId) {
+        void clearRadioListening();
+      } else if (wasInvisible && !invisible && isPlaying && currentStation) {
+        publishedListeningStationId = '';
+        publishRadioListening();
+      }
       renderProfilePanel();
     },
     onSignedOut: () => setVisitorUi(),

@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, saveAcceptFriendRequests, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -9,7 +9,8 @@ import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransitio
 import { drawRetrospective, setRetrospectiveState, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
-import { currentListeningAction, isRadioListening } from './current-listening.js';
+import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js';
+import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
@@ -79,6 +80,8 @@ const elements = {
   profileSearchForm: $('#profile-search-form'),
   searchUserId: $('#search-user-id'),
   friendList: $('#friend-list'),
+  friendSearch: $('#friend-search'),
+  friendSearchInput: $('#friend-search-input'),
   friendSuggestions: $('#friend-suggestions'),
   socialStatus: $('#social-status'),
   globalRankingNav: $('.global-ranking-nav'),
@@ -180,6 +183,19 @@ const elements = {
   removeFriendText: $('#remove-friend-text'),
   removeFriendCancel: $('#remove-friend-cancel'),
   removeFriendConfirm: $('#remove-friend-confirm'),
+  invisibleModeSetting: $('#invisible-mode-setting'),
+  invisibleModeSwitch: $('#invisible-mode-switch'),
+  invisibleModeSwitchLabel: $('#invisible-mode-switch-label'),
+  invisibleModeNotice: $('#invisible-mode-notice'),
+  invisibleModeStatus: $('#invisible-mode-status'),
+  blockedUsersSection: $('#blocked-users-section'),
+  blockedUsersList: $('#blocked-users-list'),
+  blockedUsersStatus: $('#blocked-users-status'),
+  blockUserModal: $('#block-user-modal'),
+  blockUserTitle: $('#block-user-title'),
+  blockUserText: $('#block-user-text'),
+  blockUserCancel: $('#block-user-cancel'),
+  blockUserConfirm: $('#block-user-confirm'),
 };
 
 let queue = readQueue();
@@ -200,8 +216,17 @@ let notificationsLoaded = false;
 let notificationsError = '';
 let isSavingFavoriteGenre = false;
 let isSavingFriendRequests = false;
+let isSavingInvisibleMode = false;
 let pendingRemoveFriend = null;
 let removingFriendId = '';
+let friendSearchQuery = '';
+let pendingBlockAction = null;
+let blockingUserId = '';
+const savingFavoriteFriendIds = new Set();
+let blockedProfiles = [];
+let blockedProfilesKey = '';
+let blockedProfilesRequestId = 0;
+let lastSocialProfileKey = '';
 let favoriteGenreDirty = false;
 let failedProfilePhotoUrl = '';
 let listeningStartedAt = 0;
@@ -967,6 +992,9 @@ async function stopListening() {
 
 function renderFriendProfiles() {
   if (!profile || !elements.friendList) return;
+  if (elements.friendSearch) {
+    elements.friendSearch.hidden = !friendProfilesLoaded || friendProfiles.length === 0;
+  }
   if (friendProfilesError) {
     elements.friendList.innerHTML = '<p>Não foi possível acompanhar seus amigos em tempo real. Tente novamente mais tarde.</p>';
     return;
@@ -975,15 +1003,32 @@ function renderFriendProfiles() {
     elements.friendList.innerHTML = '<p>Carregando amigos…</p>';
     return;
   }
-  elements.friendList.innerHTML = friendProfiles.map((friend) => {
+  const favoriteIds = Array.isArray(profile.favoriteFriendIds) ? profile.favoriteFriendIds : [];
+  const visibleFriends = filterFriendsBySearch(
+    sortFriendsFavoritesFirst(friendProfiles, favoriteIds),
+    friendSearchQuery,
+  );
+  if (!friendProfiles.length) {
+    elements.friendList.innerHTML = '<p>Ainda não tem amizades aceitas.</p>';
+    return;
+  }
+  if (!visibleFriends.length) {
+    elements.friendList.innerHTML = `<p>Nenhum amigo encontrado para “${escapeHtml(friendSearchQuery.trim())}”.</p>`;
+    return;
+  }
+  elements.friendList.innerHTML = visibleFriends.map((friend) => {
     const listening = friend.currentListening;
     const hasTrack = Boolean(listening?.source);
     const trackTitle = listening?.title || 'Nada tocando agora';
     const trackArtist = listening?.artist || (hasTrack ? (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube') : 'Quando começar a ouvir, aparece aqui.');
     const thumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
     const removing = removingFriendId === friend.ritmixelId;
-    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'NADA TOCANDO'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? (currentListeningAction(listening).type === 'radio' ? '<a class="friend-queue-button" href="./radio.html">＋ Rádio</a>' : `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>`) : ''}</div><button class="friend-remove-button" type="button" data-remove-friend="${escapeHtml(friend.ritmixelId || '')}" data-remove-friend-name="${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}" ${removing ? 'disabled' : ''}>${removing ? 'Removendo…' : 'Remover amizade'}</button></article>`;
-  }).join('') || '<p>Ainda não tem amizades aceitas.</p>';
+    const blocking = blockingUserId === friend.ritmixelId;
+    const isFavorite = favoriteIds.includes(friend.ritmixelId);
+    const savingFavorite = savingFavoriteFriendIds.has(friend.ritmixelId);
+    const friendName = escapeHtml(friend.displayName || 'Ouvinte Ritmixel');
+    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${friendName}${isFavorite ? ' <span class="friend-favorite-mark" aria-hidden="true">★</span>' : ''}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'NADA TOCANDO'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? (currentListeningAction(listening).type === 'radio' ? '<a class="friend-queue-button" href="./radio.html">＋ Rádio</a>' : `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>`) : ''}</div><div class="friend-row-actions"><button class="friend-favorite-button${isFavorite ? ' is-favorite' : ''}" type="button" data-favorite-friend="${escapeHtml(friend.ritmixelId || '')}" aria-pressed="${isFavorite}" aria-label="${isFavorite ? 'Desfavoritar' : 'Favoritar'} ${friendName}" title="${isFavorite ? 'Amigo favorito: fica no topo da lista' : 'Favoritar: fica no topo da lista'}" ${savingFavorite ? 'disabled' : ''}>${isFavorite ? '★ Favorito' : '☆ Favoritar'}</button><button class="friend-block-button" type="button" data-block-user="${escapeHtml(friend.ritmixelId || '')}" data-block-user-name="${friendName}" ${blocking ? 'disabled' : ''}>${blocking ? 'Bloqueando…' : 'Bloquear'}</button><button class="friend-remove-button" type="button" data-remove-friend="${escapeHtml(friend.ritmixelId || '')}" data-remove-friend-name="${friendName}" ${removing ? 'disabled' : ''}>${removing ? 'Removendo…' : 'Remover amizade'}</button></div></article>`;
+  }).join('');
 }
 
 function renderFriendSuggestions() {
@@ -1008,7 +1053,7 @@ function renderFriendSuggestions() {
   elements.friendSuggestions.innerHTML = friendSuggestions.map((suggestion) => {
     const mutualLabel = `${suggestion.mutualCount} ${suggestion.mutualCount === 1 ? 'amigo em comum' : 'amigos em comum'}`;
     const mutualNames = suggestion.mutualFriends?.join(', ') || 'Sua rede Ritmixel';
-    return `<article class="friend-suggestion-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(suggestion.ritmixelId || '')}"><img src="${escapeHtml(suggestion.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(suggestion.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(suggestion.ritmixelId || '')}</code><small>${escapeHtml(mutualLabel)} · ${escapeHtml(mutualNames)}</small></span></button><button class="friend-suggestion-add" type="button" data-add-suggestion="${escapeHtml(suggestion.ritmixelId || '')}">Adicionar</button></article>`;
+    return `<article class="friend-suggestion-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(suggestion.ritmixelId || '')}"><img src="${escapeHtml(suggestion.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(suggestion.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(suggestion.ritmixelId || '')}</code><small>${escapeHtml(mutualLabel)} · ${escapeHtml(mutualNames)}</small></span></button><span class="friend-suggestion-actions"><button class="friend-suggestion-add" type="button" data-add-suggestion="${escapeHtml(suggestion.ritmixelId || '')}">Adicionar</button><button class="friend-block-button" type="button" data-block-user="${escapeHtml(suggestion.ritmixelId || '')}" data-block-user-name="${escapeHtml(suggestion.displayName || 'Ouvinte Ritmixel')}">Bloquear</button></span></article>`;
   }).join('') || '<p class="friend-suggestions-empty">Nenhuma sugestão nova por enquanto.</p>';
 }
 
@@ -1046,14 +1091,25 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const badges = renderBadges(publicProfile.badgeIds, badgeCatalog);
   const playlistCards = playlists.map((playlist) => `<article class="public-playlist-card"><div><strong>${escapeHtml(playlist.title)}</strong><small>${playlist.items.length} ${playlist.items.length === 1 ? 'faixa' : 'faixas'} · ${playlist.saved ? 'Salva no perfil' : 'Playlist pública'}</small></div><button type="button" data-public-play-owner="${escapeHtml(playlist.ownerId)}" data-public-play-id="${escapeHtml(playlist.playlistId)}" ${playlist.items.length ? '' : 'disabled'}>Reproduzir</button></article>`).join('') || '<p class="playlist-empty">Este perfil não tem playlists públicas.</p>';
   const returnButton = returnToFriends ? '<button class="profile-public-back" type="button" data-return-to-friends>← Voltar para Amigos e perfis</button>' : '';
+  const isOwnPublicProfile = Boolean(profile?.ritmixelId && publicProfile.ritmixelId === profile.ritmixelId);
+  const mutualIds = isOwnPublicProfile
+    ? []
+    : mutualFriendIds(profile?.friends || [], publicProfile.friends || [], profile?.ritmixelId || '', publicProfile.ritmixelId || '');
+  const mutualNames = mutualIds
+    .map((id) => friendProfiles.find((friend) => friend.ritmixelId === id)?.displayName || id)
+    .slice(0, 3);
+  const mutualCard = isOwnPublicProfile ? '' : `<section class="modal-listening mutual-friends-card"><h3>Amigos em comum</h3><p>${mutualIds.length === 0
+    ? 'Nenhum amigo em comum ainda.'
+    : `${mutualIds.length} ${mutualIds.length === 1 ? 'amigo em comum' : 'amigos em comum'} · ${escapeHtml(mutualNames.join(', '))}${mutualIds.length > mutualNames.length ? ` e mais ${mutualIds.length - mutualNames.length}` : ''}`}</p></section>`;
+  const blockCard = isOwnPublicProfile ? '' : `<section class="modal-listening public-block-card"><button class="friend-block-button public-block-button" type="button" data-block-user="${escapeHtml(publicProfile.ritmixelId || '')}" data-block-user-name="${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}">Bloquear este usuário</button><p>Bloquear desfaz a amizade, se houver, e essa pessoa não vê mais seu perfil.</p></section>`;
   const listening = publicProfile.currentListening;
   const listeningThumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
   const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>${currentListeningAction(listening, 'public').type === 'radio' ? '<a class="public-radio-button" href="./radio.html">＋ Rádio</a>' : `<button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button>`}</div>` : '<p class="now-playing-empty">Este perfil não está ouvindo nada neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
-    ${listeningCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
+    ${listeningCard}${mutualCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
-    <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>`;
+    <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>${blockCard}`;
 }
 
 function openProfileModal(publicProfile, playlists = [], { returnToFriends = false } = {}) {
@@ -1114,6 +1170,11 @@ async function showProfileByShortId(shortId, { returnToFriends = false } = {}) {
         showToast('Este perfil não está mais disponível.', true);
         return;
       }
+      if (nextProfile.blockedByTarget) {
+        closeProfileModal();
+        showToast('Este usuário bloqueou você. O perfil dele não está disponível para você.', true);
+        return;
+      }
       activePublicProfile = nextProfile;
       renderCurrentPublicProfile();
     }, (error) => console.warn('Não foi possível acompanhar o perfil em tempo real.', error)));
@@ -1161,11 +1222,12 @@ function renderNotifications() {
     elements.notificationCount.hidden = true;
     return;
   }
-  const items = notifications;
+  const blockedIds = new Set(Array.isArray(profile.blockedUsers) ? profile.blockedUsers : []);
+  const items = notifications.filter((item) => !(item.type === 'friend_request' && item.status === 'pending' && blockedIds.has(item.fromRitmixelId)));
   const pendingCount = items.filter((item) => item.type === 'friend_request' && item.status === 'pending').length;
   elements.notificationCount.textContent = String(pendingCount);
   elements.notificationCount.hidden = pendingCount === 0;
-  elements.notificationList.innerHTML = items.map((item) => `<article class="notification-card"><img src="${escapeHtml(item.fromPhotoURL || DEFAULT_AVATAR)}" alt="" /><div class="notification-copy"><p>${notificationMessage(item)}</p>${item.type === 'friend_request' && item.status === 'pending' ? `<div class="notification-actions"><button type="button" data-answer-request="accepted" data-request-id="${escapeHtml(item.requestId)}">Aceitar</button><button type="button" class="decline" data-answer-request="rejected" data-request-id="${escapeHtml(item.requestId)}">Recusar</button></div>` : `<small>${item.status === 'accepted' ? 'Solicitação aceita' : item.status === 'rejected' ? 'Solicitação recusada' : 'Notificação'}</small>`}</div></article>`).join('') || '<p class="notification-empty">Você ainda não tem notificações.</p>';
+  elements.notificationList.innerHTML = items.map((item) => `<article class="notification-card"><img src="${escapeHtml(item.fromPhotoURL || DEFAULT_AVATAR)}" alt="" /><div class="notification-copy"><p>${notificationMessage(item)}</p>${item.type === 'friend_request' && item.status === 'pending' ? `<div class="notification-actions"><button type="button" data-answer-request="accepted" data-request-id="${escapeHtml(item.requestId)}">Aceitar</button><button type="button" class="decline" data-answer-request="rejected" data-request-id="${escapeHtml(item.requestId)}">Recusar</button><button type="button" class="decline" data-block-user="${escapeHtml(item.fromRitmixelId || '')}" data-block-user-name="${escapeHtml(item.fromDisplayName || 'essa pessoa')}">Bloquear</button></div>` : `<small>${item.status === 'accepted' ? 'Solicitação aceita' : item.status === 'rejected' ? 'Solicitação recusada' : 'Notificação'}</small>`}</div></article>`).join('') || '<p class="notification-empty">Você ainda não tem notificações.</p>';
 }
 
 
@@ -1201,6 +1263,40 @@ function syncFavoriteGenreSaveButton(profileLoaded) {
   });
   elements.favoriteGenreSave.disabled = !canSave;
   elements.favoriteGenreSave.setAttribute('aria-disabled', String(!canSave));
+}
+
+function renderBlockedUsers() {
+  if (!elements.blockedUsersList) return;
+  const blockedIds = Array.isArray(profile?.blockedUsers) ? profile.blockedUsers : [];
+  if (!blockedIds.length) {
+    elements.blockedUsersList.innerHTML = '<p class="blocked-users-empty">Você não bloqueou ninguém.</p>';
+    return;
+  }
+  const byId = new Map(blockedProfiles.map((item) => [item.ritmixelId, item]));
+  elements.blockedUsersList.innerHTML = blockedIds.map((ritmixelId) => {
+    const blocked = byId.get(ritmixelId);
+    const name = escapeHtml(blocked?.displayName || 'Carregando…');
+    return `<article class="blocked-user-row"><img src="${escapeHtml(blocked?.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${name}</strong><code>${escapeHtml(ritmixelId)}</code></span><button class="blocked-user-unblock" type="button" data-unblock-user="${escapeHtml(ritmixelId)}" data-unblock-user-name="${name}" ${blockingUserId === ritmixelId ? 'disabled' : ''}>${blockingUserId === ritmixelId ? 'Desbloqueando…' : 'Desbloquear'}</button></article>`;
+  }).join('');
+}
+
+async function refreshBlockedProfiles() {
+  const blockedIds = Array.isArray(profile?.blockedUsers) ? profile.blockedUsers : [];
+  const key = blockedIds.join('|');
+  if (key === blockedProfilesKey) { renderBlockedUsers(); return; }
+  blockedProfilesKey = key;
+  const requestId = ++blockedProfilesRequestId;
+  renderBlockedUsers();
+  if (!blockedIds.length) { blockedProfiles = []; renderBlockedUsers(); return; }
+  try {
+    const profiles = await loadBlockedUserProfiles();
+    if (requestId !== blockedProfilesRequestId) return;
+    blockedProfiles = profiles;
+  } catch (error) {
+    console.warn('Não foi possível carregar os usuários bloqueados.', error);
+    if (requestId === blockedProfilesRequestId) blockedProfilesKey = '';
+  }
+  renderBlockedUsers();
 }
 
 function renderProfile() {
@@ -1254,7 +1350,7 @@ function renderProfile() {
   elements.profileQueueCount.textContent = String(queue.length);
   elements.profileVideoCount.textContent = String(queue.filter((entry) => entry.kind === 'video').length);
   elements.profilePlaylistCount.textContent = String(queue.filter((entry) => entry.kind === 'playlist').length);
-  const currentListening = profile?.currentListening;
+  const currentListening = isInvisibleMode(profile) ? null : profile?.currentListening;
   if (elements.profileNowPlaying) {
     elements.profileNowPlaying.hidden = !profileLoaded || !currentListening;
     if (currentListening && elements.profileNowPlayingTrack) {
@@ -1270,6 +1366,15 @@ function renderProfile() {
   elements.friendRequestsSwitch.setAttribute('aria-checked', String(acceptRequests));
   elements.friendRequestsSwitchLabel.textContent = acceptRequests ? 'Ativado' : 'Desativado';
   elements.friendRequestsSwitch.disabled = !profileLoaded || isSavingFriendRequests;
+  elements.invisibleModeSetting.hidden = !isLoggedIn;
+  const invisible = isInvisibleMode(profile);
+  elements.invisibleModeSwitch.setAttribute('aria-checked', String(invisible));
+  elements.invisibleModeSwitchLabel.textContent = invisible ? 'Ativado' : 'Desativado';
+  elements.invisibleModeSwitch.disabled = !profileLoaded || isSavingInvisibleMode;
+  elements.invisibleModeNotice.hidden = !profileLoaded || !invisible;
+  elements.blockedUsersSection.hidden = !isLoggedIn;
+  if (profileLoaded) void refreshBlockedProfiles();
+  else renderBlockedUsers();
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
   renderFavoriteButton();
   if (profileLoaded && !favoriteGenreDirty && document.activeElement !== elements.favoriteGenre && elements.favoriteGenre.value !== (profile.favoriteGenre || '')) {
@@ -1307,10 +1412,33 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
       renderProfile();
       return;
     }
+    const wasInvisible = isInvisibleMode(profile);
     profile = nextProfile;
     profileLoadError = false;
     const localPlayerState = getPlayer()?.getPlayerState?.();
+    if (isInvisibleMode(nextProfile)) {
+      // Ligou (aqui ou em outro aparelho): nada publicado, nem música nem rádio.
+      currentListeningPublishedKey = 'idle';
+      window.clearTimeout(currentListeningPublishTimer);
+    } else if (wasInvisible && localPlayerState === YT_STATE.PLAYING) {
+      // Desligou tocando: volta a mostrar o que está tocando no player.
+      currentListeningPublishedKey = '';
+      const entry = queue.find((item) => item.queueId === playerQueueId) || activeEntry();
+      if (entry) publishCurrentListening(entry, {}, true);
+    }
     if (nextProfile.currentListening && !isRadioListening(nextProfile.currentListening) && localPlayerState !== YT_STATE.PLAYING) clearCurrentListening(true);
+    const socialProfileKey = [
+      ...(nextProfile.friends || []),
+      '|',
+      ...(nextProfile.favoriteFriendIds || []),
+      '|',
+      ...(nextProfile.blockedUsers || []),
+    ].join(',');
+    if (socialProfileKey !== lastSocialProfileKey) {
+      lastSocialProfileKey = socialProfileKey;
+      renderFriendProfiles();
+      renderNotifications();
+    }
     renderDjRoom();
     setRetrospectiveYearOptions(Object.keys(profile.listenSecondsByYear || {}));
     renderProfile();
@@ -2076,6 +2204,11 @@ function publishCurrentListening(entry, videoData = {}, isPlaying = true) {
     return;
   }
   if (!signedInUser || !profile || !entry) return;
+  if (isInvisibleMode(profile)) {
+    currentListeningPublishedKey = 'idle';
+    window.clearTimeout(currentListeningPublishTimer);
+    return;
+  }
   const title = videoData.title || entry.title || 'Faixa do YouTube';
   const artist = videoData.author || entry.artist || '';
   const videoId = videoData.video_id || entry.videoId || '';
@@ -2715,7 +2848,120 @@ function closeRemoveFriendDialog() {
   syncModalOpenState();
 }
 
-elements.friendList.addEventListener('click', (event) => {
+elements.friendSearchInput?.addEventListener('input', () => {
+  friendSearchQuery = elements.friendSearchInput.value;
+  renderFriendProfiles();
+});
+
+function openBlockUserDialog(action, ritmixelId, displayName) {
+  if (!ritmixelId || blockingUserId) return;
+  pendingBlockAction = { action, ritmixelId, displayName: displayName || 'essa pessoa' };
+  if (action === 'unblock') {
+    elements.blockUserTitle.textContent = 'Desbloquear usuário?';
+    elements.blockUserText.textContent = `Desbloquear ${pendingBlockAction.displayName}? Essa pessoa volta a ver seu perfil e pode te enviar solicitações. A amizade não é restaurada.`;
+    elements.blockUserConfirm.textContent = 'Desbloquear';
+  } else {
+    elements.blockUserTitle.textContent = 'Bloquear usuário?';
+    elements.blockUserText.textContent = `Bloquear ${pendingBlockAction.displayName}? Vocês deixam de ser amigos, essa pessoa não vê mais seu perfil (nem pesquisando seu ID) e não consegue te enviar solicitações. Ela verá apenas que foi bloqueada.`;
+    elements.blockUserConfirm.textContent = 'Bloquear';
+  }
+  elements.blockUserConfirm.disabled = false;
+  elements.blockUserModal.hidden = false;
+  syncModalOpenState();
+  elements.blockUserCancel.focus();
+}
+
+function closeBlockUserDialog() {
+  pendingBlockAction = null;
+  elements.blockUserModal.hidden = true;
+  elements.blockUserConfirm.disabled = false;
+  syncModalOpenState();
+}
+
+elements.blockUserCancel.addEventListener('click', closeBlockUserDialog);
+elements.blockUserModal.addEventListener('click', (event) => {
+  if (event.target === elements.blockUserModal) closeBlockUserDialog();
+});
+elements.blockUserConfirm.addEventListener('click', async () => {
+  if (!pendingBlockAction || blockingUserId || !profile) return;
+  const { action, ritmixelId, displayName } = pendingBlockAction;
+  blockingUserId = ritmixelId;
+  elements.blockUserConfirm.disabled = true;
+  elements.blockUserConfirm.textContent = action === 'unblock' ? 'Desbloqueando…' : 'Bloqueando…';
+  renderFriendProfiles();
+  renderBlockedUsers();
+  try {
+    if (action === 'unblock') {
+      await unblockUser(ritmixelId);
+      profile.blockedUsers = (profile.blockedUsers || []).filter((id) => id !== ritmixelId);
+      blockedProfilesKey = '';
+      elements.blockedUsersStatus.textContent = `${displayName} foi desbloqueado.`;
+      showToast('Usuário desbloqueado.');
+    } else {
+      await blockUser(ritmixelId);
+      profile.blockedUsers = [...new Set([...(profile.blockedUsers || []), ritmixelId])];
+      profile.friends = (profile.friends || []).filter((id) => id !== ritmixelId);
+      profile.favoriteFriendIds = (profile.favoriteFriendIds || []).filter((id) => id !== ritmixelId);
+      friendProfiles = friendProfiles.filter((friend) => friend.ritmixelId !== ritmixelId);
+      friendSuggestions = friendSuggestions.filter((suggestion) => suggestion.ritmixelId !== ritmixelId);
+      blockedProfilesKey = '';
+      if (activePublicProfile?.ritmixelId === ritmixelId) closeProfileModal();
+      elements.socialStatus.textContent = `${displayName} foi bloqueado.`;
+      showToast('Usuário bloqueado.');
+    }
+    closeBlockUserDialog();
+  } catch (error) {
+    elements.blockUserConfirm.disabled = false;
+    elements.blockUserConfirm.textContent = action === 'unblock' ? 'Desbloquear' : 'Bloquear';
+    showToast(error.message || 'Não foi possível concluir agora. Tente de novo.', true);
+  } finally {
+    blockingUserId = '';
+    renderFriendProfiles();
+    renderFriendSuggestions();
+    renderNotifications();
+    renderProfile();
+  }
+});
+
+elements.blockedUsersList?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-unblock-user]');
+  if (button) openBlockUserDialog('unblock', button.dataset.unblockUser, button.dataset.unblockUserName);
+});
+
+elements.profileModalContent?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-block-user]');
+  if (button) openBlockUserDialog('block', button.dataset.blockUser, button.dataset.blockUserName);
+});
+
+elements.friendList.addEventListener('click', async (event) => {
+  const favoriteButton = event.target.closest('[data-favorite-friend]');
+  if (favoriteButton && profile) {
+    const friendId = favoriteButton.dataset.favoriteFriend;
+    if (savingFavoriteFriendIds.has(friendId)) return;
+    const wasFavorite = (profile.favoriteFriendIds || []).includes(friendId);
+    const previous = [...(profile.favoriteFriendIds || [])];
+    profile.favoriteFriendIds = wasFavorite
+      ? previous.filter((id) => id !== friendId)
+      : [...previous, friendId];
+    savingFavoriteFriendIds.add(friendId);
+    renderFriendProfiles();
+    try {
+      profile.favoriteFriendIds = await setFavoriteFriend(friendId, !wasFavorite);
+      showToast(wasFavorite ? 'Amigo desfavoritado.' : 'Amigo favorito: fica no topo da lista. ★');
+    } catch (error) {
+      profile.favoriteFriendIds = previous;
+      showToast(error.message || 'Não foi possível favoritar agora.', true);
+    } finally {
+      savingFavoriteFriendIds.delete(friendId);
+      renderFriendProfiles();
+    }
+    return;
+  }
+  const blockButton = event.target.closest('[data-block-user]');
+  if (blockButton) {
+    openBlockUserDialog('block', blockButton.dataset.blockUser, blockButton.dataset.blockUserName);
+    return;
+  }
   const removeButton = event.target.closest('[data-remove-friend]');
   if (removeButton) {
     pendingRemoveFriend = {
@@ -2748,6 +2994,7 @@ elements.removeFriendConfirm.addEventListener('click', async () => {
   renderFriendProfiles();
   try {
     await removeFriend(ritmixelId);
+    if (profile) profile.favoriteFriendIds = (profile.favoriteFriendIds || []).filter((id) => id !== ritmixelId);
     closeRemoveFriendDialog();
     elements.socialStatus.textContent = `${displayName} foi removido dos seus amigos.`;
     showToast('Amizade removida.');
@@ -2782,7 +3029,43 @@ elements.friendRequestsSwitch.addEventListener('click', async () => {
   }
 });
 
+elements.invisibleModeSwitch.addEventListener('click', async () => {
+  if (!profile || !signedInUser || isSavingInvisibleMode) return;
+  const nextValue = !isInvisibleMode(profile);
+  isSavingInvisibleMode = true;
+  profile.invisibleMode = nextValue;
+  if (nextValue) {
+    profile.currentListening = null;
+    currentListeningPublishedKey = 'idle';
+    window.clearTimeout(currentListeningPublishTimer);
+  }
+  elements.invisibleModeStatus.textContent = 'Salvando…';
+  renderProfile();
+  try {
+    await saveInvisibleMode(nextValue);
+    elements.invisibleModeStatus.textContent = nextValue
+      ? 'Modo invisível ligado. Seu “Ouvindo agora” não está aparecendo para os outros.'
+      : 'Modo invisível desligado. Seu “Ouvindo agora” volta a aparecer.';
+    if (!nextValue && getPlayer()?.getPlayerState?.() === YT_STATE.PLAYING) {
+      currentListeningPublishedKey = '';
+      const entry = queue.find((item) => item.queueId === playerQueueId) || activeEntry();
+      if (entry) publishCurrentListening(entry, {}, true);
+    }
+  } catch (error) {
+    profile.invisibleMode = !nextValue;
+    elements.invisibleModeStatus.textContent = error.message || 'Não foi possível salvar essa preferência.';
+  } finally {
+    isSavingInvisibleMode = false;
+    renderProfile();
+  }
+});
+
 elements.friendSuggestions?.addEventListener('click', async (event) => {
+  const blockButton = event.target.closest('[data-block-user]');
+  if (blockButton) {
+    openBlockUserDialog('block', blockButton.dataset.blockUser, blockButton.dataset.blockUserName);
+    return;
+  }
   const addButton = event.target.closest('[data-add-suggestion]');
   if (addButton) {
     addButton.disabled = true;
@@ -2805,6 +3088,11 @@ elements.friendSuggestions?.addEventListener('click', async (event) => {
 });
 
 elements.notificationList.addEventListener('click', async (event) => {
+  const blockButton = event.target.closest('[data-block-user]');
+  if (blockButton) {
+    openBlockUserDialog('block', blockButton.dataset.blockUser, blockButton.dataset.blockUserName);
+    return;
+  }
   const button = event.target.closest('[data-answer-request]');
   if (!button) return;
   button.disabled = true;
@@ -3217,7 +3505,8 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !elements.notificationModal.hidden) closeNotificationsModal();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !elements.removeFriendModal.hidden) closeRemoveFriendDialog();
+  if (event.key === 'Escape' && !elements.blockUserModal.hidden) closeBlockUserDialog();
+  else if (event.key === 'Escape' && !elements.removeFriendModal.hidden) closeRemoveFriendDialog();
   else if (event.key === 'Escape' && !elements.friendsModal.hidden) closeFriendsModal();
 });
 document.addEventListener('keydown', (event) => {
@@ -3523,6 +3812,16 @@ watchAuth(async (user) => {
   friendSuggestionsLoading = false;
   friendSuggestionsError = '';
   friendSuggestionsFriendKey = '';
+  friendSearchQuery = '';
+  if (elements.friendSearchInput) elements.friendSearchInput.value = '';
+  if (elements.friendSearch) elements.friendSearch.hidden = true;
+  blockedProfiles = [];
+  blockedProfilesKey = '';
+  blockedProfilesRequestId += 1;
+  pendingBlockAction = null;
+  blockingUserId = '';
+  savingFavoriteFriendIds.clear();
+  lastSocialProfileKey = '';
   notifications = [];
   notificationsLoaded = false;
   notificationsError = '';

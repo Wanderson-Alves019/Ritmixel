@@ -863,3 +863,17 @@ body.radio-page .radio-topbar {
   /* Longe do painel "tocando agora", que fica à direita no desktop. */
   .radio-profile-fab { right: auto; left: max(24px, env(safe-area-inset-left, 0px)); }
 }
+
+/* Aviso de modo invisível no painel de perfil da rádio */
+.radio-profile-invisible {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 209, 102, .45);
+  border-radius: 14px;
+  background: rgba(255, 209, 102, .12);
+  color: #ffe3a3;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.radio-profile-invisible[hidden] { display: none; }

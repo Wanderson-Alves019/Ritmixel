@@ -254,6 +254,23 @@
             </div>
             <button class="friend-requests-switch" id="friend-requests-switch" type="button" role="switch" aria-checked="true" aria-label="Receber solicitações de amizade" disabled><span class="friend-requests-switch-track" aria-hidden="true"><span class="friend-requests-switch-thumb"></span></span><span class="friend-requests-switch-label" id="friend-requests-switch-label">Ativado</span></button>
           </section>
+          <section class="friend-requests-setting invisible-mode-setting" id="invisible-mode-setting" hidden aria-labelledby="invisible-mode-title">
+            <div class="friend-requests-copy">
+              <h3 id="invisible-mode-title">Modo invisível</h3>
+              <p>Ligado, seu “Ouvindo agora” não aparece para ninguém — nem a música do player, nem a rádio.</p>
+              <p class="invisible-mode-notice" id="invisible-mode-notice" role="status" hidden>🙈 Modo invisível ligado: seu “Ouvindo agora” não está aparecendo para os outros.</p>
+              <p class="friend-requests-status" id="invisible-mode-status" role="status" aria-live="polite"></p>
+            </div>
+            <button class="friend-requests-switch" id="invisible-mode-switch" type="button" role="switch" aria-checked="false" aria-label="Modo invisível" disabled><span class="friend-requests-switch-track" aria-hidden="true"><span class="friend-requests-switch-thumb"></span></span><span class="friend-requests-switch-label" id="invisible-mode-switch-label">Desativado</span></button>
+          </section>
+          <section class="blocked-users-section" id="blocked-users-section" hidden aria-labelledby="blocked-users-title">
+            <div class="blocked-users-heading">
+              <h3 id="blocked-users-title">Usuários bloqueados</h3>
+              <p>Quem você bloqueou não vê seu perfil nem consegue te enviar solicitações. Desbloquear não restaura a amizade.</p>
+            </div>
+            <div class="blocked-users-list" id="blocked-users-list"></div>
+            <p class="friend-requests-status" id="blocked-users-status" role="status" aria-live="polite"></p>
+          </section>
           <p class="profile-local-note">O ID permite que outras pessoas encontrem seu perfil. Seu e-mail não aparece na busca pública.</p>
         </section>
         </div>
@@ -401,6 +418,10 @@
             <div class="friend-suggestions-heading"><div><span class="section-kicker">DESCUBRA NOVAS CONEXÕES</span><h3 id="friend-suggestions-title">Talvez você conheça</h3></div><span class="friend-suggestions-note">Amigos em comum</span></div>
             <div class="friend-suggestions-list" id="friend-suggestions"></div>
           </section>
+          <div class="friend-search" id="friend-search" hidden>
+            <label for="friend-search-input">Buscar nos seus amigos</label>
+            <input id="friend-search-input" type="search" autocomplete="off" placeholder="Nome ou ID do amigo" />
+          </div>
           <div class="friend-list" id="friend-list"></div>
           <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
         </section>
@@ -415,6 +436,18 @@
         <div class="remove-friend-actions">
           <button class="remove-friend-cancel" id="remove-friend-cancel" type="button">Cancelar</button>
           <button class="remove-friend-confirm" id="remove-friend-confirm" type="button">Remover amizade</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="profile-modal-backdrop remove-friend-backdrop" id="block-user-modal" hidden>
+      <section class="notification-modal remove-friend-dialog panel" role="dialog" aria-modal="true" aria-labelledby="block-user-title" aria-describedby="block-user-text">
+        <span class="section-kicker">AMIZADES</span>
+        <h2 id="block-user-title">Bloquear usuário?</h2>
+        <p id="block-user-text">Vocês deixam de ser amigos e essa pessoa não vê mais seu perfil.</p>
+        <div class="remove-friend-actions">
+          <button class="remove-friend-cancel" id="block-user-cancel" type="button">Cancelar</button>
+          <button class="remove-friend-confirm" id="block-user-confirm" type="button">Bloquear</button>
         </div>
       </section>
     </div>

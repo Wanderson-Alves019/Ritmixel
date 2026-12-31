@@ -40,6 +40,16 @@ export function isRadioListening(listening) {
   return listening?.kind === 'radio';
 }
 
+// Modo invisível: campo ausente = visível (padrão histórico). Ligado, o
+// "Ouvindo agora" não é publicado para ninguém, nem música nem rádio.
+export function isInvisibleMode(profile) {
+  return profile?.invisibleMode === true;
+}
+
+export function shouldPublishCurrentListening(profile) {
+  return Boolean(profile) && !isInvisibleMode(profile);
+}
+
 // Botão ao lado do "Ouvindo agora": rádio leva para a página de rádio;
 // música entra na fila do player.
 export function currentListeningAction(listening, context = 'friend') {

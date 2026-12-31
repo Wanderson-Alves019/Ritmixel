@@ -7,9 +7,9 @@ import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.j
 import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
-import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening } from '../js/current-listening.js';
+import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening, isInvisibleMode, shouldPublishCurrentListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
-import { acceptsFriendRequests, canSendFriendRequest, removeFriendId } from '../js/friendship-policy.js';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -234,6 +234,61 @@ check('amizades: solicitações ativadas/desativadas e remover amigo', () => {
   assert.deepEqual(removeFriendId(['RIT-AAA111', 'RIT-BBB222', 'RIT-CCC333'], 'RIT-BBB222'), ['RIT-AAA111', 'RIT-CCC333']);
   assert.deepEqual(removeFriendId(['RIT-AAA111'], 'RIT-ZZZ999'), ['RIT-AAA111']);
   assert.deepEqual(removeFriendId('não é lista', 'RIT-AAA111'), []);
+});
+
+check('amizades 2: bloquear impede perfil e solicitação nos dois sentidos', () => {
+  const me = 'RIT-ABC234';
+  const other = 'RIT-XYZ789';
+  // Quem foi bloqueado não vê o perfil e recebe a mensagem explícita.
+  const blockedBy = canViewProfile({ ownProfile: {}, target: { ritmixelId: other, blockedUsers: [me] }, myId: me });
+  assert.equal(blockedBy.ok, false);
+  assert.match(blockedBy.reason, /bloqueou você/);
+  assert.equal(blockedBy.relation, 'blocked-by-target');
+  // Quem bloqueou também não abre o perfil do bloqueado sem desbloquear.
+  const blockedTarget = canViewProfile({ ownProfile: { blockedUsers: [other] }, target: { ritmixelId: other }, myId: me });
+  assert.equal(blockedTarget.ok, false);
+  assert.match(blockedTarget.reason, /Você bloqueou/);
+  assert.equal(canViewProfile({ ownProfile: {}, target: { ritmixelId: other }, myId: me }).ok, true);
+  assert.equal(canViewProfile({ ownProfile: { blockedUsers: [me] }, target: { ritmixelId: me }, myId: me }).ok, true);
+  // Solicitação recusada nos dois sentidos do bloqueio.
+  assert.match(canSendFriendRequest({ target: { ritmixelId: other, blockedUsers: [me] }, myId: me, ownFriends: [], ownProfile: {} }).reason, /bloqueou você/);
+  assert.match(canSendFriendRequest({ target: { ritmixelId: other }, myId: me, ownFriends: [], ownProfile: { blockedUsers: [other] } }).reason, /Você bloqueou/);
+  assert.deepEqual(sanitizeRitmixelIdList([other, other, 'lixo', 42, me]), [other, me]);
+});
+
+check('amizades 2: favoritos no topo, busca e amigos em comum', () => {
+  const friends = [
+    { ritmixelId: 'RIT-AAA222', displayName: 'Ana' },
+    { ritmixelId: 'RIT-BBB333', displayName: 'João Pedro' },
+    { ritmixelId: 'RIT-CCC444', displayName: 'Maria' },
+  ];
+  assert.deepEqual(
+    sortFriendsFavoritesFirst(friends, ['RIT-CCC444']).map((f) => f.ritmixelId),
+    ['RIT-CCC444', 'RIT-AAA222', 'RIT-BBB333'],
+  );
+  assert.deepEqual(sortFriendsFavoritesFirst(friends, []).map((f) => f.ritmixelId), friends.map((f) => f.ritmixelId));
+  assert.deepEqual(toggleFavoriteFriendId([], 'RIT-AAA222'), ['RIT-AAA222']);
+  assert.deepEqual(toggleFavoriteFriendId(['RIT-AAA222'], 'RIT-AAA222'), []);
+  // Busca por nome sem acento/caixa e por ID.
+  assert.deepEqual(filterFriendsBySearch(friends, 'joao').map((f) => f.displayName), ['João Pedro']);
+  assert.deepEqual(filterFriendsBySearch(friends, 'bbb333').map((f) => f.displayName), ['João Pedro']);
+  assert.equal(filterFriendsBySearch(friends, '').length, 3);
+  assert.equal(filterFriendsBySearch(friends, 'zzz').length, 0);
+  // Interseção sem contar nenhum dos dois.
+  assert.deepEqual(
+    mutualFriendIds(['RIT-AAA222', 'RIT-BBB333', 'RIT-XYZ789'], ['RIT-BBB333', 'RIT-CCC444', 'RIT-ABC234'], 'RIT-ABC234', 'RIT-XYZ789'),
+    ['RIT-BBB333'],
+  );
+  assert.deepEqual(mutualFriendIds([], ['RIT-BBB333'], 'RIT-ABC234', 'RIT-XYZ789'), []);
+});
+
+check('amizades 2: modo invisível não publica Ouvindo agora', () => {
+  assert.equal(isInvisibleMode({}), false);
+  assert.equal(isInvisibleMode({ invisibleMode: false }), false);
+  assert.equal(isInvisibleMode({ invisibleMode: true }), true);
+  assert.equal(shouldPublishCurrentListening({}), true);
+  assert.equal(shouldPublishCurrentListening({ invisibleMode: true }), false);
+  assert.equal(shouldPublishCurrentListening(null), false);
 });
 
 console.log(`\n${passed} verificações passaram.`);

@@ -33,6 +33,21 @@ service cloud.firestore {
         && ((get(path).data.requesterId == idA && get(path).data.recipientId == idB)
           || (get(path).data.requesterId == idB && get(path).data.recipientId == idA));
     }
+    function validIdList(value, maxSize) {
+      return value is list && value.size() <= maxSize;
+    }
+    // Numa lista de IDs do próprio perfil, cada gravação adiciona no máximo
+    // um ID novo e ele precisa ser um ID Ritmixel válido (remover é livre).
+    function onlyAddedValidId(newList, oldList) {
+      let added = newList.removeAll(oldList is list ? oldList : []);
+      return added.size() == 0 || (added.size() == 1 && isRitmixelId(added[0]));
+    }
+    function blockedBetween(idA, idB) {
+      let blockedByA = get(/databases/$(database)/documents/users/$(idA)).data.get('blockedUsers', []);
+      let blockedByB = get(/databases/$(database)/documents/users/$(idB)).data.get('blockedUsers', []);
+      return (blockedByA is list && blockedByA.hasAny([idB]))
+        || (blockedByB is list && blockedByB.hasAny([idA]));
+    }
     function validPlaylistId(playlistId) {
       return playlistId == 'favorites'
         || playlistId in ['playlist-1', 'playlist-2', 'playlist-3', 'playlist-4', 'playlist-5', 'playlist-6', 'playlist-7', 'playlist-8', 'playlist-9'];
@@ -102,7 +117,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'badgeIds', 'friends',
           'listenSecondsByYear', 'listenTotalSeconds', 'createdAt', 'updatedAt', 'favoriteGenre',
-          'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests'
+          'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
+            'blockedUsers', 'favoriteFriendIds', 'invisibleMode'
         ])
         && request.resource.data.ritmixelId == ritmixelId
         && request.resource.data.displayName is string
@@ -116,19 +132,40 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && allowedGenre(request.resource.data.favoriteGenre)
         && (!('acceptFriendRequests' in request.resource.data)
-          || request.resource.data.acceptFriendRequests is bool);
+          || request.resource.data.acceptFriendRequests is bool)
+        && (!('blockedUsers' in request.resource.data)
+          || validIdList(request.resource.data.blockedUsers, 500))
+        && (!('favoriteFriendIds' in request.resource.data)
+          || validIdList(request.resource.data.favoriteFriendIds, 500))
+        && (!('invisibleMode' in request.resource.data)
+          || request.resource.data.invisibleMode is bool);
       allow update: if hasAuthIndex()
         && ((myRitmixelId() == ritmixelId
           && request.resource.data.ritmixelId == resource.data.ritmixelId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'photoURL', 'avatarId', 'favoriteGenre', 'friends',
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
-            'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests'
+            'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
+            'blockedUsers', 'favoriteFriendIds', 'invisibleMode'
           ])
           && request.resource.data.updatedAt == request.time
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
           && (!('acceptFriendRequests' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.acceptFriendRequests is bool)
+          && (!('invisibleMode' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.invisibleMode is bool)
+          && (!('blockedUsers' in request.resource.data.diff(resource.data).affectedKeys())
+            || (validIdList(request.resource.data.blockedUsers, 500)
+              && onlyAddedValidId(request.resource.data.blockedUsers, resource.data.get('blockedUsers', []))))
+          && (!('favoriteFriendIds' in request.resource.data.diff(resource.data).affectedKeys())
+            || (validIdList(request.resource.data.favoriteFriendIds, 500)
+              && onlyAddedValidId(request.resource.data.favoriteFriendIds, resource.data.get('favoriteFriendIds', []))))
+          // Modo invisível ligado não convive com "Ouvindo agora" publicado:
+          // ligar limpa na mesma gravação e publicar com ele ligado é negado.
+          && (!(('invisibleMode' in request.resource.data.diff(resource.data).affectedKeys())
+              || ('currentListening' in request.resource.data.diff(resource.data).affectedKeys()))
+            || request.resource.data.get('invisibleMode', false) != true
+            || request.resource.data.get('currentListening', null) == null)
           && (!('friends' in request.resource.data) || request.resource.data.friends is list)
           && (!('listenSecondsByYear' in request.resource.data) || request.resource.data.listenSecondsByYear is map)
           && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
@@ -138,11 +175,18 @@ service cloud.firestore {
           && (!('currentListening' in request.resource.data.diff(resource.data).affectedKeys())
             || validCurrentListening(request.resource.data.currentListening)))
           || (myRitmixelId() != ritmixelId
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'favoriteFriendIds', 'updatedAt'])
             && request.resource.data.updatedAt == request.time
             && request.resource.data.friends is list
             && resource.data.friends is list
+            && (!('favoriteFriendIds' in request.resource.data.diff(resource.data).affectedKeys())
+              || (resource.data.get('favoriteFriendIds', []) is list
+                && resource.data.get('favoriteFriendIds', []).hasAny([myRitmixelId()])
+                && !request.resource.data.favoriteFriendIds.hasAny([myRitmixelId()])
+                && resource.data.get('favoriteFriendIds', []).hasAll(request.resource.data.favoriteFriendIds)
+                && request.resource.data.favoriteFriendIds.size() == resource.data.get('favoriteFriendIds', []).size() - 1))
             && ((acceptedFriendship(myRitmixelId(), ritmixelId)
+                && !('favoriteFriendIds' in request.resource.data.diff(resource.data).affectedKeys())
                 && request.resource.data.friends.hasAll(resource.data.friends)
                 && request.resource.data.friends.hasAny([myRitmixelId()])
                 && request.resource.data.friends.size() <= resource.data.friends.size() + 1)
@@ -151,7 +195,10 @@ service cloud.firestore {
               || (resource.data.friends.hasAny([myRitmixelId()])
                 && !request.resource.data.friends.hasAny([myRitmixelId()])
                 && resource.data.friends.hasAll(request.resource.data.friends)
-                && request.resource.data.friends.size() == resource.data.friends.size() - 1))));
+                && request.resource.data.friends.size() == resource.data.friends.size() - 1)
+              // Só limpar meu ID dos favoritos do outro, sem mexer nos amigos.
+              || (request.resource.data.friends == resource.data.friends
+                && 'favoriteFriendIds' in request.resource.data.diff(resource.data).affectedKeys())));
       allow delete: if signedIn()
         && request.auth.uid == ritmixelId
         && resource.data.uid == request.auth.uid;
@@ -243,6 +290,7 @@ service cloud.firestore {
         && request.resource.data.recipientId != myRitmixelId()
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
         && get(/databases/$(database)/documents/users/$(request.resource.data.recipientId)).data.get('acceptFriendRequests', true) == true
+        && !blockedBetween(request.resource.data.requesterId, request.resource.data.recipientId)
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
@@ -251,7 +299,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requesterId', 'recipientId', 'status', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
         && (request.resource.data.status != 'pending'
-          || get(/databases/$(database)/documents/users/$(request.resource.data.recipientId)).data.get('acceptFriendRequests', true) == true)
+          || (get(/databases/$(database)/documents/users/$(request.resource.data.recipientId)).data.get('acceptFriendRequests', true) == true
+            && !blockedBetween(request.resource.data.requesterId, request.resource.data.recipientId)))
+        && (request.resource.data.status != 'accepted'
+          || !blockedBetween(request.resource.data.requesterId, request.resource.data.recipientId))
         && ((myRitmixelId() == resource.data.recipientId
           && resource.data.status == 'pending'
           && request.resource.data.requesterId == resource.data.requesterId
@@ -266,10 +317,12 @@ service cloud.firestore {
                 && request.resource.data.recipientId == resource.data.requesterId))
             && request.resource.data.status == 'pending'));
       // Ao remover a amizade, um dos dois apaga a solicitação aceita para
-      // poderem se adicionar de novo depois.
+      // poderem se adicionar de novo depois. Ao bloquear, apaga a solicitação
+      // em qualquer estado (o bloqueio já gravado no perfil é a prova).
       allow delete: if hasAuthIndex()
         && myIdIsInRequestPath(requestId)
-        && resource.data.status == 'accepted'
+        && (resource.data.status == 'accepted'
+          || blockedBetween(resource.data.requesterId, resource.data.recipientId))
         && (myRitmixelId() == resource.data.requesterId
           || myRitmixelId() == resource.data.recipientId)
         && requestId == pairRequestId(resource.data.requesterId, resource.data.recipientId);
@@ -291,6 +344,8 @@ service cloud.firestore {
         && request.resource.data.fromPhotoURL is string
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId))
+        && (request.resource.data.type != 'friend_request'
+          || !blockedBetween(myRitmixelId(), request.resource.data.recipientId))
         && ((request.resource.data.type == 'friend_request'
           && request.resource.data.status == 'pending'
           && get(/databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)).data.requesterId == myRitmixelId()

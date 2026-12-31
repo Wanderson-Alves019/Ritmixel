@@ -12,7 +12,7 @@
 // funcionando (só local) se a CDN do Firebase falhar. Nada aqui toca no
 // modo DJ/Sala DJ.
 
-import { buildRadioCurrentListening } from './current-listening.js';
+import { buildRadioCurrentListening, isInvisibleMode } from './current-listening.js';
 
 export { buildRadioCurrentListening };
 
@@ -165,14 +165,16 @@ export async function connectRadioAccount(callbacks = {}) {
     import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
   ]);
   const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle } = firebaseModule;
-  const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = firestoreModule;
+  const { doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } = firestoreModule;
 
   let ritmixelId = '';
   let authGeneration = 0;
+  let stopProfileWatch = null;
 
   watchAuth(async (user) => {
     const generation = ++authGeneration;
     ritmixelId = '';
+    if (stopProfileWatch) { stopProfileWatch(); stopProfileWatch = null; }
     if (!user) {
       callbacks.onSignedOut?.();
       return;
@@ -193,6 +195,17 @@ export async function connectRadioAccount(callbacks = {}) {
       });
       if (generation !== authGeneration) return;
       callbacks.onSignedIn?.({ profile, prefs: merged });
+      // Acompanha o perfil: se o modo invisível mudar em outra aba/aparelho,
+      // a rádio para de publicar (ou volta a publicar) e o painel avisa.
+      stopProfileWatch = onSnapshot(doc(db, 'users', ritmixelId), (snapshot) => {
+        if (generation !== authGeneration || !snapshot.exists()) return;
+        const data = snapshot.data();
+        callbacks.onProfileUpdated?.({
+          displayName: typeof data.displayName === 'string' && data.displayName ? data.displayName : profile.displayName,
+          photoURL: typeof data.photoURL === 'string' && data.photoURL ? data.photoURL : profile.photoURL,
+          invisibleMode: isInvisibleMode(data),
+        });
+      }, () => {});
     } catch (error) {
       if (generation !== authGeneration) return;
       callbacks.onError?.(error);
@@ -216,6 +229,9 @@ export async function connectRadioAccount(callbacks = {}) {
     async publishListening(station, artPath) {
       const listening = buildRadioCurrentListening(station, artPath);
       if (!ritmixelId || !listening) return false;
+      // Modo invisível: a rádio não aparece no "Ouvindo agora" de ninguém.
+      const ownSnapshot = await getDoc(doc(db, 'users', ritmixelId));
+      if (ownSnapshot.exists() && isInvisibleMode(ownSnapshot.data())) return false;
       await updateDoc(doc(db, 'users', ritmixelId), {
         currentListening: { ...listening, updatedAt: serverTimestamp() },
         updatedAt: serverTimestamp(),
@@ -224,6 +240,10 @@ export async function connectRadioAccount(callbacks = {}) {
     },
     async clearListening() {
       if (!ritmixelId) return false;
+      // Só limpa se o "Ouvindo agora" atual for da rádio: nunca apaga a
+      // música que o player publicou depois.
+      const ownSnapshot = await getDoc(doc(db, 'users', ritmixelId));
+      if (!ownSnapshot.exists() || ownSnapshot.data().currentListening?.kind !== 'radio') return false;
       await updateDoc(doc(db, 'users', ritmixelId), {
         currentListening: null,
         updatedAt: serverTimestamp(),
