@@ -15,10 +15,14 @@ const pageIndicator = document.querySelector('#retrospective-page-indicator');
 const brandLogo = new Image();
 const ART_WIDTH = 1080;
 const ART_HEIGHT = 1920;
-const GIF_WIDTH = 720;
-const GIF_HEIGHT = 1280;
-const GIF_PAGE_HOLD = 24;
-const GIF_TRANSITION_FRAMES = 16;
+// GIF enxuto: 540×960, parada curta e transição de 5 quadros (400 ms a
+// 80 ms/quadro) — 5 estágios × 21 quadros = 105 quadros no total.
+const GIF_WIDTH = 540;
+const GIF_HEIGHT = 960;
+const GIF_PAGE_HOLD = 16;
+const GIF_TRANSITION_FRAMES = 5;
+const PREVIEW_HOLD_MS = 2600;
+const PREVIEW_TRANSITION_MS = 400;
 const PAGE_COUNT = 3;
 const OUTRO_STAGE = PAGE_COUNT + 1;
 const GIF_STAGE_COUNT = OUTRO_STAGE + 1;
@@ -52,6 +56,29 @@ let previewFrameId = 0;
 let previewSequenceToken = 0;
 let userNavigated = false;
 let modalObserver;
+// Estado da retrospectiva: 'loading' | 'empty' | 'error' | 'ready'.
+// Começa 'empty': sem dados reais nunca mostramos estatísticas zeradas
+// nem liberamos PNG/GIF. Ver setRetrospectiveState().
+let retrospectiveState = 'empty';
+let retrospectiveStateMessage = '';
+let visibleStage = 0; // 0=capa, 1..3=páginas, OUTRO_STAGE=encerramento
+let previewPaused = false;
+let gifGenerating = false;
+let gifCancelRequested = false;
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+// Cache dos textos acessíveis: aria-live só é tocado quando o estágio muda.
+const accessibleTextCache = new Map();
+function setAccessibleText(element, key, value) {
+  if (!element || accessibleTextCache.get(key) === value) return;
+  accessibleTextCache.set(key, value);
+  if (key === 'canvas-label') element.setAttribute('aria-label', value);
+  else {
+    element.textContent = value;
+    if (element === pageIndicator) {
+      element.setAttribute('aria-label', `${value}. Pausar ou retomar o avanço automático das páginas da retrospectiva`);
+    }
+  }
+}
 
 const logoReady = new Promise((resolve) => {
   brandLogo.onload = () => { renderAllPages(); resolve(); };
@@ -124,6 +151,165 @@ function drawCover(context, data) {
   text(context, 'Ritmixel · sua música, seu ritmo.', centerX, 1300, 18, '#c9bdd8', 500, 'center');
   context.restore();
 }
+
+const STATE_DEFAULT_MESSAGES = {
+  loading: 'Carregando seus dados…',
+  empty: 'Quando houver escuta registrada, suas páginas aparecem aqui.',
+  error: 'Não foi possível carregar seus dados. Tente novamente.',
+};
+function wrapCanvasText(context, value, maxWidth, size, weight = 500) {
+  const words = String(value || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let lineText = '';
+  setFont(context, size, weight);
+  for (const word of words) {
+    const candidate = lineText ? `${lineText} ${word}` : word;
+    if (lineText && context.measureText(candidate).width > maxWidth) { lines.push(lineText); lineText = word; }
+    else lineText = candidate;
+  }
+  if (lineText) lines.push(lineText);
+  return lines.slice(0, 4);
+}
+function drawPlaceholder() {
+  if (!canvas || !ctx) return;
+  const message = retrospectiveStateMessage || STATE_DEFAULT_MESSAGES[retrospectiveState] || STATE_DEFAULT_MESSAGES.empty;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  backdrop(ctx, 0);
+  const centerX = ART_WIDTH / 2;
+  ctx.save();
+  [260, 330, 410].forEach((radius, index) => {
+    ctx.beginPath(); ctx.arc(centerX, 780, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,131,228,${.18 - index * .035})`; ctx.lineWidth = 2; ctx.stroke();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(ctx, centerX - 130, 650, 260, 260, 64); ctx.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) ctx.drawImage(brandLogo, centerX - 108, 672, 216, 216);
+  else text(ctx, 'R', centerX, 822, 145, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  const title = retrospectiveState === 'loading' ? 'Preparando sua retrospectiva' : 'Sua retrospectiva aparece aqui';
+  text(ctx, fitText(ctx, title, 920, 54, 700, '"Space Grotesk", sans-serif'), centerX, 1090, 54, '#fffaff', 700, 'center', '"Space Grotesk", sans-serif');
+  wrapCanvasText(ctx, message, 820, 26).forEach((lineText, index) => {
+    text(ctx, lineText, centerX, 1165 + index * 40, 26, '#c9bdd8', 500, 'center');
+  });
+  line(ctx, centerX - 120, 1360, centerX + 120, 1360, 'rgba(255,255,255,.26)', 2);
+  text(ctx, 'Ritmixel · sua música, seu ritmo.', centerX, 1420, 18, '#a99dbb', 500, 'center');
+  ctx.restore();
+  const label = `${title}. ${message}`;
+  setAccessibleText(pageIndicator, 'indicator', retrospectiveState === 'loading' ? 'Carregando…' : retrospectiveState === 'error' ? 'Não foi possível carregar' : 'Sem dados ainda');
+  setAccessibleText(canvas, 'canvas-label', `${label} Arte vertical 9:16 da retrospectiva Ritmixel.`);
+  setAccessibleText(canvasAlternative, 'alternative', label);
+  if (pagePrevious) pagePrevious.disabled = true;
+  if (pageNext) pageNext.disabled = true;
+}
+function hasRealRetrospectiveData(data) {
+  if (!data || typeof data !== 'object') return false;
+  const positive = (value) => Number(value) > 0;
+  const periodTotal = data.periodSeconds && typeof data.periodSeconds === 'object'
+    ? Object.values(data.periodSeconds).reduce((sum, value) => sum + (Number(value) || 0), 0) : 0;
+  return positive(data.minutes) || positive(data.videoPlays) || positive(data.distinctVideos)
+    || (Array.isArray(data.tracks) && data.tracks.some((track) => positive(track?.count)))
+    || (Array.isArray(data.monthSeconds) && data.monthSeconds.some(positive))
+    || (Array.isArray(data.dailyListening) && data.dailyListening.some((day) => positive(day?.seconds)))
+    || periodTotal > 0;
+}
+function syncDownloadButtons() {
+  const ready = retrospectiveState === 'ready';
+  if (download) download.disabled = !ready || gifGenerating;
+  if (gifDownload) gifDownload.disabled = !ready && !gifGenerating;
+  if (yearSelect) yearSelect.disabled = gifGenerating;
+}
+let pauseToggle = document.querySelector('#retrospective-pause-toggle');
+function syncPauseToggle() {
+  const reduced = reducedMotionQuery.matches;
+  const paused = previewPaused || reduced;
+  if (pauseToggle) {
+    pauseToggle.disabled = retrospectiveState !== 'ready' || reduced;
+    pauseToggle.setAttribute('aria-pressed', String(paused));
+    pauseToggle.textContent = reduced
+      ? 'Avanço automático desativado'
+      : previewPaused ? 'Retomar avanço automático' : 'Pausar avanço automático';
+    pauseToggle.title = reduced
+      ? 'Desativado porque seu sistema prefere menos movimento.'
+      : 'Pausa ou retoma a troca automática de páginas da retrospectiva.';
+  }
+  if (pageIndicator) {
+    pageIndicator.setAttribute('aria-pressed', String(paused));
+    pageIndicator.setAttribute('aria-disabled', String(reduced || retrospectiveState !== 'ready'));
+    pageIndicator.title = reduced
+      ? 'Avanço automático desativado pela preferência de menos movimento.'
+      : previewPaused ? 'Retomar o avanço automático' : 'Pausar o avanço automático';
+  }
+}
+function ensurePauseToggle() {
+  if (!pauseToggle && pageIndicator?.parentNode) {
+    pauseToggle = document.createElement('button');
+    pauseToggle.id = 'retrospective-pause-toggle';
+    pauseToggle.type = 'button';
+    pauseToggle.className = 'retrospective-page-button retrospective-pause-toggle';
+    pageIndicator.after(pauseToggle);
+  }
+  if (pauseToggle && !pauseToggle.dataset.retrospectiveBound) {
+    pauseToggle.dataset.retrospectiveBound = 'true';
+    pauseToggle.addEventListener('click', () => togglePreviewPaused());
+  }
+  if (pageIndicator) {
+    pageIndicator.setAttribute('tabindex', '0');
+    pageIndicator.setAttribute('role', 'button');
+    pageIndicator.setAttribute('aria-label', 'Pausar ou retomar o avanço automático das páginas da retrospectiva');
+  }
+  syncPauseToggle();
+}
+function drawStageOpaque(stage) {
+  if (!canvas || !ctx) return;
+  visibleStage = stage;
+  if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, .25);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(stageCanvas(stage), 0, 0, canvas.width, canvas.height);
+  setPreviewStageLabel(stage);
+}
+function pausePreview() {
+  previewPaused = true;
+  cancelPreviewAnimation();
+  // Nunca congela no meio da transição: mostra o estágio atual opaco.
+  if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
+  syncPauseToggle();
+}
+function resumePreview() {
+  previewPaused = false;
+  userNavigated = false;
+  syncPauseToggle();
+  playPreviewAnimation(visibleStage);
+}
+function togglePreviewPaused() {
+  if (retrospectiveState !== 'ready' || reducedMotionQuery.matches) return;
+  if (previewPaused || userNavigated) resumePreview();
+  else pausePreview();
+}
+/**
+ * Contrato com js/app.js: define o estado da retrospectiva.
+ * 'loading' | 'empty' | 'error': placeholder com a mensagem (opcional),
+ * downloads desabilitados e nenhuma estatística zerada.
+ * 'ready': downloads habilitados e renderização normal.
+ * Chamadas posteriores vencem o estado inferido por drawRetrospective().
+ */
+export function setRetrospectiveState(state, message = '') {
+  if (!['loading', 'empty', 'error', 'ready'].includes(state)) return;
+  retrospectiveState = state;
+  retrospectiveStateMessage = typeof message === 'string' ? message : '';
+  if (state !== 'ready') {
+    if (gifGenerating) gifCancelRequested = true;
+    cancelPreviewAnimation();
+    drawPlaceholder();
+  } else {
+    renderAllPages();
+    drawStageOpaque(visibleStage);
+    if (!previewPaused && !userNavigated) playPreviewAnimation(visibleStage);
+  }
+  syncDownloadButtons();
+  syncPauseToggle();
+}
+
 function panel(context, x, y, w, h, accent = 'rgba(255,255,255,.07)') {
   context.fillStyle = accent; roundedRect(context, x, y, w, h, 28); context.fill();
   context.strokeStyle = 'rgba(255,255,255,.1)'; context.lineWidth = 2; context.stroke();
@@ -166,7 +352,7 @@ function drawPageOne(context, data) {
   text(context, 'TEMPO DE ESCUTA NO ANO', 100, 370, 20, '#ff80df', 700);
   text(context, fmt(minutes), 95, 467, 105, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
   text(context, 'minutos de música no Ritmixel', 105, 515, 23, '#d6c9e1', 600);
-  drawMetricCard(context, 62, 575, 465, 'FAIXAS EM PLAY', fmt(videoPlays), 'reproduções de links individuais');
+  drawMetricCard(context, 62, 575, 465, 'FAIXAS TOCADAS', fmt(videoPlays), 'reproduções de links individuais');
   drawMetricCard(context, 553, 575, 465, 'NA SUA JORNADA', memberDuration(Math.max(0, Number(memberDays) || 0)), 'de perfil no Ritmixel');
   panel(context, 62, 730, 956, 86, 'rgba(255,255,255,.055)');
   text(context, 'TEMPO TOTAL DE ESCUTA', 92, 767, 16, '#d1c5df', 700);
@@ -177,8 +363,8 @@ function drawPageOne(context, data) {
   drawMetricCard(context, 553, 1080, 465, 'VÍDEOS DIFERENTES', fmt(distinctVideos), 'links individuais que você explorou');
   const topTrack = (tracks || [])[0];
   panel(context, 62, 1235, 956, 135);
-  text(context, 'FAIXA EM REPEAT', 92, 1275, 18, '#ff80df', 700);
-  text(context, fitText(context, topTrack?.title || 'Seu próximo repeat começa aqui', 875, 29, 700, '"Space Grotesk", sans-serif'), 92, 1322, 29, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
+  text(context, 'FAIXA MAIS OUVIDA', 92, 1275, 18, '#ff80df', 700);
+  text(context, fitText(context, topTrack?.title || 'Sua próxima faixa favorita começa aqui', 875, 29, 700, '"Space Grotesk", sans-serif'), 92, 1322, 29, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
   text(context, fitText(context, topTrack ? `${topTrack.artist ? `${topTrack.artist} · ` : ''}${fmt(topTrack.count)} reproduções` : 'As reproduções individuais vão revelar sua faixa mais repetida.', 875, 17), 92, 1352, 17, '#c9bdd8', 500);
   const films = Math.floor(Math.max(0, Number(minutes) || 0) / 120), remainderFilm = Math.max(0, Number(minutes) || 0) % 120;
   panel(context, 62, 1390, 956, 125, 'rgba(255,255,255,.055)');
@@ -186,7 +372,7 @@ function drawPageOne(context, data) {
   const filmTitle = films ? `Daria para ver ${fmt(films)} ${films === 1 ? 'filme' : 'filmes'} de 2 horas` : 'Quase um filme de 2 horas — e contando';
   text(context, fitText(context, filmTitle, 875, 27, 700, '"Space Grotesk", sans-serif'), 92, 1475, 27, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
   text(context, `${fmt(minutes)} min de escuta${films ? ` · mais ${remainderFilm} min no próximo` : ''}`, 92, 1500, 15, '#c9bdd8', 500);
-  text(context, 'SUAS FAIXAS EM REPEAT', 62, 1565, 20, '#ff80df', 700);
+  text(context, 'SUAS FAIXAS MAIS OUVIDAS', 62, 1565, 20, '#ff80df', 700);
   text(context, 'Os links individuais que você mais reproduziu neste ano', 62, 1593, 16, '#9e93b1', 500);
   const ranked = (tracks || []).slice(0, 4);
   if (!ranked.length) {
@@ -204,7 +390,7 @@ function drawPageTwo(context, data) {
   pill(context, 65, 195, `CAPÍTULO 02 · ${data.year}`, '#9ff3e3');
   text(context, 'SEU RITMO,', 65, 310, 70, '#f8f3ff', 700, 'left', '"Space Grotesk", sans-serif');
   text(context, 'DIA APÓS DIA.', 65, 392, 70, '#8af0dc', 700, 'left', '"Space Grotesk", sans-serif');
-  text(context, 'Pequenos play, grandes hábitos.', 70, 441, 22, '#c2d7d8', 500);
+  text(context, 'Pequenas escutas, grandes hábitos.', 70, 441, 22, '#c2d7d8', 500);
   panel(context, 62, 490, 956, 240, 'rgba(108,235,211,.08)');
   text(context, fmt(metrics.activeDays), 100, 625, 124, '#f8fffd', 700, 'left', '"Space Grotesk", sans-serif');
   text(context, 'DIAS ATIVOS', 104, 680, 21, '#9ff3e3', 700);
@@ -212,9 +398,9 @@ function drawPageTwo(context, data) {
   panel(context, 62, 758, 956, 168, 'rgba(255,255,255,.055)');
   text(context, 'SUA MAIOR SEQUÊNCIA', 95, 803, 18, '#bceee7', 700);
   text(context, `${fmt(metrics.streakDays)} ${metrics.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}`, 95, 865, 43, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
-  text(context, 'Constância também tem seu próprio groove.', 95, 901, 17, '#b8cad1', 500);
+  text(context, 'Constância também tem seu próprio ritmo.', 95, 901, 17, '#b8cad1', 500);
   panel(context, 62, 954, 956, 230);
-  text(context, 'DESCOBERTA & REPEAT', 95, 1000, 19, '#ff9ce8', 700);
+  text(context, 'DESCOBERTA E REPETIÇÃO', 95, 1000, 19, '#ff9ce8', 700);
   const discoveries = metrics.distinctVideos, repeats = metrics.replays, combined = discoveries + repeats;
   const discoverPercent = combined ? Math.round(discoveries / combined * 100) : 0;
   const repeatPercent = combined ? 100 - discoverPercent : 0;
@@ -222,7 +408,7 @@ function drawPageTwo(context, data) {
   text(context, 'vídeos descobertos', 100, 1113, 16, '#d2c7e2', 500);
   text(context, `${discoverPercent}%`, 100, 1139, 20, '#ff9ce8', 700);
   text(context, fmt(repeats), 560, 1082, 50, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
-  text(context, 'replays no ano', 562, 1113, 16, '#d2c7e2', 500);
+  text(context, 'repetições no ano', 562, 1113, 16, '#d2c7e2', 500);
   text(context, `${repeatPercent}%`, 562, 1139, 20, '#c7aeff', 700);
   const barX = 100, barY = 1152, barW = 850, barH = 12;
   context.fillStyle = 'rgba(255,255,255,.08)'; roundedRect(context, barX, barY, barW, barH, 6); context.fill();
@@ -293,7 +479,7 @@ function drawPageThree(context, data) {
   const positions = [[62, 1035], [553, 1035], [62, 1184], [553, 1184]];
   metrics.badges.forEach((badge, index) => drawBadge(context, badge, positions[index][0], positions[index][1], 465));
   panel(context, 62, 1360, 956, 380, 'rgba(255,255,255,.055)');
-  text(context, 'CONQUISTAS FEITAS DOS SEUS PLAY', 100, 1410, 19, '#c6b0ff', 700);
+  text(context, 'CONQUISTAS DAS SUAS ESCUTAS', 100, 1410, 19, '#c6b0ff', 700);
   const earned = metrics.earnedBadges;
   if (!earned.length) {
     text(context, 'Cada conquista começa com uma faixa.', 100, 1485, 26, '#fffaff', 700, 'left', '"Space Grotesk", sans-serif');
@@ -313,11 +499,11 @@ function buildAlternative(data, pageIndex) {
     const artist = data.topArtist?.name ? `Artista ou canal em destaque: ${data.topArtist.name}, ${fmt(data.topArtist.count)} reproduções.` : 'Artista ou canal em destaque não identificado.';
     const peak = data.peakMonth ? `Mês de maior escuta: ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(data.year, data.peakMonth.month - 1, 1))}.` : 'Mês de maior escuta ainda não identificado.';
     const ranking = (data.tracks || []).slice(0, 5).map((track, index) => `${index + 1}. ${track.title || track.videoId || 'Vídeo'}, ${fmt(track.count)} reproduções`).join('; ') || 'Ainda não há links individuais no ranking.';
-    return `Página 1 de 3, resumo de ${data.year}${name}. ${fmt(data.minutes)} minutos no ano; ${fmt(data.totalMinutes)} minutos acumulados; ${fmt(data.videoPlays)} reproduções de links individuais e ${fmt(data.distinctVideos)} vídeos diferentes. ${artist} ${peak} Faixas em repeat: ${ranking}.`;
+    return `Página 1 de 3, resumo de ${data.year}${name}. ${fmt(data.minutes)} minutos no ano; ${fmt(data.totalMinutes)} minutos acumulados; ${fmt(data.videoPlays)} reproduções de links individuais e ${fmt(data.distinctVideos)} vídeos diferentes. ${artist} ${peak} Faixas mais ouvidas: ${ranking}.`;
   }
   if (pageIndex === 1) {
     const periods = metrics.periods.map((period) => `${period.label}: ${period.percent}%`).join('; ');
-    return `Página 2 de 3, dias ativos e hábitos de ${data.year}${name}. ${fmt(metrics.activeDays)} dias ativos, contando dias com pelo menos 60 segundos. Maior sequência consecutiva: ${fmt(metrics.streakDays)} dias. Descoberta: ${fmt(metrics.distinctVideos)} vídeos distintos, ${Math.round((metrics.distinctVideos / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Repeat: ${fmt(metrics.replays)} replays anuais, ${Math.round((metrics.replays / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Períodos do dia: ${periods}. Melhor período: ${metrics.bestPeriod?.label || 'sem dados suficientes'}.`;
+    return `Página 2 de 3, dias ativos e hábitos de ${data.year}${name}. ${fmt(metrics.activeDays)} dias ativos, contando dias com pelo menos 60 segundos. Maior sequência consecutiva: ${fmt(metrics.streakDays)} dias. Descoberta: ${fmt(metrics.distinctVideos)} vídeos distintos, ${Math.round((metrics.distinctVideos / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Repetição: ${fmt(metrics.replays)} repetições no ano, ${Math.round((metrics.replays / Math.max(1, metrics.distinctVideos + metrics.replays)) * 100)}%. Períodos do dia: ${periods}. Melhor período: ${metrics.bestPeriod?.label || 'sem dados suficientes'}.`;
   }
   const compareText = comparison
     ? `Comparação anual entre ${comparison.year ?? data.year} e ${comparison.previousYear ?? 'o ano anterior'}: variação de ${deltaCopy(comparison.minutesDelta, 'minutos')} e ${deltaCopy(comparison.playsDelta, 'reproduções')}.`
@@ -326,11 +512,12 @@ function buildAlternative(data, pageIndex) {
   return `Página 3 de 3, comparação anual e conquistas de ${data.year}${name}. ${compareText} Selos calculados sem persistência: ${badges}.`;
 }
 function updateNavigation() {
-  if (pageIndicator) pageIndicator.textContent = `Página ${currentPage + 1} de ${PAGE_COUNT}`;
+  if (retrospectiveState !== 'ready') return;
+  setAccessibleText(pageIndicator, 'indicator', `Página ${currentPage + 1} de ${PAGE_COUNT}`);
   if (pagePrevious) pagePrevious.disabled = currentPage === 0;
   if (pageNext) pageNext.disabled = currentPage === PAGE_COUNT - 1;
-  if (canvas) canvas.setAttribute('aria-label', `Página ${currentPage + 1} de 3: ${['Resumo anual', 'Dias ativos, repetições e períodos', 'Comparação anual e conquistas'][currentPage]}. Arte vertical 9:16 da retrospectiva Ritmixel.`);
-  if (canvasAlternative) canvasAlternative.textContent = buildAlternative(current, currentPage);
+  setAccessibleText(canvas, 'canvas-label', `Página ${currentPage + 1} de 3: ${['Resumo anual', 'Dias ativos, repetições e períodos', 'Comparação anual e conquistas'][currentPage]}. Arte vertical 9:16 da retrospectiva Ritmixel.`);
+  setAccessibleText(canvasAlternative, 'alternative', buildAlternative(current, currentPage));
 }
 function renderAllPages() {
   if (!canvas || !ctx) return;
@@ -344,8 +531,10 @@ function renderAllPages() {
     else drawPageThree(pageContext, data);
     addBrand(pageContext, index + 1);
   });
-  showPage(currentPage, false);
-  updateNavigation();
+  // Fora de 'ready' as páginas ficam só nos canvases internos: a tela
+  // continua no placeholder, sem estatísticas zeradas.
+  if (retrospectiveState === 'ready') { drawStageOpaque(visibleStage); }
+  else drawPlaceholder();
 }
 function drawOutroArtwork(context, data, progress) {
   backdrop(context, 2);
@@ -376,24 +565,14 @@ function drawOutroArtwork(context, data, progress) {
 }
 function showPage(index, manual = true) {
   const nextPage = Math.max(0, Math.min(PAGE_COUNT - 1, index));
-  const pageChanged = nextPage !== currentPage;
   currentPage = nextPage;
-  if (!canvas || !ctx) return;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(pageCanvases[currentPage], 0, 0, canvas.width, canvas.height);
-  if (pageChanged || manual) updateNavigation();
-  if (manual) { userNavigated = true; cancelPreviewAnimation(); }
+  if (manual) { userNavigated = true; previewPaused = true; cancelPreviewAnimation(); syncPauseToggle(); }
+  if (retrospectiveState !== 'ready') { drawPlaceholder(); return; }
+  drawStageOpaque(currentPage + 1);
 }
-function showCover(progress = 1) {
-  if (!canvas || !ctx) return;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const scale = .96 + Math.min(1, Math.max(0, progress)) * .04;
-  const width = canvas.width * scale, height = canvas.height * scale;
-  ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0, progress) * 2.5);
-  ctx.drawImage(coverCanvas, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height); ctx.restore();
-  if (pageIndicator) pageIndicator.textContent = `Abertura · ${current.year}`;
-  if (canvas) canvas.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
-  if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
+function showCover() {
+  if (retrospectiveState !== 'ready') { drawPlaceholder(); return; }
+  drawStageOpaque(0);
 }
 function stageCanvas(stage) {
   if (stage === 0) return coverCanvas;
@@ -415,13 +594,17 @@ function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, heig
 }
 function setPreviewStageLabel(stage) {
   if (stage === 0) {
-    if (pageIndicator) pageIndicator.textContent = `Abertura · ${current.year}`;
-    canvas?.setAttribute('aria-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
-    if (canvasAlternative) canvasAlternative.textContent = `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`;
+    setAccessibleText(pageIndicator, 'indicator', `Abertura · ${current.year}`);
+    setAccessibleText(canvas, 'canvas-label', `Capa de abertura da Retrospectiva ${current.year}, com a logo Ritmixel centralizada. Arte vertical 9:16.`);
+    setAccessibleText(canvasAlternative, 'alternative', `Capa de abertura da Retrospectiva ${current.year}, logo Ritmixel centralizada e título “Retrospectiva ${current.year}”.`);
+    if (pagePrevious) pagePrevious.disabled = true;
+    if (pageNext) pageNext.disabled = false;
   } else if (stage === OUTRO_STAGE) {
-    if (pageIndicator) pageIndicator.textContent = `Encerramento · ${current.year}`;
-    canvas?.setAttribute('aria-label', `Encerramento animado da Retrospectiva ${current.year}, com a logo Ritmixel e ondas sonoras. Arte vertical 9:16.`);
-    if (canvasAlternative) canvasAlternative.textContent = `Encerramento da Retrospectiva ${current.year}: Até a próxima. Que venham novos momentos musicais.`;
+    setAccessibleText(pageIndicator, 'indicator', `Encerramento · ${current.year}`);
+    setAccessibleText(canvas, 'canvas-label', `Encerramento animado da Retrospectiva ${current.year}, com a logo Ritmixel e ondas sonoras. Arte vertical 9:16.`);
+    setAccessibleText(canvasAlternative, 'alternative', `Encerramento da Retrospectiva ${current.year}: Até a próxima. Que venham novos momentos musicais.`);
+    if (pagePrevious) pagePrevious.disabled = false;
+    if (pageNext) pageNext.disabled = true;
   } else {
     currentPage = stage - 1;
     updateNavigation();
@@ -438,34 +621,68 @@ export function drawRetrospective(data = {}) {
   if (Object.prototype.hasOwnProperty.call(data, 'comparison') && data.comparison === null) current.comparison = null;
   if (!Array.isArray(current.dailyListening)) current.dailyListening = [];
   if (!current.periodSeconds || typeof current.periodSeconds !== 'object') current.periodSeconds = {};
+  // Só vira 'ready' com dados reais; dados zerados caem no placeholder
+  // 'empty'. O app.js pode forçar outro estado depois desta chamada com
+  // setRetrospectiveState(), que sempre vence esta inferência.
+  retrospectiveState = hasRealRetrospectiveData(current) ? 'ready' : 'empty';
+  if (retrospectiveState !== 'ready' && gifGenerating) gifCancelRequested = true;
+  if (retrospectiveState === 'ready') retrospectiveStateMessage = '';
   renderAllPages();
+  syncDownloadButtons();
+  syncPauseToggle();
+  if (retrospectiveState === 'ready' && !previewPaused && !userNavigated
+    && retrospectiveModal && !retrospectiveModal.hidden) playPreviewAnimation(visibleStage);
 }
 function cancelPreviewAnimation() {
   previewSequenceToken += 1;
   if (previewFrameId) cancelAnimationFrame(previewFrameId);
   previewFrameId = 0;
 }
-function playPreviewAnimation() {
-  if (!canvas || retrospectiveModal?.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches || userNavigated) return;
+function playPreviewAnimation(fromStage = visibleStage) {
+  if (!canvas || retrospectiveState !== 'ready' || retrospectiveModal?.hidden
+    || reducedMotionQuery.matches || userNavigated || previewPaused) {
+    if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
+    syncPauseToggle();
+    return;
+  }
   cancelPreviewAnimation();
-  const token = previewSequenceToken, start = performance.now();
-  const holdDuration = 1900, transitionDuration = 1300, stageDuration = holdDuration + transitionDuration;
+  const token = previewSequenceToken;
+  const stageDuration = PREVIEW_HOLD_MS + PREVIEW_TRANSITION_MS;
   const cycleDuration = stageDuration * PREVIEW_STAGE_COUNT;
+  const startStage = Math.max(0, Math.min(PREVIEW_STAGE_COUNT - 1, fromStage));
+  const start = performance.now() - startStage * stageDuration;
+  let lastStaticStage = -1;
   const animate = (now) => {
-    if (token !== previewSequenceToken || retrospectiveModal?.hidden || userNavigated) { previewFrameId = 0; return; }
+    if (token !== previewSequenceToken || retrospectiveModal?.hidden || userNavigated || previewPaused
+      || retrospectiveState !== 'ready') { previewFrameId = 0; return; }
     const elapsed = (now - start) % cycleDuration;
     const stage = Math.floor(elapsed / stageDuration);
     const localTime = elapsed % stageDuration;
     const nextStage = (stage + 1) % PREVIEW_STAGE_COUNT;
-    if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, localTime / stageDuration);
-    else if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
-    setPreviewStageLabel(stage);
-    if (localTime < holdDuration) {
-      const source = stageCanvas(stage);
-      const entry = Math.min(1, localTime / 220);
-      drawSoftTransition(ctx, source, source, entry, canvas.width, canvas.height);
+    if (localTime < PREVIEW_HOLD_MS) {
+      // Página parada: opaca e completa, sem fade de entrada dela mesma.
+      visibleStage = stage;
+      setPreviewStageLabel(stage);
+      if (stage === OUTRO_STAGE) {
+        drawOutroArtwork(outroContext, current, localTime / PREVIEW_HOLD_MS);
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+        ctx.drawImage(outroCanvas, 0, 0, canvas.width, canvas.height);
+        lastStaticStage = -1;
+      } else if (lastStaticStage !== stage) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(stageCanvas(stage), 0, 0, canvas.width, canvas.height);
+        lastStaticStage = stage;
+      }
     } else {
-      drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), (localTime - holdDuration) / transitionDuration, canvas.width, canvas.height);
+      // Crossfade curto (máx. 400 ms); a partir da metade, o estágio
+      // visível já é o próximo (pausar/exportar usam esse estágio).
+      const progress = (localTime - PREVIEW_HOLD_MS) / PREVIEW_TRANSITION_MS;
+      visibleStage = progress < .5 ? stage : nextStage;
+      setPreviewStageLabel(visibleStage);
+      if (nextStage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, 0);
+      drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), progress, canvas.width, canvas.height);
+      lastStaticStage = -1;
     }
     previewFrameId = requestAnimationFrame(animate);
   };
@@ -473,11 +690,26 @@ function playPreviewAnimation() {
 }
 pagePrevious?.addEventListener('click', () => showPage(currentPage - 1));
 pageNext?.addEventListener('click', () => showPage(currentPage + 1));
-pageIndicator?.addEventListener('click', () => { userNavigated = true; cancelPreviewAnimation(); });
+pageIndicator?.addEventListener('click', () => togglePreviewPaused());
+pageIndicator?.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  togglePreviewPaused();
+});
+reducedMotionQuery.addEventListener?.('change', () => {
+  if (reducedMotionQuery.matches) { cancelPreviewAnimation(); if (retrospectiveState === 'ready') drawStageOpaque(visibleStage); }
+  syncPauseToggle();
+});
 if (retrospectiveModal) {
   modalObserver = new MutationObserver(() => {
-    if (retrospectiveModal.hidden) { cancelPreviewAnimation(); userNavigated = false; showPage(currentPage, false); }
-    else { userNavigated = false; showPage(0, false); playPreviewAnimation(); }
+    if (retrospectiveModal.hidden) {
+      cancelPreviewAnimation(); userNavigated = false; previewPaused = false;
+      if (retrospectiveState === 'ready') drawStageOpaque(visibleStage); else drawPlaceholder();
+      syncPauseToggle();
+    } else if (retrospectiveState === 'ready') {
+      userNavigated = false; previewPaused = false; visibleStage = 0; currentPage = 0;
+      drawStageOpaque(0); syncPauseToggle(); playPreviewAnimation(0);
+    } else { drawPlaceholder(); syncPauseToggle(); }
   });
   modalObserver.observe(retrospectiveModal, { attributes: true, attributeFilter: ['hidden'] });
 }
@@ -494,40 +726,59 @@ function drawGifFrame(frameContext, frameCanvas, index) {
   else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - GIF_PAGE_HOLD + 1) / GIF_TRANSITION_FRAMES, GIF_WIDTH, GIF_HEIGHT);
 }
 async function downloadAnimatedGif() {
-  if (!canvas || !gifDownload) return;
-  gifDownload.disabled = true; if (download) download.disabled = true; if (yearSelect) yearSelect.disabled = true;
-  if (gifStatus) gifStatus.textContent = `Preparando o GIF com capa, 3 páginas e encerramento… 0/${GIF_FRAME_COUNT} frames`;
+  if (!canvas || !gifDownload || retrospectiveState !== 'ready' || gifGenerating) return;
+  gifGenerating = true;
+  gifCancelRequested = false;
+  const originalLabel = gifDownload.textContent;
+  // Durante a geração o próprio botão vira o cancelamento.
+  gifDownload.textContent = 'Cancelar GIF';
+  gifDownload.disabled = false;
+  syncDownloadButtons();
+  if (gifStatus) gifStatus.textContent = `Preparando o GIF com capa, 3 páginas e encerramento… 0/${GIF_FRAME_COUNT} quadros`;
   try {
-    await logoReady; cancelPreviewAnimation(); renderAllPages();
+    await logoReady;
+    if (gifCancelRequested) throw new Error('gif-cancelled');
+    renderAllPages();
     const frameCanvas = document.createElement('canvas'); frameCanvas.width = GIF_WIDTH; frameCanvas.height = GIF_HEIGHT;
     const frameContext = frameCanvas.getContext('2d', { willReadFrequently: true });
-    const encoder = GIFEncoder({ initialCapacity: 3 * 1024 * 1024 }); let palette;
+    const encoder = GIFEncoder({ initialCapacity: 1024 * 1024 }); let palette;
     for (let index = 0; index < GIF_FRAME_COUNT; index += 1) {
+      if (gifCancelRequested) throw new Error('gif-cancelled');
       drawGifFrame(frameContext, frameCanvas, index);
       const frame = frameContext.getImageData(0, 0, GIF_WIDTH, GIF_HEIGHT);
       if (!palette) palette = quantize(frame.data, 256, { format: 'rgb565' });
       const indexed = applyPalette(frame.data, palette, 'rgb565');
       encoder.writeFrame(indexed, GIF_WIDTH, GIF_HEIGHT, { ...(index === 0 ? { palette, repeat: 0 } : {}), delay: GIF_FRAME_DELAY });
-      if (gifStatus && (index === 0 || (index + 1) % 3 === 0)) {
+      if (gifStatus && (index === 0 || (index + 1) % 5 === 0)) {
         const stage = Math.floor(index / GIF_STAGE_FRAMES);
         gifStatus.textContent = stage === 0
-          ? `Codificando GIF · capa de abertura · frame ${index + 1}/${GIF_FRAME_COUNT}`
+          ? `Codificando GIF · capa de abertura · quadro ${index + 1}/${GIF_FRAME_COUNT}`
           : stage === OUTRO_STAGE
-            ? `Codificando GIF · encerramento animado · frame ${index + 1}/${GIF_FRAME_COUNT}`
-            : `Codificando GIF · página ${stage} de ${PAGE_COUNT} · frame ${index + 1}/${GIF_FRAME_COUNT}`;
+            ? `Codificando GIF · encerramento animado · quadro ${index + 1}/${GIF_FRAME_COUNT}`
+            : `Codificando GIF · página ${stage} de ${PAGE_COUNT} · quadro ${index + 1}/${GIF_FRAME_COUNT}`;
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
+    if (gifCancelRequested) throw new Error('gif-cancelled');
     encoder.finish(); const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}.gif`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (gifStatus) gifStatus.textContent = `GIF com capa, 3 páginas e encerramento animado salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · loop · ${GIF_FRAME_COUNT} frames · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
+    if (gifStatus) gifStatus.textContent = `GIF com capa, 3 páginas e encerramento salvo · ${GIF_WIDTH} × ${GIF_HEIGHT} · em repetição · ${GIF_FRAME_COUNT} quadros · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
   } catch (error) {
-    console.error('Não foi possível gerar o GIF da retrospectiva.', error);
-    if (gifStatus) gifStatus.textContent = 'Não foi possível gerar o GIF. Tente novamente.';
+    if (error?.message === 'gif-cancelled') {
+      if (gifStatus) gifStatus.textContent = 'Geração do GIF cancelada.';
+    } else {
+      console.error('Não foi possível gerar o GIF da retrospectiva.', error);
+      if (gifStatus) gifStatus.textContent = 'Não foi possível gerar o GIF. Tente novamente.';
+    }
   } finally {
-    gifDownload.disabled = false; if (download) download.disabled = false; if (yearSelect) yearSelect.disabled = false;
-    showPage(currentPage, false);
+    gifGenerating = false;
+    gifCancelRequested = false;
+    gifDownload.textContent = originalLabel;
+    syncDownloadButtons();
+    syncPauseToggle();
+    if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
+    else drawPlaceholder();
   }
 }
 export function setRetrospectiveYearOptions(years) {
@@ -538,14 +789,42 @@ export function setRetrospectiveYearOptions(years) {
   yearSelect.value = String(values.includes(Number(current.year)) ? current.year : currentYear);
 }
 download?.addEventListener('click', async () => {
-  if (!canvas) return;
-  await logoReady; cancelPreviewAnimation(); renderAllPages(); showPage(currentPage, false);
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob), link = document.createElement('a');
-    link.href = url; link.download = `ritmixel-retrospectiva-${current.year}-pagina-${currentPage + 1}.png`; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
+  if (!canvas || retrospectiveState !== 'ready' || gifGenerating) return;
+  // Exporta o estágio atualmente visível (capa, página ou encerramento),
+  // capturado no clique para não mudar durante a espera da logo.
+  const stage = visibleStage;
+  try {
+    await logoReady;
+    if (retrospectiveState !== 'ready') return;
+    renderAllPages();
+    if (stage === OUTRO_STAGE) drawOutroArtwork(outroContext, current, .25);
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = ART_WIDTH; exportCanvas.height = ART_HEIGHT;
+    const exportContext = exportCanvas.getContext('2d');
+    exportContext.globalAlpha = 1;
+    exportContext.drawImage(stageCanvas(stage), 0, 0, ART_WIDTH, ART_HEIGHT);
+    const suffix = stage === 0 ? 'capa' : stage === OUTRO_STAGE ? 'encerramento' : `pagina-${stage}`;
+    exportCanvas.toBlob((blob) => {
+      if (!blob) {
+        if (gifStatus) gifStatus.textContent = 'Não foi possível gerar a imagem PNG. Tente novamente.';
+        return;
+      }
+      const url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = `ritmixel-retrospectiva-${current.year}-${suffix}.png`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (gifStatus) gifStatus.textContent = `Imagem PNG salva (${suffix.replace('-', ' ')}).`;
+    }, 'image/png');
+  } catch (error) {
+    console.error('Não foi possível gerar o PNG da retrospectiva.', error);
+    if (gifStatus) gifStatus.textContent = 'Não foi possível gerar a imagem PNG. Tente novamente.';
+  }
 });
-gifDownload?.addEventListener('click', downloadAnimatedGif);
-drawRetrospective(current);
+gifDownload?.addEventListener('click', () => {
+  if (gifGenerating) { gifCancelRequested = true; gifDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do GIF…'; return; }
+  void downloadAnimatedGif();
+});
+// Estado inicial: 'empty', ano atual no seletor, downloads desabilitados
+// e placeholder — nunca estatísticas zeradas antes de haver dados.
+ensurePauseToggle();
+setRetrospectiveYearOptions([]);
+setRetrospectiveState('empty');
