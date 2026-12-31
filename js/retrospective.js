@@ -1,12 +1,17 @@
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js';
 import { summarizeRadioStats } from './features-policy.js';
-import { retrospectiveExportSpec, retrospectiveExtraPages } from './vip-policy.js';
+import {
+  RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
+  pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages,
+  retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec,
+} from './vip-policy.js';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
 const download = document.querySelector('#retrospective-download');
 const gifDownload = document.querySelector('#retrospective-gif-download');
+const videoDownload = document.querySelector('#retrospective-video-download');
 const gifStatus = document.querySelector('#retrospective-gif-status');
 const yearSelect = document.querySelector('#retrospective-year');
 const canvasAlternative = document.querySelector('#retrospective-canvas-alternative');
@@ -84,6 +89,8 @@ let visibleStage = 0; // 0=capa, 1..N=páginas, outroStage()=encerramento
 let previewPaused = false;
 let gifGenerating = false;
 let gifCancelRequested = false;
+let videoGenerating = false;
+let videoCancelRequested = false;
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileNavQuery = window.matchMedia('(max-width: 700px)');
 // Cache dos textos acessíveis: aria-live só é tocado quando o estágio muda.
@@ -260,22 +267,44 @@ function hasRealRetrospectiveData(data) {
     || periodTotal > 0
     || summarizeRadioStats(data.radio).hasData;
 }
+// Formato que este navegador consegue gerar (MP4 de preferência, senão
+// WebM). Calculado uma vez: o rótulo do botão já nasce honesto.
+const videoFormat = typeof MediaRecorder !== 'undefined'
+  && typeof HTMLCanvasElement !== 'undefined'
+  && typeof HTMLCanvasElement.prototype.captureStream === 'function'
+  ? pickRetrospectiveVideoFormat((mime) => MediaRecorder.isTypeSupported(mime))
+  : null;
+
 function syncDownloadButtons() {
   const ready = retrospectiveState === 'ready';
   const spec = exportSpec();
+  const busy = gifGenerating || videoGenerating;
   if (download) {
-    download.disabled = !ready || gifGenerating;
+    download.disabled = !ready || busy;
     download.textContent = spec.vip ? 'Salvar PNG em alta qualidade VIP' : 'Salvar imagem PNG';
     download.title = `Exportar a página atual em PNG ${spec.pngWidth} × ${spec.pngHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
   }
   if (gifDownload) {
-    gifDownload.disabled = !ready && !gifGenerating;
+    gifDownload.disabled = (!ready && !gifGenerating) || videoGenerating;
     if (!gifGenerating) {
       gifDownload.textContent = spec.vip ? 'Salvar GIF em alta qualidade VIP' : 'Salvar GIF animado';
       gifDownload.title = `Criar GIF animado ${spec.gifWidth} × ${spec.gifHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
     }
   }
-  if (yearSelect) yearSelect.disabled = gifGenerating;
+  if (videoDownload) {
+    videoDownload.disabled = (!ready && !videoGenerating) || gifGenerating;
+    if (!videoGenerating) {
+      const label = videoFormat?.label || 'MP4';
+      const videoSpec = retrospectiveVideoSpec(spec.vip);
+      videoDownload.textContent = spec.vip
+        ? `Baixar ${label} em alta qualidade VIP`
+        : `Baixar ${label}`;
+      videoDownload.title = videoFormat
+        ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height}${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
+        : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
+    }
+  }
+  if (yearSelect) yearSelect.disabled = busy;
   if (retrospectiveVipLock) retrospectiveVipLock.hidden = spec.vip;
 }
 let pauseToggle = document.querySelector('#retrospective-pause-toggle');
@@ -371,6 +400,7 @@ export function setRetrospectiveState(state, message = '') {
   retrospectiveStateMessage = typeof message === 'string' ? message : '';
   if (state !== 'ready') {
     if (gifGenerating) gifCancelRequested = true;
+    if (videoGenerating) videoCancelRequested = true;
     cancelPreviewAnimation();
     drawPlaceholder();
   } else {
@@ -882,6 +912,7 @@ export function drawRetrospective(data = {}) {
   if (currentPage > pageCount() - 1) currentPage = pageCount() - 1;
   retrospectiveState = hasRealRetrospectiveData(current) ? 'ready' : 'empty';
   if (retrospectiveState !== 'ready' && gifGenerating) gifCancelRequested = true;
+  if (retrospectiveState !== 'ready' && videoGenerating) videoCancelRequested = true;
   if (retrospectiveState === 'ready') retrospectiveStateMessage = '';
   renderAllPages();
   syncDownloadButtons();
@@ -982,7 +1013,7 @@ function drawGifFrame(frameContext, frameCanvas, index, spec = exportSpec()) {
   else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - GIF_PAGE_HOLD + 1) / GIF_TRANSITION_FRAMES, spec.gifWidth, spec.gifHeight);
 }
 async function downloadAnimatedGif() {
-  if (!canvas || !gifDownload || retrospectiveState !== 'ready' || gifGenerating) return;
+  if (!canvas || !gifDownload || retrospectiveState !== 'ready' || gifGenerating || videoGenerating) return;
   gifGenerating = true;
   gifCancelRequested = false;
   const spec = exportSpec();
@@ -1038,6 +1069,211 @@ async function downloadAnimatedGif() {
     else drawPlaceholder();
   }
 }
+// --- Vídeo da retrospectiva (MP4 para todo mundo) ---
+// Gera no navegador a partir do mesmo desenho em canvas: capa, páginas
+// (incluindo rádio laranja e extras VIP de quem é VIP) e encerramento,
+// com a mesma transição suave da prévia. Sem áudio.
+function deviceCanRenderHighResVideo() {
+  const memory = Number(navigator.deviceMemory) || 0;
+  const cores = Number(navigator.hardwareConcurrency) || 0;
+  if (memory && memory <= 2) return false;
+  if (cores && cores <= 2) return false;
+  return true;
+}
+
+// Desenha um estágio num canvas do tamanho do vídeo. Em 1x reaproveita os
+// canvases já renderizados; em 2x (VIP) redesenha a arte ampliada por
+// escala, nítida, igual ao PNG em alta qualidade.
+function renderVideoStage(targetCanvas, stage, scale, outroProgress = .25) {
+  const context = targetCanvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = 1;
+  context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+  if (scale === 1 && stage !== outroStage()) {
+    context.drawImage(stageCanvas(stage), 0, 0, targetCanvas.width, targetCanvas.height);
+    return;
+  }
+  context.save();
+  context.scale(scale, scale);
+  if (stage === outroStage()) drawOutroArtwork(context, current, outroProgress);
+  else drawStageArtwork(context, stage, current);
+  context.restore();
+}
+
+async function recordRetrospectiveVideo(spec, format, onProgress) {
+  const stages = stageCount();
+  const totalMs = retrospectiveVideoDurationMs(stages);
+  const frameCanvas = document.createElement('canvas');
+  frameCanvas.width = spec.width;
+  frameCanvas.height = spec.height;
+  const frameContext = frameCanvas.getContext('2d');
+  if (!frameContext) throw new Error('video-canvas-unsupported');
+  const fromCanvas = document.createElement('canvas');
+  fromCanvas.width = spec.width;
+  fromCanvas.height = spec.height;
+  const toCanvas = document.createElement('canvas');
+  toCanvas.width = spec.width;
+  toCanvas.height = spec.height;
+
+  const stream = frameCanvas.captureStream(RETROSPECTIVE_VIDEO_FPS);
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType: format.mimeType,
+      videoBitsPerSecond: spec.videoBitsPerSecond,
+    });
+  } catch {
+    // Alguns navegadores anunciam o formato mas recusam o bitrate/codec.
+    recorder = new MediaRecorder(stream, { mimeType: format.mimeType });
+  }
+  const chunks = [];
+  recorder.addEventListener('dataavailable', (event) => {
+    if (event.data?.size) chunks.push(event.data);
+  });
+  const stopped = new Promise((resolve, reject) => {
+    recorder.addEventListener('stop', resolve, { once: true });
+    recorder.addEventListener('error', (event) => reject(event.error || new Error('video-recorder-error')), { once: true });
+  });
+
+  renderVideoStage(fromCanvas, 0, spec.scale);
+  frameContext.drawImage(fromCanvas, 0, 0);
+  recorder.start(250);
+
+  const stageMs = RETROSPECTIVE_VIDEO_HOLD_MS + RETROSPECTIVE_VIDEO_TRANSITION_MS;
+  let renderedStage = 0;
+  let renderedNextStage = -1;
+  let lastDrawnKey = '';
+  const startedAt = performance.now();
+  try {
+    await new Promise((resolve, reject) => {
+      const tick = (now) => {
+        if (videoCancelRequested) { reject(new Error('video-cancelled')); return; }
+        const elapsed = Math.min(now - startedAt, totalMs);
+        const stage = Math.min(stages - 1, Math.floor(elapsed / stageMs));
+        const localMs = elapsed - stage * stageMs;
+        const inTransition = stage < stages - 1 && localMs >= RETROSPECTIVE_VIDEO_HOLD_MS;
+        if (stage !== renderedStage) {
+          renderVideoStage(fromCanvas, stage, spec.scale);
+          renderedStage = stage;
+          renderedNextStage = -1;
+          lastDrawnKey = '';
+        }
+        if (inTransition) {
+          const nextStage = stage + 1;
+          if (nextStage !== renderedNextStage) {
+            renderVideoStage(toCanvas, nextStage, spec.scale, 0);
+            renderedNextStage = nextStage;
+          }
+          const progress = (localMs - RETROSPECTIVE_VIDEO_HOLD_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS;
+          drawSoftTransition(frameContext, fromCanvas, toCanvas, progress, spec.width, spec.height);
+        } else if (stage === outroStage()) {
+          // Encerramento animado: redesenha as ondas ao longo da parada.
+          renderVideoStage(fromCanvas, stage, spec.scale, localMs / RETROSPECTIVE_VIDEO_HOLD_MS);
+          frameContext.setTransform(1, 0, 0, 1, 0, 0);
+          frameContext.globalAlpha = 1;
+          frameContext.drawImage(fromCanvas, 0, 0);
+        } else {
+          const key = `stage-${stage}`;
+          if (key !== lastDrawnKey) {
+            frameContext.setTransform(1, 0, 0, 1, 0, 0);
+            frameContext.globalAlpha = 1;
+            frameContext.clearRect(0, 0, spec.width, spec.height);
+            frameContext.drawImage(fromCanvas, 0, 0);
+            lastDrawnKey = key;
+          }
+        }
+        onProgress(elapsed / totalMs, stage);
+        if (elapsed >= totalMs) { resolve(); return; }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  } finally {
+    if (recorder.state !== 'inactive') recorder.stop();
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  await stopped;
+  if (videoCancelRequested) throw new Error('video-cancelled');
+  const blob = new Blob(chunks, { type: format.mimeType.split(';')[0] });
+  if (!blob.size) throw new Error('video-empty');
+  return blob;
+}
+
+async function downloadRetrospectiveVideo() {
+  if (!canvas || !videoDownload || retrospectiveState !== 'ready' || videoGenerating || gifGenerating) return;
+  if (!videoFormat) {
+    if (gifStatus) gifStatus.textContent = 'Este navegador não consegue gerar vídeo da retrospectiva. O PNG e o GIF continuam disponíveis.';
+    return;
+  }
+  videoGenerating = true;
+  videoCancelRequested = false;
+  const vip = current?.vip === true;
+  const year = current.year;
+  const pages = pageCount();
+  let spec = retrospectiveVideoSpec(vip, { highResSupported: deviceCanRenderHighResVideo() });
+  let fellBack = vip && !spec.highQuality;
+  const originalLabel = videoDownload.textContent;
+  videoDownload.disabled = false;
+  syncDownloadButtons();
+  const setProgress = (ratio, stage) => {
+    const percent = Math.min(100, Math.floor(ratio * 100));
+    videoDownload.textContent = `Cancelar vídeo · ${percent}%`;
+    if (gifStatus) {
+      const where = stage === 0 ? 'capa de abertura'
+        : stage === outroStage() ? 'encerramento animado'
+          : `página ${stage} de ${pages}`;
+      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${where} · ${percent}%`;
+    }
+  };
+  setProgress(0, 0);
+  try {
+    await logoReady;
+    if (videoCancelRequested) throw new Error('video-cancelled');
+    renderAllPages();
+    let blob;
+    try {
+      blob = await recordRetrospectiveVideo(spec, videoFormat, setProgress);
+    } catch (error) {
+      // VIP em 2160×3840 pode passar do limite do aparelho: tenta de novo
+      // em 1080×1920 avisando, em vez de falhar o download inteiro.
+      if (!spec.highQuality || error?.message === 'video-cancelled') throw error;
+      spec = retrospectiveVideoSpec(vip, { highResSupported: false });
+      fellBack = true;
+      if (gifStatus) gifStatus.textContent = 'Este aparelho não aguentou o vídeo em 2160 × 3840; gerando em 1080 × 1920…';
+      blob = await recordRetrospectiveVideo(spec, videoFormat, setProgress);
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = retrospectiveVideoFileName(year, videoFormat.extension, spec.highQuality);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (gifStatus) {
+      const webmNote = videoFormat.extension === 'webm'
+        ? ' Neste aparelho o navegador só gera WebM, então o arquivo saiu em WebM.'
+        : '';
+      const fallbackNote = fellBack
+        ? ' Saiu em 1080 × 1920 porque este aparelho não aguentou a alta qualidade.'
+        : '';
+      gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}`;
+    }
+  } catch (error) {
+    if (error?.message === 'video-cancelled') {
+      if (gifStatus) gifStatus.textContent = 'Geração do vídeo cancelada.';
+    } else {
+      console.error('Não foi possível gerar o vídeo da retrospectiva.', error);
+      if (gifStatus) gifStatus.textContent = 'Não foi possível gerar o vídeo neste aparelho. Tente de novo ou use o PNG/GIF.';
+    }
+  } finally {
+    videoGenerating = false;
+    videoCancelRequested = false;
+    videoDownload.textContent = originalLabel;
+    syncDownloadButtons();
+    syncPauseToggle();
+    if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
+    else drawPlaceholder();
+  }
+}
 export function setRetrospectiveYearOptions(years) {
   if (!yearSelect) return;
   const currentYear = new Date().getFullYear();
@@ -1046,7 +1282,7 @@ export function setRetrospectiveYearOptions(years) {
   yearSelect.value = String(values.includes(Number(current.year)) ? current.year : currentYear);
 }
 download?.addEventListener('click', async () => {
-  if (!canvas || retrospectiveState !== 'ready' || gifGenerating) return;
+  if (!canvas || retrospectiveState !== 'ready' || gifGenerating || videoGenerating) return;
   // Exporta o estágio atualmente visível (capa, página ou encerramento),
   // capturado no clique para não mudar durante a espera da logo.
   const stage = visibleStage;
@@ -1082,6 +1318,10 @@ download?.addEventListener('click', async () => {
 gifDownload?.addEventListener('click', () => {
   if (gifGenerating) { gifCancelRequested = true; gifDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do GIF…'; return; }
   void downloadAnimatedGif();
+});
+videoDownload?.addEventListener('click', () => {
+  if (videoGenerating) { videoCancelRequested = true; videoDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do vídeo…'; return; }
+  void downloadRetrospectiveVideo();
 });
 // Estado inicial: 'empty', ano atual no seletor, downloads desabilitados
 // e placeholder — nunca estatísticas zeradas antes de haver dados.

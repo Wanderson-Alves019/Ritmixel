@@ -88,3 +88,16 @@ removendo (avatar volta ao padrão e bloqueios retornam).
 - Em telas grandes (≥1024px), o botão Modo festa fica ao lado do botão
   Letra, na mesma fileira das ações da faixa; no celular ele continua
   sem aparecer.
+
+## Retrospectiva em MP4 para todo mundo
+
+- Botão **Baixar MP4** ao lado de PNG/GIF, para todo mundo: vídeo vertical
+  gerado no navegador (canvas + MediaRecorder) com capa, páginas — incluindo
+  a de rádio laranja e as extras VIP de quem é VIP — e encerramento, ~2,8s
+  por estágio com a mesma transição suave da prévia. Sem áudio.
+- Resolução comum 1080×1920; VIP em 2160×3840 quando o aparelho aguenta,
+  senão cai para 1080×1920 avisando na interface.
+- Formato honesto: MP4 primeiro; navegador que só gera WebM baixa WebM com
+  nome/extensão certos e aviso. Sem suporte a vídeo, mensagem clara e
+  PNG/GIF continuam funcionando. Progresso no botão e cancelamento durante
+  a geração.

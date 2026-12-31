@@ -245,3 +245,58 @@ export function retrospectiveExportSpec(vip = false) {
     ? { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280 }
     : { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960 };
 }
+
+// --- Retrospectiva em vídeo (MP4 para todo mundo) ---
+// O vídeo é para todos: comum em 1080×1920 e VIP em 2160×3840 quando o
+// aparelho aguenta (senão cai para o comum, avisando na interface).
+// Sem áudio: nada de capturar o som do YouTube.
+export const RETROSPECTIVE_VIDEO_HOLD_MS = 2400;
+export const RETROSPECTIVE_VIDEO_TRANSITION_MS = 400;
+export const RETROSPECTIVE_VIDEO_FPS = 30;
+
+export function retrospectiveVideoSpec(vip = false, { highResSupported = true } = {}) {
+  if (vip && highResSupported) {
+    return {
+      vip: true, highQuality: true, width: 2160, height: 3840, scale: 2,
+      videoBitsPerSecond: 8_000_000,
+    };
+  }
+  return {
+    vip: vip === true, highQuality: false, width: 1080, height: 1920, scale: 1,
+    videoBitsPerSecond: 3_000_000,
+  };
+}
+
+// Duração total do vídeo: capa + páginas + encerramento, cada estágio
+// parado por HOLD e transição suave entre eles (o último não transiciona).
+export function retrospectiveVideoDurationMs(stageCount) {
+  const stages = Math.max(1, Math.floor(Number(stageCount) || 1));
+  return stages * RETROSPECTIVE_VIDEO_HOLD_MS
+    + (stages - 1) * RETROSPECTIVE_VIDEO_TRANSITION_MS;
+}
+
+// Formato honesto: MP4 primeiro; se o navegador só gerar WebM, é WebM
+// com nome e extensão certos. Sem nenhum, null (PNG/GIF continuam).
+export const RETROSPECTIVE_VIDEO_MIME_CANDIDATES = [
+  { mimeType: 'video/mp4;codecs="avc1.42E01E"', extension: 'mp4', label: 'MP4' },
+  { mimeType: 'video/mp4', extension: 'mp4', label: 'MP4' },
+  { mimeType: 'video/webm;codecs=vp9', extension: 'webm', label: 'WebM' },
+  { mimeType: 'video/webm;codecs=vp8', extension: 'webm', label: 'WebM' },
+  { mimeType: 'video/webm', extension: 'webm', label: 'WebM' },
+];
+
+export function pickRetrospectiveVideoFormat(isTypeSupported) {
+  if (typeof isTypeSupported !== 'function') return null;
+  for (const candidate of RETROSPECTIVE_VIDEO_MIME_CANDIDATES) {
+    let supported = false;
+    try { supported = isTypeSupported(candidate.mimeType) === true; } catch { supported = false; }
+    if (supported) return { ...candidate };
+  }
+  return null;
+}
+
+export function retrospectiveVideoFileName(year, extension, vip = false) {
+  const safeYear = Number.isInteger(Number(year)) ? Number(year) : new Date().getFullYear();
+  const safeExtension = extension === 'webm' ? 'webm' : 'mp4';
+  return `ritmixel-retrospectiva-${safeYear}${vip ? '-alta-qualidade' : ''}.${safeExtension}`;
+}
