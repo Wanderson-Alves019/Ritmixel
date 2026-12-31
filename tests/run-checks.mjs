@@ -11,7 +11,8 @@ import { serializeCurrentListening, buildRadioCurrentListening, currentListening
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
+import { SPECIAL_AVATAR_IDS, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
@@ -119,7 +120,7 @@ check('preferências de rádio sanitizadas', () => {
   assert.deepEqual(prefs.recent, [{ stationId: 'camara-oficial', at: 200 }]);
   assert.equal(prefs.volume, 1);
   assert.equal(prefs.filter, 'Publica');
-  assert.equal(prefs.sleepMinutes, 0);
+  assert.equal(prefs.sleepMinutes, 45); // preserva p/ VIP; resolve pelo badge
   assert.equal(sanitizeRadioPrefs(null).volume, 0.7);
   assert.equal(sanitizeRadioPrefs('lixo').filter, 'all');
 });
@@ -322,7 +323,7 @@ check('sala DJ: reações por música da fila em porcentagem', () => {
   assert.equal(djCurrentQueueItemKey(room), 'q1');
   const summary = summarizeDjQueueItemReactions(room, 'q1');
   assert.equal(summary.total, 4);
-  assert.deepEqual(summary.percentages, { alegre: 50, triste: 0, neutro: 25, raiva: 25 });
+  assert.deepEqual(summary.percentages, { alegre: 50, triste: 0, neutro: 25, raiva: 25, coroa: 0, fogo: 0, estrela: 0, diamante: 0 });
   assert.equal(getDjQueueItemReaction(room, 'q1', 'a'), 'alegre');
   // Trocar de faixa mostra as reações da outra música; voltar restaura.
   assert.equal(summarizeDjQueueItemReactions(room, djCurrentQueueItemKey({ ...room, currentIndex: 1 })).total, 1);
@@ -330,7 +331,7 @@ check('sala DJ: reações por música da fila em porcentagem', () => {
   // Mesmo vídeo como outro item (outro queueId) começa sem reações.
   assert.equal(summarizeDjQueueItemReactions(room, 'q3').total, 0);
   // Sem votos: zeros, sem NaN. Arredondamento soma 100.
-  assert.deepEqual(summarizeDjQueueItemReactions({}, 'q1').percentages, { alegre: 0, triste: 0, neutro: 0, raiva: 0 });
+  assert.deepEqual(summarizeDjQueueItemReactions({}, 'q1').percentages, { alegre: 0, triste: 0, neutro: 0, raiva: 0, coroa: 0, fogo: 0, estrela: 0, diamante: 0 });
   const thirds = summarizeDjQueueItemReactions(
     { queueReactions: { q1: { a: 'alegre', b: 'triste', c: 'neutro' } } }, 'q1',
   );
@@ -348,7 +349,7 @@ check('sala DJ: reações por música da fila em porcentagem', () => {
   };
   const migrated = summarizeDjQueueItemReactions(legacy, 'q1');
   assert.equal(migrated.total, 2);
-  assert.deepEqual(migrated.counts, { alegre: 0, triste: 1, neutro: 1, raiva: 0 });
+  assert.deepEqual(migrated.counts, { alegre: 0, triste: 1, neutro: 1, raiva: 0, coroa: 0, fogo: 0, estrela: 0, diamante: 0 });
 });
 
 check('sala DJ: remover item apaga só as reações dele', () => {
@@ -594,13 +595,17 @@ check('erro de rede não cria perfil novo', () => {
 check('maguinhos: 30 avatares por famílias de cor, ids únicos e arquivos locais', () => {
   const firebaseSource = readFileSync(new URL('../js/firebase.js', import.meta.url), 'utf8');
   const block = firebaseSource.match(/export const AVATARS = \[([\s\S]*?)\n\];/)[1];
-  const entries = [...block.matchAll(/\{ id: '([^']+)', name: '([^']+)', url: (?:'([^']+)'|DEFAULT_AVATAR) \}/g)]
-    .map((m) => ({ id: m[1], name: m[2], url: m[3] || './assets/avatars/maguinho_roxo.png' }));
-  assert.equal(entries.length, 30);
-  assert.equal(new Set(entries.map((e) => e.id)).size, 30);
-  assert.equal(new Set(entries.map((e) => e.url)).size, 30);
+  const entries = [...block.matchAll(/\{ id: '([^']+)', name: '([^']+)', url: (?:'([^']+)'|DEFAULT_AVATAR)(, vip: true)? \}/g)]
+    .map((m) => ({ id: m[1], name: m[2], url: m[3] || './assets/avatars/maguinho_roxo.png', vip: Boolean(m[4]) }));
+  assert.equal(entries.length, 38);
+  assert.equal(new Set(entries.map((e) => e.id)).size, 38);
+  assert.equal(new Set(entries.map((e) => e.url)).size, 38);
+  const common = entries.filter((e) => !e.vip);
+  const special = entries.filter((e) => e.vip);
+  assert.equal(common.length, 30);
+  assert.deepEqual(special.map((e) => e.id), SPECIAL_AVATAR_IDS);
   // Ordem por famílias de cor semelhantes (degradê).
-  assert.deepEqual(entries.map((e) => e.id), [
+  assert.deepEqual(common.map((e) => e.id), [
     'vermelho', 'coral', 'terracota', 'salmao', 'marrom', 'caramelo',
     'laranja', 'pessego', 'amarelo', 'amarelo-claro', 'oliva', 'verdelimao',
     'verde', 'verde-escuro', 'menta', 'ciano', 'celeste', 'azul',
@@ -700,5 +705,139 @@ check('metadados: retry com teto, placeholder não grava e título resolvido pro
   assert.equal(metadataDisplayTitle(pending, true), 'Título indisponível');
   assert.equal(metadataDisplayArtist(pending, true), 'YouTube');
 });
+
+check('VIP: isVip só pela badge vip', () => {
+  assert.equal(isVip({ badgeIds: ['ouvinte', 'vip'] }), true);
+  assert.equal(isVip({ badgeIds: ['ouvinte'] }), false);
+  assert.equal(isVip({}), false);
+  assert.equal(isVip(null), false);
+  assert.equal(isVip({ badgeIds: 'vip' }), false);
+});
+
+check('VIP: avatar especial sem badge volta ao padrão', () => {
+  const avatars = [
+    { id: 'roxo', name: 'Roxo', url: './assets/avatars/maguinho_roxo.png' },
+    { id: 'especial-galaxia', name: 'Galáxia', url: './assets/avatars/maguinho_especial_galaxia.svg', vip: true },
+  ];
+  const lost = { avatarId: 'especial-galaxia', photoURL: avatars[1].url, badgeIds: ['ouvinte'] };
+  assert.equal(effectiveAvatar(lost, avatars).id, 'roxo');
+  assert.equal(needsAvatarReset(lost), true);
+  const vip = { ...lost, badgeIds: ['ouvinte', 'vip'] };
+  assert.equal(effectiveAvatar(vip, avatars).id, 'especial-galaxia');
+  assert.equal(needsAvatarReset(vip), false);
+  assert.equal(isSpecialAvatarId('especial-rei-pirata'), true);
+  assert.equal(isSpecialAvatarId('roxo'), false);
+  // Foto antiga fora do catálogo continua; especial por URL sem badge não.
+  assert.equal(effectiveAvatar({ photoURL: 'https://exemplo.com/foto.png', badgeIds: [] }, avatars).url, 'https://exemplo.com/foto.png');
+  assert.equal(effectiveAvatar({ photoURL: avatars[1].url, badgeIds: [] }, avatars).id, 'roxo');
+});
+
+check('VIP: nome de exibição até 20 caracteres', () => {
+  assert.equal(validateDisplayName('  Wanderson   Alves ').name, 'Wanderson Alves');
+  assert.equal(validateDisplayName('a'.repeat(20)).ok, true);
+  assert.equal(validateDisplayName('a'.repeat(21)).ok, false);
+  assert.equal(validateDisplayName('   ').ok, false);
+  assert.equal(validateDisplayName('nome\nquebrado').name, 'nome quebrado');
+});
+
+check('VIP: reações exclusivas só para VIP, contagem inclui todas', () => {
+  for (const type of ['coroa', 'fogo', 'estrela', 'diamante']) {
+    assert.equal(isVipDjReaction(type), true);
+    assert.equal(canUseDjReaction(type, true), true);
+    assert.equal(canUseDjReaction(type, false), false);
+  }
+  assert.equal(canUseDjReaction('alegre', false), true);
+  assert.equal(canUseDjReaction(null, false), true); // retirar voto
+  assert.equal(canUseDjReaction('inventada', true), false);
+  const summary = summarizeDjQueueItemReactions({ queueReactions: { q1: { a: 'coroa', b: 'alegre', c: 'fogo', d: 'coroa' } } }, 'q1');
+  assert.equal(summary.total, 4);
+  assert.equal(summary.counts.coroa, 2);
+  assert.equal(summary.percentages.coroa, 50);
+});
+
+check('VIP: sala DJ 25 para host VIP, 20 normal', () => {
+  assert.equal(DJ_ROOM_VIP_MAX_PARTICIPANTS, 25);
+  assert.equal(djRoomLimitForHost(true), 25);
+  assert.equal(djRoomLimitForHost(false), 20);
+  assert.equal(djRoomLimit({ participantLimit: 25 }), 25);
+  assert.equal(djRoomLimit({ hostVip: true }), 25);
+  assert.equal(djRoomLimit({}), 20);
+  const members25 = Array.from({ length: 25 }, (_, i) => `RIT-M${i}`);
+  assert.equal(canJoinDjRoom(members25.slice(0, 24), 'RIT-NOVO', 25), true);
+  assert.equal(canJoinDjRoom(members25, 'RIT-NOVO', 25), false);
+  assert.equal(canJoinDjRoom(members25.slice(0, 20), 'RIT-NOVO', 20), false);
+  // Já dentro reconecta mesmo se o limite caiu (host perdeu VIP).
+  assert.equal(canJoinDjRoom(members25, 'RIT-M0', 20), true);
+});
+
+check('VIP: estatísticas da sala sanitizadas e resumidas', () => {
+  assert.deepEqual(sanitizeDjRoomStats(undefined).peakParticipants, 0);
+  const room = {
+    queue: [{ queueId: 'q1', title: 'Música A' }, { queueId: 'q2', title: 'Música B' }],
+    queueReactions: { q1: { a: 'coroa' }, q2: { a: 'fogo', b: 'fogo' } },
+    stats: { peakParticipants: 99, totalReactions: 7, reactionCounts: { coroa: 5, fogo: 2, lixo: 9 }, suggestionsReceived: 3, suggestionsAccepted: 1, suggestionsIgnored: 1, createdAtMs: 123 },
+  };
+  const stats = sanitizeDjRoomStats(room.stats);
+  assert.equal(stats.peakParticipants, 25);
+  assert.equal(stats.reactionCounts.lixo, undefined);
+  const summary = summarizeDjRoomStats(room);
+  assert.equal(summary.mostUsedReaction.type, 'coroa');
+  assert.equal(summary.mostReactedTrack.title, 'Música B');
+  assert.equal(summary.mostReactedTrack.total, 2);
+});
+
+check('VIP: letra LRC parse e linha atual', () => {
+  const lines = parseLrc('[00:05.50]Primeira\n[00:10.00][00:20.00]Refrão\nlixo\n[01:00]Fim');
+  assert.deepEqual(lines.map((l) => l.time), [5.5, 10, 20, 60]);
+  assert.equal(currentLyricIndex(lines, 2), -1);
+  assert.equal(currentLyricIndex(lines, 10), 1);
+  assert.equal(currentLyricIndex(lines, 59), 2);
+  assert.equal(currentLyricIndex(lines, 999), 3);
+  assert.deepEqual(cleanLyricsQuery('Artista - Música [Official Video]', 'ArtistaVEVO'), { trackName: 'Música', artistName: 'Artista' });
+  assert.deepEqual(cleanLyricsQuery('Música (Official Audio)', 'Canal - Topic'), { trackName: 'Música', artistName: 'Canal' });
+});
+
+check('VIP: timers de rádio e sugestões em destaque', () => {
+  assert.equal(isRadioSleepAllowed(30, false), true);
+  assert.equal(isRadioSleepAllowed(45, false), false);
+  assert.equal(isRadioSleepAllowed(45, true), true);
+  assert.equal(isRadioSleepAllowed(137, true), true);
+  assert.equal(isRadioSleepAllowed(241, true), false);
+  assert.equal(resolveRadioSleepMinutes(45, false), 0); // perdeu VIP: volta ao comum
+  assert.equal(resolveRadioSleepMinutes(45, true), 45);
+  const sorted = sortSuggestionsVipFirst([
+    { ritmixelId: 'a', badgeIds: ['ouvinte'], mutualCount: 9 },
+    { ritmixelId: 'b', badgeIds: ['vip'], mutualCount: 0 },
+    { ritmixelId: 'c', badgeIds: ['vip'], mutualCount: 3 },
+  ]);
+  assert.deepEqual(sorted.map((p) => p.ritmixelId), ['c', 'b', 'a']);
+});
+
+check('VIP: página, player e rádio têm os benefícios', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const vip = read('../vip.html');
+  for (const text of ['Maguinhos especiais', 'Galáxia', 'Rei sombrio', '20 caracteres', 'Selo VIP', 'Letra sincronizada', 'Modo festa', 'Reações exclusivas', '25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'timers', 'personalizado']) {
+    assert.equal(vip.toLowerCase().includes(text.toLowerCase()) || vip.includes(text), true, `vip.html sem: ${text}`);
+  }
+  const player = read('../player.html');
+  for (const id of ['special-avatar-picker', 'display-name-input', 'profile-vip-crown', 'lyrics-button', 'party-mode-button', 'dj-stats']) {
+    assert.equal(player.includes(`id="${id}"`), true, `player sem #${id}`);
+  }
+  for (const reaction of ['coroa', 'fogo', 'estrela', 'diamante']) {
+    assert.equal(player.includes(`data-dj-reaction="${reaction}"`), true);
+  }
+  const css = read('../css/styles.css');
+  assert.equal(css.includes('@media (min-width:1024px) { .party-mode-button'), true);
+  const app = read('../js/app.js');
+  assert.equal(app.includes('lrclib.net/api/get'), true);
+  assert.equal(app.includes('Letra não encontrada para esta música'), true);
+  const radio = read('../radio.html');
+  assert.equal(radio.includes('data-sleep-vip="true"'), true);
+  assert.equal(radio.includes('id="radio-timer-custom"'), true);
+  const rules = read('../firestore.rules');
+  assert.equal(rules.includes('hasVipBadge(resource.data)'), true);
+  assert.equal(rules.includes("request.resource.data.badgeIds == ['ouvinte']"), true);
+});
+
 
 console.log(`\n${passed} verificações passaram.`);

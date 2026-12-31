@@ -1,0 +1,65 @@
+# VIP completo
+
+Definição única: badge `vip` em `badgeIds` do perfil (`users/{RIT-ID}`).
+O cliente nunca concede nem remove a badge — concessão/remoção é manual no
+console do Firebase (Firestore → `users/{seu RIT-ID}` → `badgeIds`: adicionar
+ou tirar `'vip'`, mantendo as outras badges). Depois, recarregar a página.
+
+## Benefícios
+
+- **Maguinhos especiais (8):** Galáxia, Holográfico, Neon, Rei azul, Rei
+  druida, Rei natalino, Rei pirata e Rei sombrio, em seção própria do seletor
+  de avatar. Não-VIP vê as artes com cadeado e tocar leva à `vip.html`. Se a
+  badge sair, o avatar especial volta ao padrão (roxo) na exibição para todos
+  e a correção é gravada no perfil ao carregar.
+- **Nome (máx. 20):** campo no Meu perfil, visível mas bloqueado para
+  não-VIP (escolha documentada), com contador. Reflete em perfil público,
+  amigos, Sala DJ e Ouvindo agora.
+- **Selo VIP:** coroa dourada desenhada ao lado do nome (perfil próprio e
+  público, amigos, sugestões, participantes da Sala DJ, perfil da rádio).
+- **Reações exclusivas na Sala DJ:** coroa, fogo, estrela e diamante, além
+  das 4 comuns. Só VIP vota nelas; contagens incluem todas.
+- **Letra sincronizada:** botão "Letra" no player (não-VIP: cadeado →
+  `vip.html`). Fonte LRCLIB (sem chave), linha atual destacada rolando,
+  toque na linha busca o trecho. Sem letra: "Letra não encontrada para esta
+  música." Cache na sessão, timeout de 8s, nunca trava a reprodução.
+- **Modo festa:** só telas ≥1024px (no celular o botão nem aparece); tela
+  cheia com capa grande, título/artista, visualizador animado, fila a seguir
+  e relógio. Esc/botão sai.
+- **Sala DJ 25:** DJ VIP recebe 25 participantes (normal: 20), decidido pelo
+  badge do anfitrião ao criar/entrar. Se o host perder o VIP com a sala
+  aberta, ninguém é expulso; novas entradas respeitam 20.
+- **Estatísticas da sala:** painel para qualquer participante VIP (decisão
+  documentada): atuais/pico, total e reação mais usada, música mais reagida,
+  sugestões recebidas/aceitas/ignoradas e tempo de sala. Salas antigas sem os
+  campos não quebram.
+- **Destaque nas sugestões:** em "Talvez você conheça", VIP primeiro, com
+  selo e destaque dourado discreto.
+- **Rádio:** timers extras 5/10/45/90/120 e personalizado de 1–240 min.
+  Não-VIP mantém 15/30/60/desligado; perder o VIP com timer VIP salvo volta
+  para uma opção comum.
+- **vip.html:** todas as vantagens agrupadas (Perfil, Player, Sala DJ,
+  Social, Rádio), maguinhos em exibição, prévia do perfil e CTA honesto
+  (ativação manual, sem pagamento por enquanto).
+
+## Regras e dados
+
+- `badgeIds` continua fora da whitelist de update: cliente não altera.
+- Avatar especial só grava com badge `vip` no documento; `displayName` só
+  muda com badge `vip` e até 20 caracteres (nome inicial do Google pode ser
+  maior; o teto vale para a troca VIP). Timer de rádio fora das opções comuns
+  só com badge `vip` no perfil do dono.
+- `djRooms` segue fora das regras versionadas (decisão anterior): reações e
+  contadores de estatísticas são validados/sanitizados no cliente; não foi
+  inventado bloco de regras da Sala DJ.
+- Publicar `firestore.rules` no Firebase (após testar no emulador) continua
+  necessário para nome/avatar/timer VIP gravarem em produção.
+
+## Testes
+
+`node tests/run-checks.mjs`: 47 verificações, incluindo isVip, avatar
+especial sem badge voltando ao padrão, nome de 20, reações exclusivas só VIP,
+limite 25/20, parse LRC e linha atual, timer VIP e sugestões VIP primeiro.
+Funções de sincronização da Sala DJ idênticas por diff. Sem conta VIP real
+neste ambiente: conferir concedendo a badge ao próprio perfil e depois
+removendo (avatar volta ao padrão e bloqueios retornam).

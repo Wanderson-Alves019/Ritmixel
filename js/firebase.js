@@ -44,7 +44,9 @@ import {
 import { serializeCurrentListening, isInvisibleMode } from './current-listening.js';
 import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening } from './dj-room-policy.js';
+import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js';
+import { effectiveAvatar, isSpecialAvatarId, isVip, needsAvatarReset, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js';
+export { isVip, effectiveAvatar };
 import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js';
 import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js';
 import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js';
@@ -109,7 +111,18 @@ export const AVATARS = [
   { id: 'branco', name: 'Branco', url: './assets/avatars/maguinho_branco.png' },
   { id: 'cinza', name: 'Cinza', url: './assets/avatars/maguinho_cinza.png' },
   { id: 'preto', name: 'Preto', url: './assets/avatars/maguinho_preto.png' },
+  // Maguinhos especiais: só quem tem a badge vip escolhe e exibe.
+  { id: 'especial-galaxia', name: 'Galáxia', url: './assets/avatars/maguinho_especial_galaxia.svg', vip: true },
+  { id: 'especial-holografico', name: 'Holográfico', url: './assets/avatars/maguinho_especial_holografico.svg', vip: true },
+  { id: 'especial-neon', name: 'Neon', url: './assets/avatars/maguinho_especial_neon.svg', vip: true },
+  { id: 'especial-rei-azul', name: 'Rei azul', url: './assets/avatars/maguinho_especial_rei_roupa_azul.svg', vip: true },
+  { id: 'especial-rei-druida', name: 'Rei druida', url: './assets/avatars/maguinho_especial_rei_roupa_druida.svg', vip: true },
+  { id: 'especial-rei-natal', name: 'Rei natalino', url: './assets/avatars/maguinho_especial_rei_roupa_natal.svg', vip: true },
+  { id: 'especial-rei-pirata', name: 'Rei pirata', url: './assets/avatars/maguinho_especial_rei_roupa_pirata.svg', vip: true },
+  { id: 'especial-rei-sombria', name: 'Rei sombrio', url: './assets/avatars/maguinho_especial_rei_roupa_sombria.svg', vip: true },
 ];
+export const SPECIAL_AVATARS = AVATARS.filter((avatar) => avatar.vip);
+export const COMMON_AVATARS = AVATARS.filter((avatar) => !avatar.vip);
 
 export function getCurrentUser() { return auth.currentUser; }
 export function watchAuth(callback) { return onAuthStateChanged(auth, callback); }
@@ -132,8 +145,9 @@ function serializeProfile(data, user, ritmixelId) {
     // O e-mail vem da sessão Google, não do documento público users/{ritmixelId}.
     email: user.email || '',
     displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
-    photoURL: data.photoURL || DEFAULT_AVATAR,
-    avatarId: data.avatarId || 'roxo',
+    // Especial sem badge vip exibe o padrão na hora, sem esperar gravação.
+    photoURL: effectiveAvatar(data, AVATARS).url,
+    avatarId: effectiveAvatar(data, AVATARS).id,
     badgeIds: Array.isArray(data.badgeIds)
       ? [...new Set(data.badgeIds.filter((id) => typeof id === 'string' && PROFILE_BADGES.has(id)))]
       : ['ouvinte'],
@@ -174,12 +188,16 @@ async function getMyRitmixelId(user = getCurrentUser()) {
 }
 
 function profileDocument(data, ritmixelId, user) {
+  const badgeIds = Array.isArray(data.badgeIds)
+    ? [...new Set(data.badgeIds.filter((id) => PROFILE_BADGES.has(id)))]
+    : [];
+  const avatar = effectiveAvatar({ ...data, badgeIds }, AVATARS);
   return {
     ritmixelId,
     displayName: data.displayName || user.displayName || 'Ouvinte Ritmixel',
-    photoURL: data.photoURL || DEFAULT_AVATAR,
-    avatarId: data.avatarId || 'roxo',
-    badgeIds: ['ouvinte'],
+    photoURL: avatar.url,
+    avatarId: avatar.id,
+    badgeIds: ['ouvinte'], // cliente nunca concede badge; VIP é manual no console
     friends: Array.isArray(data.friends)
       ? [...new Set(data.friends.filter((id) => isRitmixelId(id)))]
       : [],
@@ -205,7 +223,7 @@ function profileDocument(data, ritmixelId, user) {
 function profileMigration(data, ritmixelId) {
   const migration = {};
   if (!data.ritmixelId) migration.ritmixelId = ritmixelId;
-  if (!data.avatarId) { migration.photoURL = DEFAULT_AVATAR; migration.avatarId = 'roxo'; }
+  if (!data.avatarId || needsAvatarReset(data)) { migration.photoURL = DEFAULT_AVATAR; migration.avatarId = 'roxo'; }
   if (!Array.isArray(data.friends)) migration.friends = [];
   if (!data.listenSecondsByYear) migration.listenSecondsByYear = {};
   if (typeof data.listenTotalSeconds !== 'number') migration.listenTotalSeconds = 0;
@@ -437,12 +455,34 @@ export async function saveAvatar(url) {
   const avatar = AVATARS.find((item) => item.url === url);
   if (!avatar) throw new Error('Avatar inválido.');
   const ritmixelId = await getMyRitmixelId(user);
-  await updateDoc(userDoc(ritmixelId), {
-    photoURL: url,
-    avatarId: avatar.id,
-    updatedAt: serverTimestamp(),
+  const ref = userDoc(ritmixelId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    if (avatar.vip && !isVip(snapshot.data())) {
+      throw new Error('Esse maguinho especial é exclusivo para VIP.');
+    }
+    transaction.update(ref, { photoURL: url, avatarId: avatar.id, updatedAt: serverTimestamp() });
   });
   return url;
+}
+
+// Mudar o nome é benefício VIP (máx. 20 caracteres). A badge é conferida
+// no documento dentro da transação; o cliente nunca concede badge.
+export async function saveDisplayName(value) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para mudar seu nome.');
+  const verdict = validateDisplayName(value);
+  if (!verdict.ok) throw new Error(verdict.reason);
+  const ritmixelId = await getMyRitmixelId(user);
+  const ref = userDoc(ritmixelId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    if (!isVip(snapshot.data())) throw new Error('Mudar o nome é um benefício VIP.');
+    transaction.update(ref, { displayName: verdict.name, updatedAt: serverTimestamp() });
+  });
+  return verdict.name;
 }
 
 // Música favorita fixada no perfil (pública, objeto fechado validado).
@@ -470,7 +510,18 @@ export async function saveAchievementIds(ids) {
 // de bloqueados só é usada aqui dentro para decidir se o perfil pode abrir.
 function publicProfileView(data, ritmixelId) {
   const { blockedUsers, favoriteFriendIds, invisibleMode, ...rest } = data || {};
-  return { ...rest, currentListening: serializeCurrentListening(data?.currentListening), ritmixelId };
+  const badgeIds = Array.isArray(data?.badgeIds)
+    ? [...new Set(data.badgeIds.filter((id) => PROFILE_BADGES.has(id)))]
+    : ['ouvinte'];
+  const avatar = effectiveAvatar({ ...data, badgeIds }, AVATARS);
+  return {
+    ...rest,
+    badgeIds,
+    photoURL: avatar.url,
+    avatarId: avatar.id,
+    currentListening: serializeCurrentListening(data?.currentListening),
+    ritmixelId,
+  };
 }
 
 export async function getPublicProfile(ritmixelId) {
@@ -738,7 +789,8 @@ export async function loadBlockedUserProfiles() {
     return {
       ritmixelId,
       displayName: typeof data.displayName === 'string' && data.displayName ? data.displayName : 'Ouvinte Ritmixel',
-      photoURL: typeof data.photoURL === 'string' && data.photoURL ? data.photoURL : DEFAULT_AVATAR,
+      photoURL: effectiveAvatar(data, AVATARS).url,
+      badgeIds: Array.isArray(data.badgeIds) ? data.badgeIds.filter((id) => PROFILE_BADGES.has(id)) : [],
     };
   }));
   return profiles;
@@ -820,7 +872,7 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
   });
   const rankedCandidates = [...candidates.entries()]
     .sort(([, a], [, b]) => b.mutualCount - a.mutualCount)
-    .slice(0, 12);
+    .slice(0, 20);
   const profiles = await Promise.all(rankedCandidates.map(async ([ritmixelId, metadata]) => {
     const snapshot = await getDoc(userDoc(ritmixelId));
     if (!snapshot.exists()) return null;
@@ -831,7 +883,7 @@ export async function loadFriendSuggestions(ownerId, knownFriends = []) {
       mutualFriends: metadata.mutualFriends.slice(0, 3),
     };
   }));
-  return profiles.filter((profile) => profile && acceptsFriendRequests(profile)).slice(0, 8);
+  return sortSuggestionsVipFirst(profiles.filter((profile) => profile && acceptsFriendRequests(profile))).slice(0, 8);
 }
 
 const DJ_ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{8,40}$/;
@@ -867,14 +919,28 @@ export async function createDjRoom(queue = []) {
   const profile = await getPublicProfile(ownerId);
   const roomId = makeDjRoomId();
   const now = serverTimestamp();
+  const hostVip = isVip(profile);
   const participant = {
     displayName: String(profile?.displayName || user.displayName || 'DJ Ritmixel').slice(0, 120),
     photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
+    badgeIds: Array.isArray(profile?.badgeIds) ? profile.badgeIds : ['ouvinte'],
+    isVip: hostVip,
   };
   await setDoc(djRoomDoc(roomId), {
     hostId: ownerId,
     hostName: profile?.displayName || user.displayName || 'DJ Ritmixel',
     hostPhotoURL: profile?.photoURL || DEFAULT_AVATAR,
+    hostVip,
+    participantLimit: djRoomLimitForHost(hostVip),
+    stats: {
+      peakParticipants: 1,
+      totalReactions: 0,
+      reactionCounts: {},
+      suggestionsReceived: 0,
+      suggestionsAccepted: 0,
+      suggestionsIgnored: 0,
+      createdAtMs: Date.now(),
+    },
     memberIds: [ownerId],
     participants: { [ownerId]: participant },
     queue: normalizeDjQueue(queue),
@@ -898,7 +964,15 @@ export async function joinDjRoom(roomId) {
   if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
   const ownerId = await getMyRitmixelId(user);
   const profile = await getPublicProfile(ownerId);
-  // Transação: a vaga 20 não pode ser furada por duas entradas ao mesmo
+  // Limite pelo badge ATUAL do anfitrião: DJ VIP 25, normal 20. Se o host
+  // perdeu o VIP com a sala aberta, ninguém é expulso; só novas entradas
+  // voltam a respeitar 20.
+  const roomBefore = await getDoc(djRoomDoc(safeRoomId));
+  if (!roomBefore.exists()) throw new Error('Sala DJ não encontrada.');
+  const hostProfile = await getPublicProfile(roomBefore.data().hostId).catch(() => null);
+  const hostVipNow = isVip(hostProfile);
+  const limit = djRoomLimitForHost(hostVipNow);
+  // Transação: a última vaga não pode ser furada por duas entradas ao mesmo
   // tempo. Quem já está na sala reconecta sem contar duas vezes e sem
   // perder a reação/presença que já publicou.
   await runTransaction(db, async (transaction) => {
@@ -907,16 +981,24 @@ export async function joinDjRoom(roomId) {
     if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
     const data = snapshot.data();
     const memberIds = Array.isArray(data.memberIds) ? [...new Set(data.memberIds.filter((id) => typeof id === 'string' && id))] : [];
-    if (!canJoinDjRoom(memberIds, ownerId)) {
-      throw new Error(`A sala está cheia (${DJ_ROOM_MAX_PARTICIPANTS}/${DJ_ROOM_MAX_PARTICIPANTS} participantes).`);
+    if (!canJoinDjRoom(memberIds, ownerId, limit)) {
+      throw new Error(`A sala está cheia (${limit}/${limit} participantes).`);
     }
+    const nextMembers = memberIds.includes(ownerId) ? memberIds : [...memberIds, ownerId];
+    const stats = sanitizeDjRoomStats(data.stats);
     const previous = data.participants?.[ownerId] || {};
     transaction.update(roomRef, {
-      memberIds: memberIds.includes(ownerId) ? memberIds : [...memberIds, ownerId],
+      memberIds: nextMembers,
+      hostVip: hostVipNow,
+      participantLimit: limit,
+      'stats.peakParticipants': Math.max(stats.peakParticipants, nextMembers.length),
+      ...(stats.createdAtMs ? {} : { 'stats.createdAtMs': Date.now() }),
       [`participants.${ownerId}`]: {
         ...previous,
         displayName: String(profile?.displayName || user.displayName || 'Ouvinte Ritmixel').slice(0, 120),
         photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
+        badgeIds: Array.isArray(profile?.badgeIds) ? profile.badgeIds : ['ouvinte'],
+        isVip: isVip(profile),
       },
       updatedAt: serverTimestamp(),
     });
@@ -947,6 +1029,7 @@ export async function suggestDjTrack(roomId, track) {
     const verdict = canSuggestDjTrack(room, ownerId, safeTrack.videoId);
     if (!verdict.ok) throw new Error(verdict.reason);
     transaction.update(roomRef, {
+      'stats.suggestionsReceived': increment(1),
       [`suggestions.${suggestionId}`]: {
         ...safeTrack,
         suggestedBy: ownerId,
@@ -961,7 +1044,7 @@ export async function suggestDjTrack(roomId, track) {
 
 // DJ ignora/aceita (aceitar adiciona pela fila normal e depois chama isto)
 // ou o próprio ouvinte retira a sugestão pendente.
-export async function removeDjSuggestion(roomId, suggestionId) {
+export async function removeDjSuggestion(roomId, suggestionId, outcome = '') {
   const user = getCurrentUser();
   if (!user) throw new Error('Entre com Google para mexer nas sugestões.');
   const safeRoomId = String(roomId || '').trim().toUpperCase();
@@ -980,6 +1063,8 @@ export async function removeDjSuggestion(roomId, suggestionId) {
     }
     transaction.update(roomRef, {
       [`suggestions.${safeSuggestionId}`]: deleteField(),
+      ...(outcome === 'accepted' ? { 'stats.suggestionsAccepted': increment(1) } : {}),
+      ...(outcome === 'ignored' ? { 'stats.suggestionsIgnored': increment(1) } : {}),
       updatedAt: serverTimestamp(),
     });
   });
@@ -1013,15 +1098,29 @@ export async function updateDjQueueItemReaction(roomId, queueId, type) {
   const safeQueueId = String(queueId || '').slice(0, 80);
   if (!safeQueueId) throw new Error('Música da fila não encontrada.');
   const ownerId = await getMyRitmixelId(user);
-  await updateDoc(
-    djRoomDoc(safeRoomId),
-    new FieldPath('queueReactions', safeQueueId, ownerId),
-    isDjReactionType(type) ? type : deleteField(),
-    new FieldPath('participants', ownerId, 'reaction'),
-    deleteField(),
-    'updatedAt',
-    serverTimestamp(),
-  );
+  const ownProfile = await getPublicProfile(ownerId).catch(() => null);
+  if (type && !canUseDjReaction(type, isVip(ownProfile))) {
+    throw new Error('Essa reação é exclusiva para VIP.');
+  }
+  const roomRef = djRoomDoc(safeRoomId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+    const previousVote = snapshot.data().queueReactions?.[safeQueueId]?.[ownerId] || null;
+    const args = [
+      new FieldPath('queueReactions', safeQueueId, ownerId),
+      isDjReactionType(type) ? type : deleteField(),
+      new FieldPath('participants', ownerId, 'reaction'),
+      deleteField(),
+      'updatedAt', serverTimestamp(),
+    ];
+    // Contadores leves: só voto novo/trocado conta como reação feita.
+    if (type && previousVote !== type) {
+      args.push('stats.totalReactions', increment(1));
+      args.push(new FieldPath('stats', 'reactionCounts', type), increment(1));
+    }
+    transaction.update(roomRef, ...args);
+  });
 }
 
 // Limpeza oportunista da reação antiga do próprio participante quando o
@@ -1151,7 +1250,11 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
         if (!participant || typeof participant !== 'object') continue;
         participants[id] = {
           displayName: String(participant.displayName || '').slice(0, 120),
-          photoURL: String(participant.photoURL || '').slice(0, 500),
+          photoURL: effectiveAvatar(participant, AVATARS).url,
+          badgeIds: Array.isArray(participant.badgeIds)
+            ? participant.badgeIds.filter((id) => PROFILE_BADGES.has(id))
+            : (participant.isVip ? ['ouvinte', 'vip'] : ['ouvinte']),
+          isVip: participant.isVip === true || isVip(participant),
           listening: sanitizeDjListening(participant.listening),
           reaction: participant.reaction && isDjReactionType(participant.reaction.type)
             ? { type: participant.reaction.type, trackKey: String(participant.reaction.trackKey || '').slice(0, 160) }
@@ -1167,6 +1270,9 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
       queue,
       queueReactions: pruneDjQueueReactions(data.queueReactions, queue),
       suggestions: sanitizeDjSuggestions(data.suggestions),
+      stats: sanitizeDjRoomStats(data.stats),
+      hostVip: data.hostVip === true,
+      participantLimit: djRoomLimit(data),
       memberIds: Array.isArray(data.memberIds) ? data.memberIds : [],
       currentIndex: Number.isInteger(data.currentIndex) ? data.currentIndex : 0,
       positionSeconds: Number(data.positionSeconds) || 0,

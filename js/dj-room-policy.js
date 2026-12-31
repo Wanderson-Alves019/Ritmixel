@@ -3,13 +3,87 @@
 // estes helpers só decidem limite, conta de porcentagens e sanitização.
 
 export const DJ_ROOM_MAX_PARTICIPANTS = 20;
+export const DJ_ROOM_VIP_MAX_PARTICIPANTS = 25;
 
 export const DJ_REACTIONS = [
   { type: 'alegre', label: 'Alegre' },
   { type: 'triste', label: 'Triste' },
   { type: 'neutro', label: 'Neutro' },
   { type: 'raiva', label: 'Com raiva' },
+  // Exclusivas VIP: só quem tem a badge vip vota nelas; as contagens
+  // incluem todas e voto antigo continua válido.
+  { type: 'coroa', label: 'Coroa', vip: true },
+  { type: 'fogo', label: 'Fogo', vip: true },
+  { type: 'estrela', label: 'Estrela', vip: true },
+  { type: 'diamante', label: 'Diamante', vip: true },
 ];
+
+export function isVipDjReaction(type) {
+  return DJ_REACTIONS.some((reaction) => reaction.type === type && reaction.vip);
+}
+
+// Reação exclusiva só para VIP; retirar voto (null) é sempre permitido,
+// inclusive depois de perder o VIP.
+export function canUseDjReaction(type, vip) {
+  if (!type) return true;
+  if (!isDjReactionType(type)) return false;
+  return !isVipDjReaction(type) || vip === true;
+}
+
+// Limite da sala pelo badge do anfitrião: DJ VIP recebe até 25.
+export function djRoomLimitForHost(hostVip) {
+  return hostVip ? DJ_ROOM_VIP_MAX_PARTICIPANTS : DJ_ROOM_MAX_PARTICIPANTS;
+}
+
+export function djRoomLimit(room) {
+  const stored = Number(room?.participantLimit);
+  if (stored === DJ_ROOM_VIP_MAX_PARTICIPANTS || stored === DJ_ROOM_MAX_PARTICIPANTS) return stored;
+  return djRoomLimitForHost(room?.hostVip === true);
+}
+
+// Estatísticas leves da sala (contadores gravados na criação/uso).
+// Salas antigas sem o campo leem zeros, sem quebrar.
+export function sanitizeDjRoomStats(stats) {
+  const source = stats && typeof stats === 'object' ? stats : {};
+  const count = (value, max = 100000) => {
+    const number = Math.floor(Number(value));
+    return Number.isFinite(number) ? Math.min(max, Math.max(0, number)) : 0;
+  };
+  const reactionCounts = {};
+  for (const reaction of DJ_REACTIONS) {
+    reactionCounts[reaction.type] = count(source.reactionCounts?.[reaction.type]);
+  }
+  return {
+    peakParticipants: count(source.peakParticipants, DJ_ROOM_VIP_MAX_PARTICIPANTS),
+    totalReactions: count(source.totalReactions),
+    reactionCounts,
+    suggestionsReceived: count(source.suggestionsReceived),
+    suggestionsAccepted: count(source.suggestionsAccepted),
+    suggestionsIgnored: count(source.suggestionsIgnored),
+    createdAtMs: count(source.createdAtMs, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+// Resumo para o painel: reação mais usada e música mais reagida derivam
+// dos votos atuais da fila; o resto vem dos contadores gravados.
+export function summarizeDjRoomStats(room) {
+  const stats = sanitizeDjRoomStats(room?.stats);
+  let mostUsedReaction = null;
+  for (const reaction of DJ_REACTIONS) {
+    const total = stats.reactionCounts[reaction.type];
+    if (total > 0 && (!mostUsedReaction || total > mostUsedReaction.total)) {
+      mostUsedReaction = { type: reaction.type, label: reaction.label, total };
+    }
+  }
+  let mostReactedTrack = null;
+  for (const entry of Array.isArray(room?.queue) ? room.queue : []) {
+    const summary = summarizeDjQueueItemReactions(room, djQueueItemKey(entry));
+    if (summary.total > 0 && (!mostReactedTrack || summary.total > mostReactedTrack.total)) {
+      mostReactedTrack = { title: entry.title || 'Faixa do YouTube', artist: entry.artist || '', total: summary.total };
+    }
+  }
+  return { ...stats, mostUsedReaction, mostReactedTrack };
+}
 
 const DJ_REACTION_TYPES = new Set(DJ_REACTIONS.map((reaction) => reaction.type));
 
@@ -19,11 +93,12 @@ export function isDjReactionType(value) {
 
 // Quem já está na sala sempre pode reconectar/reentrar, mesmo com a sala
 // cheia; participante novo só entra se ainda houver vaga.
-export function canJoinDjRoom(memberIds, ritmixelId) {
+export function canJoinDjRoom(memberIds, ritmixelId, limit = DJ_ROOM_MAX_PARTICIPANTS) {
   const members = Array.isArray(memberIds) ? [...new Set(memberIds.filter((id) => typeof id === 'string' && id))] : [];
   if (!ritmixelId) return false;
   if (members.includes(ritmixelId)) return true;
-  return members.length < DJ_ROOM_MAX_PARTICIPANTS;
+  const cap = limit === DJ_ROOM_VIP_MAX_PARTICIPANTS ? limit : DJ_ROOM_MAX_PARTICIPANTS;
+  return members.length < cap;
 }
 
 // Reações são POR ITEM da fila compartilhada: a identidade é o queueId

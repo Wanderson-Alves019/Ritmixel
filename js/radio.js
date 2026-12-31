@@ -18,6 +18,8 @@ import {
   resolveRadioFilter,
   sanitizeRadioPrefs,
   saveLocalRadioPrefs,
+  isVip,
+  resolveRadioSleepMinutes,
 } from './radio-data.js';
 
 const ART_BY_COLOR = {
@@ -150,6 +152,11 @@ const profileNoteEl = $('#radio-profile-note');
 const profileInvisibleEl = $('#radio-profile-invisible');
 const profileLoginButton = $('#radio-profile-login');
 const profileLoginLabel = $('#radio-profile-login-label');
+const profileVipCrown = $('#radio-profile-vip-crown');
+const timerCustomForm = $('#radio-timer-custom');
+const timerCustomMinutes = $('#radio-timer-custom-minutes');
+const timerCustomSubmit = $('#radio-timer-custom-submit');
+const timerNote = $('#radio-timer-note');
 
 let stations = assignRadioStationColors(BASE_STATIONS);
 let prefs = loadLocalRadioPrefs();
@@ -277,6 +284,7 @@ function renderProfilePanel() {
   profileAvatarEl.src = avatar;
   profileFabImg.src = avatar;
   profileTitleEl.textContent = signedInProfile?.displayName || 'Visitante';
+  if (profileVipCrown) profileVipCrown.hidden = !isVip(signedInProfile);
   profileIdEl.textContent = signedInProfile?.ritmixelId || 'Entre para ver seu ID';
   const invisible = signedInProfile?.invisibleMode === true;
   const listening = Boolean(signedInProfile && isPlaying && currentStation);
@@ -668,9 +676,21 @@ for (const tab of tabButtons) {
 
 // Timer de desligamento: a preferência fica salva; a contagem é da sessão.
 function markPreferredSleep() {
+  const vip = isVip(signedInProfile);
+  // Perdeu o VIP com timer VIP salvo: volta para uma opção comum.
+  const resolved = resolveRadioSleepMinutes(prefs.sleepMinutes, vip);
+  if (resolved !== prefs.sleepMinutes) persistPrefs({ sleepMinutes: resolved });
   for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
     button.classList.toggle('is-preferred', Number(button.dataset.sleepMinutes) === prefs.sleepMinutes && prefs.sleepMinutes > 0);
+    const locked = button.dataset.sleepVip === 'true' && !vip;
+    button.classList.toggle('is-locked-vip', locked);
+    button.setAttribute('aria-label', locked ? `${button.textContent.trim()} — exclusivo para VIP` : button.textContent.trim());
   }
+  if (timerCustomMinutes) timerCustomMinutes.disabled = !vip;
+  if (timerCustomSubmit) timerCustomSubmit.disabled = !vip;
+  if (timerNote) timerNote.textContent = vip
+    ? 'Você é VIP: todas as opções e o tempo personalizado estão liberados.'
+    : 'Opções com 👑 são exclusivas para VIP.';
 }
 function cancelSleepCountdown() {
   window.clearInterval(sleepInterval);
@@ -705,6 +725,10 @@ timerButton.addEventListener('click', () => {
 });
 for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
   button.addEventListener('click', () => {
+    if (button.dataset.sleepVip === 'true' && !isVip(signedInProfile)) {
+      window.location.href = './vip.html';
+      return;
+    }
     const minutes = Number(button.dataset.sleepMinutes);
     persistPrefs({ sleepMinutes: minutes });
     if (minutes > 0) startSleepCountdown(minutes);
@@ -712,6 +736,19 @@ for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
     timerDialog.close();
   });
 }
+
+timerCustomForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!isVip(signedInProfile)) { window.location.href = './vip.html'; return; }
+  const minutes = Math.floor(Number(timerCustomMinutes.value));
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) {
+    showToast('Digite um tempo entre 1 e 240 minutos.', true);
+    return;
+  }
+  persistPrefs({ sleepMinutes: minutes });
+  startSleepCountdown(minutes);
+  timerDialog.close();
+});
 
 // Diálogos: fechar pelo botão ou clicando fora (Escape é nativo do <dialog>).
 for (const dialog of [timerDialog, legalDialog, profileDialog]) {
@@ -775,6 +812,7 @@ async function ensureAccount() {
       prefs = sanitizeRadioPrefs(merged);
       syncStatusEl.textContent = `Conectado como ${profile.displayName}: favoritos, recentes e preferências sincronizam com a sua conta.`;
       syncFavoritesVisibility();
+      markPreferredSleep();
       applyPrefsToUi();
       publishRadioListening();
       renderProfilePanel();
@@ -791,6 +829,7 @@ async function ensureAccount() {
         publishRadioListening();
       }
       renderProfilePanel();
+      markPreferredSleep();
     },
     onSignedOut: () => setVisitorUi(),
     onError: () => {

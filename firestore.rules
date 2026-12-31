@@ -120,6 +120,16 @@ service cloud.firestore {
     function validAchievementIds(value) {
       return value is list && value.size() <= 12;
     }
+    // VIP: badge 'vip' concedida só manualmente no console. O cliente
+    // nunca altera badgeIds (campo fora da whitelist de update).
+    function hasVipBadge(data) {
+      return data.get('badgeIds', []) is list && data.get('badgeIds', []).hasAny(['vip']);
+    }
+    function isSpecialAvatarId(value) {
+      return value in ['especial-galaxia', 'especial-holografico', 'especial-neon',
+        'especial-rei-azul', 'especial-rei-druida', 'especial-rei-natal',
+        'especial-rei-pirata', 'especial-rei-sombria'];
+    }
 
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
     // vivem em users/{ritmixelId}.
@@ -170,6 +180,7 @@ service cloud.firestore {
         && request.resource.data.displayName is string
         && request.resource.data.photoURL is string
         && request.resource.data.avatarId is string
+        && !isSpecialAvatarId(request.resource.data.avatarId)
         && request.resource.data.badgeIds == ['ouvinte']
         && request.resource.data.friends is list
         && request.resource.data.listenSecondsByYear is map
@@ -198,13 +209,23 @@ service cloud.firestore {
           && (!('ritmixelId' in request.resource.data)
             || request.resource.data.ritmixelId == ritmixelId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'ritmixelId', 'photoURL', 'avatarId', 'favoriteGenre', 'friends',
+            'ritmixelId', 'displayName', 'photoURL', 'avatarId', 'favoriteGenre', 'friends',
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
             'blockedUsers', 'favoriteFriendIds', 'invisibleMode',
             'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom'
           ])
           && request.resource.data.updatedAt == request.time
+          // Nome só muda com badge vip no documento atual, máx. 20.
+          && (!('displayName' in request.resource.data.diff(resource.data).affectedKeys())
+            || (hasVipBadge(resource.data)
+              && request.resource.data.displayName is string
+              && request.resource.data.displayName.size() > 0
+              && request.resource.data.displayName.size() <= 20))
+          // Avatar especial só com badge vip; sem VIP só volta ao comum.
+          && (!('avatarId' in request.resource.data.diff(resource.data).affectedKeys())
+            || !isSpecialAvatarId(request.resource.data.avatarId)
+            || hasVipBadge(resource.data))
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
           && (!('acceptFriendRequests' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.acceptFriendRequests is bool)
@@ -332,7 +353,11 @@ service cloud.firestore {
         && request.resource.data.volume >= 0
         && request.resource.data.volume <= 1
         && request.resource.data.filter in ['all', 'favorites', 'Legislativo', 'Publica', 'Universitaria']
-        && request.resource.data.sleepMinutes in [0, 15, 30, 60]
+        && (request.resource.data.sleepMinutes in [0, 15, 30, 60]
+          || (request.resource.data.sleepMinutes is int && request.resource.data.sleepMinutes >= 1
+            && request.resource.data.sleepMinutes <= 240
+            && exists(/databases/$(database)/documents/users/$(ownerId))
+            && hasVipBadge(get(/databases/$(database)/documents/users/$(ownerId)).data)))
         && request.resource.data.updatedAt == request.time;
       allow delete: if hasAuthIndex()
         && myRitmixelId() == ownerId

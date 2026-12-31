@@ -13,12 +13,15 @@
 // modo DJ/Sala DJ.
 
 import { buildRadioCurrentListening, isInvisibleMode } from './current-listening.js';
+import { isVip, resolveRadioSleepMinutes } from './vip-policy.js';
+export { isVip, resolveRadioSleepMinutes };
 
 export { buildRadioCurrentListening };
 
 export const RADIO_PREFS_KEY = 'ritmixel_radio_preferences';
 export const RADIO_FILTERS = ['all', 'favorites', 'Legislativo', 'Publica', 'Universitaria'];
 export const RADIO_SLEEP_OPTIONS = [0, 15, 30, 60];
+export const RADIO_SLEEP_VIP_OPTIONS = [5, 10, 45, 90, 120];
 export const RADIO_RECENT_LIMIT = 10;
 export const RADIO_FAVORITES_LIMIT = 100;
 
@@ -98,7 +101,10 @@ export function sanitizeRadioPrefs(value) {
     recent: sanitizeRecent(source.recent),
     volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : DEFAULT_RADIO_PREFS.volume,
     filter: RADIO_FILTERS.includes(source.filter) ? source.filter : 'all',
-    sleepMinutes: RADIO_SLEEP_OPTIONS.includes(source.sleepMinutes) ? source.sleepMinutes : 0,
+    // Aceita 0–240 na leitura (opções VIP/personalizado); quem resolve o
+    // que vale para a conta atual é resolveRadioSleepMinutes(min, isVip).
+    sleepMinutes: Number.isInteger(source.sleepMinutes) && source.sleepMinutes >= 0 && source.sleepMinutes <= 240
+      ? source.sleepMinutes : 0,
   };
 }
 
@@ -164,7 +170,7 @@ export async function connectRadioAccount(callbacks = {}) {
     import('./firebase.js'),
     import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
   ]);
-  const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle, recordRadioListening } = firebaseModule;
+  const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle, recordRadioListening, AVATARS, effectiveAvatar } = firebaseModule;
   const { doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } = firestoreModule;
 
   let ritmixelId = '';
@@ -202,7 +208,9 @@ export async function connectRadioAccount(callbacks = {}) {
         const data = snapshot.data();
         callbacks.onProfileUpdated?.({
           displayName: typeof data.displayName === 'string' && data.displayName ? data.displayName : profile.displayName,
-          photoURL: typeof data.photoURL === 'string' && data.photoURL ? data.photoURL : profile.photoURL,
+          photoURL: effectiveAvatar(data, AVATARS).url,
+          avatarId: effectiveAvatar(data, AVATARS).id,
+          badgeIds: Array.isArray(data.badgeIds) ? data.badgeIds : profile.badgeIds,
           invisibleMode: isInvisibleMode(data),
         });
       }, () => {});
