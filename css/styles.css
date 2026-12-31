@@ -2987,6 +2987,10 @@ body.player-page .top-nav.player-sidebar-nav .nav-link .nav-dot {
 .surprise-note{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px 0 0;padding:10px 14px;border:1px solid rgba(255,131,228,.35);border-radius:14px;background:rgba(219,0,201,.1)}
 .surprise-note p{margin:0;color:#f3e9ff}
 .surprise-undo{flex:0 0 auto;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;min-height:38px}
+.surprise-note-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.surprise-note-close{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center;border:0;background:transparent;color:#fff;font-size:24px;line-height:1;cursor:pointer;border-radius:999px;padding:0}
+.surprise-note-close:hover{background:rgba(255,255,255,.12)}
+.surprise-note-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
 /* Aba de atalhos: só em telas grandes */
 .shortcuts-tab{display:none}

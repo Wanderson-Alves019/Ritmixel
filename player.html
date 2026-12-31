@@ -178,7 +178,7 @@
           <div class="queue-list" id="queue-list" aria-live="off">
             <div class="queue-empty" id="queue-empty"><img class="queue-empty-art" id="queue-empty-art" src="./assets/cade-a-musica.webp" alt="Arte Cadê a música?" loading="lazy" decoding="async" /><span class="queue-empty-copy"><strong>A fila está em silêncio.</strong><small>Adicione um link do YouTube e comece sua próxima sequência.</small></span></div>
           </div>
-          <div class="surprise-note" id="surprise-note" hidden><p id="surprise-note-text" role="status" aria-live="polite"></p><button class="surprise-undo" id="surprise-undo" type="button">Desfazer</button></div>
+          <div class="surprise-note" id="surprise-note" hidden><p id="surprise-note-text" role="status" aria-live="polite"></p><div class="surprise-note-actions"><button class="surprise-undo" id="surprise-undo" type="button">Desfazer</button><button class="surprise-note-close" id="surprise-note-close" type="button" aria-label="Fechar aviso" title="Fechar aviso">×</button></div></div>
           <div class="queue-footer"><span><span class="secure-dot"></span> Sua fila fica salva neste navegador</span><span id="queue-storage">0 faixas adicionadas</span></div>
         </section>
 
@@ -217,16 +217,6 @@
             </dl>
           </div>
 
-          <section class="listening-card profile-now-playing" id="profile-now-playing" hidden aria-live="polite" aria-label="Música que você está ouvindo">
-            <div class="listening-card-heading"><div class="listening-title-group"><span class="listening-icon">♫</span><div><span class="section-kicker">SUA FREQUÊNCIA</span><h3>Ouvindo agora</h3></div></div><span class="listening-live-indicator"><i class="listening-dot is-active"></i> AO VIVO</span></div>
-            <div class="profile-now-playing-track" id="profile-now-playing-track"></div>
-          </section>
-
-          <section class="profile-badges-section" aria-labelledby="profile-badges-title">
-            <div><h3 id="profile-badges-title">Insígnias</h3><p>Marcas da sua jornada no Ritmixel.</p></div>
-            <div class="profile-badges" id="profile-badges"><p class="badges-empty">Entre com Google para ver suas insígnias.</p></div>
-          </section>
-
           <section class="pinned-track-section" id="pinned-track-section" hidden aria-labelledby="pinned-track-title">
             <div class="profile-section-heading"><h3 id="pinned-track-title">Música favorita fixada</h3><p>Aparece em destaque no seu perfil público, com botão para adicionar na fila.</p></div>
             <div class="pinned-track-card" id="pinned-track-card"></div>
@@ -241,6 +231,16 @@
               </div>
               <p class="tool-status" id="pinned-track-status" role="status" aria-live="polite"></p>
             </form>
+          </section>
+
+          <section class="listening-card profile-now-playing" id="profile-now-playing" hidden aria-live="polite" aria-label="Música que você está ouvindo">
+            <div class="listening-card-heading"><div class="listening-title-group"><span class="listening-icon">♫</span><div><span class="section-kicker">SUA FREQUÊNCIA</span><h3>Ouvindo agora</h3></div></div><span class="listening-live-indicator"><i class="listening-dot is-active"></i> AO VIVO</span></div>
+            <div class="profile-now-playing-track" id="profile-now-playing-track"></div>
+          </section>
+
+          <section class="profile-badges-section" aria-labelledby="profile-badges-title">
+            <div><h3 id="profile-badges-title">Insígnias</h3><p>Marcas da sua jornada no Ritmixel.</p></div>
+            <div class="profile-badges" id="profile-badges"><p class="badges-empty">Entre com Google para ver suas insígnias.</p></div>
           </section>
 
           <div class="profile-tools" id="profile-tools" hidden>

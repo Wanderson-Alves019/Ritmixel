@@ -73,3 +73,11 @@
   página laranja da rádio.
 - Conferir no celular e em tela grande (aba "Atalhos" só em tela grande),
   recarregando sem cache se algo antigo aparecer.
+
+## Ajuste posterior
+
+- O aviso do Surpreenda-me embaixo da fila ganhou um botão × branco ao lado
+  de "Desfazer": tocar nele some com a mensagem inteira, sem desfazer nada
+  nem mexer na fila.
+- A música favorita fixada aparece acima do "Ouvindo agora" no Meu perfil e
+  no perfil público.

@@ -214,6 +214,7 @@ const elements = {
   surpriseNote: $('#surprise-note'),
   surpriseNoteText: $('#surprise-note-text'),
   surpriseUndo: $('#surprise-undo'),
+  surpriseNoteClose: $('#surprise-note-close'),
   shortcutsTab: $('#shortcuts-tab'),
   shortcutsBackdrop: $('#shortcuts-backdrop'),
   shortcutsPanel: $('#shortcuts-panel'),
@@ -1296,7 +1297,7 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>${currentListeningAction(listening, 'public').type === 'radio' ? '<a class="public-radio-button" href="./radio.html">＋ Rádio</a>' : `<button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button>`}</div>` : '<p class="now-playing-empty">Este perfil não está ouvindo nada neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
-    ${listeningCard}${pinnedCard}${achievementsCard}${mutualCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
+    ${pinnedCard}${listeningCard}${achievementsCard}${mutualCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
     <section class="modal-listening"><h3>Minutos tocados por ano</h3><div>${yearly}</div></section>
     <section class="modal-listening"><h3>Playlists públicas</h3><div class="public-playlist-list">${playlistCards}</div></section>${blockCard}`;
 }
@@ -4373,6 +4374,12 @@ elements.surpriseUndo?.addEventListener('click', () => {
   renderQueue();
   void syncDjQueueIfHost();
   showToast('Fila surpresa desfeita.');
+  elements.surpriseButton?.focus({ preventScroll: true });
+});
+elements.surpriseNoteClose?.addEventListener('click', () => {
+  surpriseUndoState = null;
+  elements.surpriseNote.hidden = true;
+  elements.surpriseButton?.focus({ preventScroll: true });
 });
 
 // --- Música fixada no Meu perfil; semana e conquistas na aba Minha semana ---
