@@ -223,6 +223,7 @@ const elements = {
   pinnedTrackCard: $('#pinned-track-card'),
   pinnedTrackForm: $('#pinned-track-form'),
   pinnedTrackLink: $('#pinned-track-link'),
+  pinnedTrackSubmit: $('#pinned-track-submit'),
   pinnedTrackCurrent: $('#pinned-track-current'),
   pinnedTrackFavorites: $('#pinned-track-favorites'),
   pinnedTrackRemove: $('#pinned-track-remove'),
@@ -4427,8 +4428,9 @@ function renderPinnedTrack() {
   const pinned = sanitizePinnedTrack(profile.pinnedTrack);
   elements.pinnedTrackCard.innerHTML = pinned
     ? pinnedTrackShowcaseHtml(pinned)
-    : '<p class="pinned-track-empty">Nenhuma música fixada ainda. Fixe a atual, escolha dos Favoritos ou cole um link.</p>';
+    : '<p class="pinned-track-empty"><span class="pinned-track-empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.8" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.8" fill="currentColor"/></svg></span><span>Nenhuma música fixada ainda. Fixe a atual, escolha dos Favoritos ou cole um link.</span></p>';
   elements.pinnedTrackRemove.hidden = !pinned;
+  syncPinnedTrackSubmit();
   const entry = activeEntry();
   elements.pinnedTrackCurrent.disabled = !entry || entry.kind !== 'video';
   const favorites = ownedPlaylists.find((playlist) => playlist.playlistId === 'favorites')?.items || [];
@@ -4438,6 +4440,12 @@ function renderPinnedTrack() {
     .map((item) => `<option value="${escapeHtml(item.source)}">${escapeHtml(item.title || item.source)}</option>`).join('');
   elements.pinnedTrackFavorites.value = selected;
 }
+function syncPinnedTrackSubmit() {
+  if (!elements.pinnedTrackSubmit || !elements.pinnedTrackLink) return;
+  const parsed = parseYouTubeLink(elements.pinnedTrackLink.value.trim());
+  elements.pinnedTrackSubmit.disabled = !parsed || parsed.kind !== 'video';
+}
+elements.pinnedTrackLink?.addEventListener('input', syncPinnedTrackSubmit);
 async function pinTrack(track, statusMessage) {
   if (!profile || !signedInUser) return;
   elements.pinnedTrackStatus.textContent = 'Salvando…';
@@ -4465,6 +4473,7 @@ elements.pinnedTrackForm?.addEventListener('submit', (event) => {
   void pinTrack({ videoId: parsed.videoId, source: elements.pinnedTrackLink.value.trim(), title: '', artist: '' }, 'Música fixada no seu perfil.');
   elements.pinnedTrackLink.value = '';
   syncClearButton(elements.pinnedTrackLink);
+  syncPinnedTrackSubmit();
 });
 elements.pinnedTrackCurrent?.addEventListener('click', () => {
   const entry = activeEntry();

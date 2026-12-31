@@ -218,18 +218,18 @@
           </div>
 
           <section class="pinned-track-section" id="pinned-track-section" hidden aria-labelledby="pinned-track-title">
-            <div class="profile-section-heading"><h3 id="pinned-track-title">Música favorita fixada</h3><p>Aparece em destaque no seu perfil público, com botão para adicionar na fila.</p></div>
+            <div class="profile-section-heading pinned-track-heading"><span class="section-kicker pinned-track-kicker">SEU DESTAQUE</span><h3 id="pinned-track-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C6.4 16.9 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7-9 10.8Z"/></svg>Música favorita fixada</h3><p>Aparece em destaque no seu perfil público, com botão para adicionar na fila.</p></div>
             <div class="pinned-track-card" id="pinned-track-card"></div>
             <form class="pinned-track-form" id="pinned-track-form">
-              <label for="pinned-track-link">Fixar pelo link do YouTube</label>
-              <div class="pinned-track-row"><input id="pinned-track-link" type="url" inputmode="url" placeholder="Cole o link da sua música favorita" /><button type="submit">Fixar</button></div>
+              <label class="pinned-track-label" for="pinned-track-link">Fixar pelo link do YouTube</label>
+              <div class="pinned-track-row"><input id="pinned-track-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole o link da sua música favorita" /><button class="pinned-track-submit" id="pinned-track-submit" type="submit" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.4 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10.6" r="2.4" fill="currentColor"/></svg>Fixar</button></div>
+              <button class="pinned-track-current" id="pinned-track-current" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18.5" r="2.8" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.8" fill="currentColor"/></svg>Fixar a música atual</button>
+              <div class="pinned-track-divider"><span><label class="pinned-track-favorites-label" for="pinned-track-favorites">ou escolha dos Favoritos</label></span></div>
               <div class="pinned-track-actions">
-                <button class="pinned-track-current" id="pinned-track-current" type="button">Fixar a música atual</button>
-                <label class="pinned-track-favorites-label" for="pinned-track-favorites">ou escolha dos Favoritos</label>
-                <select id="pinned-track-favorites" aria-label="Escolher uma música dos Favoritos para fixar"><option value="">Favoritos…</option></select>
+                <span class="pinned-track-select-wrap"><select id="pinned-track-favorites" aria-label="Escolher uma música dos Favoritos para fixar"><option value="">Favoritos…</option></select></span>
                 <button class="pinned-track-remove" id="pinned-track-remove" type="button" hidden>Remover música fixada</button>
               </div>
-              <p class="tool-status" id="pinned-track-status" role="status" aria-live="polite"></p>
+              <p class="tool-status pinned-track-status" id="pinned-track-status" role="status" aria-live="polite"></p>
             </form>
           </section>
 

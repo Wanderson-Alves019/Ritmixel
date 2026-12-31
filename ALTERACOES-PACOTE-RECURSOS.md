@@ -103,3 +103,19 @@
   `min-width: 0` truncando com reticências e, até 560px, linha em grade
   (posição, capa, texto e contagem na primeira linha; "+ Fila" tocável na
   segunda), sem rolagem horizontal no modal.
+
+## Área de editar a música favorita mais bonita
+
+- O bloco de edição no Meu perfil ganhou o mesmo idioma visual do cartão da
+  música favorita: fundo escuro roxo/rosa com brilho dourado discreto, borda
+  luminosa, kicker "SEU DESTAQUE" e coração desenhado no título.
+- Campo de link e select de Favoritos estilizados (fundo escuro, borda roxa,
+  foco rosa visível, seta própria no select), botão "Fixar" em gradiente
+  rosa/roxo desabilitado de forma elegante enquanto o link não for um vídeo
+  válido do YouTube, "Fixar a música atual" como botão secundário com nota
+  musical, separador "ou escolha dos Favoritos" com linhas e "Remover música
+  fixada" discreto em vermelho suave.
+- Estado vazio com ícone de nota musical em círculo; no celular tudo empilha
+  em largura total com alvos de pelo menos 48px.
+- Comportamento inalterado: fixar pelo link, pela música atual, pelos
+  Favoritos e remover seguem a mesma lógica.
