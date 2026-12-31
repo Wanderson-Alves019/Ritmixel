@@ -92,3 +92,14 @@
 
 - Cartão de destaque compartilhado entre Meu perfil e perfil público: gradiente roxo/rosa, capa maior, disquinho de vinil girando atrás da capa (parado com `prefers-reduced-motion`), selo "Música favorita" com coração desenhado, título/artista com reticências e botão "＋ Fila" em gradiente no perfil público.
 - Comportamento inalterado: fixar, trocar, remover e adicionar na fila seguem iguais; a música favorita continua acima do "Ouvindo agora".
+
+## Ajuste posterior — Top da semana dos amigos no celular
+
+- A linha do "Top da semana dos amigos" estourava pela direita no celular:
+  a lista era um grid sem coluna definida, então a faixa crescia pelo texto
+  sem quebra (título/artista/quem ouviu) e empurrava contagem e botão
+  "+ Fila" para fora do cartão.
+- Correção: lista e cartões vizinhos com `minmax(0, 1fr)`, texto com
+  `min-width: 0` truncando com reticências e, até 560px, linha em grade
+  (posição, capa, texto e contagem na primeira linha; "+ Fila" tocável na
+  segunda), sem rolagem horizontal no modal.

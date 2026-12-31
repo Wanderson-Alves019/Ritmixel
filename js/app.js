@@ -4598,9 +4598,9 @@ function renderFriendsWeeklyTop() {
   const top = aggregateFriendsWeeklyTop(friendProfiles, weekKeyFor(), 5);
   elements.friendsWeeklyTopList.innerHTML = top.length ? top.map((track, index) => `
     <article class="friends-weekly-top-row">
-      <span class="friends-weekly-top-count">${index + 1}</span>
+      <span class="friends-weekly-top-rank">${index + 1}</span>
       <img src="${escapeHtml(track.thumbnail)}" alt="" loading="lazy" />
-      <span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist || 'YouTube')} · ouvido por ${escapeHtml(track.listeners.join(', '))}</small></span>
+      <span class="friends-weekly-top-copy"><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist || 'YouTube')} · ouvido por ${escapeHtml(track.listeners.join(', '))}</small></span>
       <span class="friends-weekly-top-count">${track.count}×</span>
       <button class="friend-queue-button" type="button" data-add-friend-weekly="${escapeHtml(track.source)}">＋ Fila</button>
     </article>`).join('')
