@@ -87,3 +87,8 @@
   só no item "Atalhos" da barra lateral (gaveta do player), visível para
   visitante e logado em qualquer largura, abrindo o mesmo painel. A tecla
   ? continua abrindo a ajuda.
+
+## Música favorita mais bonita no perfil
+
+- Cartão de destaque compartilhado entre Meu perfil e perfil público: gradiente roxo/rosa, capa maior, disquinho de vinil girando atrás da capa (parado com `prefers-reduced-motion`), selo "Música favorita" com coração desenhado, título/artista com reticências e botão "＋ Fila" em gradiente no perfil público.
+- Comportamento inalterado: fixar, trocar, remover e adicionar na fila seguem iguais; a música favorita continua acima do "Ouvindo agora".

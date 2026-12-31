@@ -1270,6 +1270,11 @@ function profileDateLabel(value) {
   return date ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(date) : 'Não informado';
 }
 
+function pinnedTrackShowcaseHtml(pinned, { queueButton = false } = {}) {
+  const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C6.4 16.9 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.3.9 4.4 2.4C13.1 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7-9 10.8Z"/></svg>';
+  return `<div class="pinned-track-showcase"><div class="pinned-track-art"><span class="pinned-track-vinyl" aria-hidden="true"><i></i></span><img src="${escapeHtml(pinned.thumbnail)}" alt="" /></div><div class="pinned-track-meta"><span class="pinned-track-badge">${heart}Música favorita</span><strong title="${escapeHtml(pinned.title)}">${escapeHtml(pinned.title)}</strong><small title="${escapeHtml(pinned.artist || 'YouTube')}">${escapeHtml(pinned.artist || 'YouTube')}</small></div>${queueButton ? `<button class="pinned-track-queue" type="button" data-add-public-track="${escapeHtml(pinned.source)}" aria-label="Adicionar ${escapeHtml(pinned.title)} na fila">＋ Fila</button>` : ''}</div>`;
+}
+
 function renderPublicProfileContent(publicProfile, playlists = [], { returnToFriends = false } = {}) {
   if (!publicProfile) return;
   const years = publicProfile.listenSecondsByYear || {};
@@ -1292,7 +1297,7 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const listening = publicProfile.currentListening;
   const listeningThumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
   const pinned = sanitizePinnedTrack(publicProfile.pinnedTrack);
-  const pinnedCard = pinned ? `<section class="modal-listening"><h3>Música favorita</h3><div class="public-pinned-track"><img src="${escapeHtml(pinned.thumbnail)}" alt="" /><div><strong>${escapeHtml(pinned.title)}</strong><small>${escapeHtml(pinned.artist || 'YouTube')}</small></div><button type="button" data-add-public-track="${escapeHtml(pinned.source)}">＋ Fila</button></div></section>` : '';
+  const pinnedCard = pinned ? `<section class="modal-listening pinned-track-public-section" aria-label="Música favorita">${pinnedTrackShowcaseHtml(pinned, { queueButton: true })}</section>` : '';
   const achievementsCard = `<section class="modal-listening"><h3>Conquistas e selos</h3>${publicAchievementsHtml(publicProfile.achievementIds)}</section>`;
   const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>${currentListeningAction(listening, 'public').type === 'radio' ? '<a class="public-radio-button" href="./radio.html">＋ Rádio</a>' : `<button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button>`}</div>` : '<p class="now-playing-empty">Este perfil não está ouvindo nada neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
@@ -2285,7 +2290,7 @@ function syncVolumeUi(value = Number(elements.volume.value)) {
 }
 
 function handleArtistImageError() {
-  const fallback = elements.artistImage.dataset.fallbackSrc || './assets/padrao.gif';
+  const fallback = elements.artistImage.dataset.fallbackSrc || './assets/padrao-poster.webp';
   if (!elements.artistImage.src.endsWith(fallback.replace('./', '/'))) {
     elements.artistImage.classList.add('is-artwork-fallback');
     elements.artistImage.src = fallback;
@@ -2300,7 +2305,7 @@ elements.artistImage?.addEventListener('error', handleArtistImageError);
 function setArtistVisual(searchableValues, detectedArtist = '', animate = false) {
   const artwork = resolveTrackArtwork(musicArtCatalog, searchableValues, detectedArtist);
   const applyArtwork = () => {
-    elements.artistImage.dataset.fallbackSrc = artwork.fallbackImage || './assets/padrao.gif';
+    elements.artistImage.dataset.fallbackSrc = artwork.fallbackImage || './assets/padrao-poster.webp';
     elements.artistImage.classList.remove('is-artwork-fallback', 'is-artwork-unavailable');
     if (elements.artistImage.getAttribute('src') !== artwork.image) elements.artistImage.src = artwork.image;
     elements.artistImage.alt = artwork.alt;
@@ -4393,7 +4398,7 @@ function renderPinnedTrack() {
   if (!loaded) return;
   const pinned = sanitizePinnedTrack(profile.pinnedTrack);
   elements.pinnedTrackCard.innerHTML = pinned
-    ? `<div class="pinned-track-display"><img src="${escapeHtml(pinned.thumbnail)}" alt="" /><div><strong>${escapeHtml(pinned.title)}</strong><small>${escapeHtml(pinned.artist || 'YouTube')}</small></div></div>`
+    ? pinnedTrackShowcaseHtml(pinned)
     : '<p class="pinned-track-empty">Nenhuma música fixada ainda. Fixe a atual, escolha dos Favoritos ou cole um link.</p>';
   elements.pinnedTrackRemove.hidden = !pinned;
   const entry = activeEntry();
