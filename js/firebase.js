@@ -42,6 +42,7 @@ import {
 import { serializeCurrentListening, isInvisibleMode } from './current-listening.js';
 import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, sanitizeDjListening } from './dj-room-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -781,19 +782,63 @@ export async function joinDjRoom(roomId) {
   if (!user) throw new Error('Entre com Google para entrar em uma sala DJ.');
   const safeRoomId = String(roomId || '').trim().toUpperCase();
   if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
-  const snapshot = await getDoc(djRoomDoc(safeRoomId));
-  if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
   const ownerId = await getMyRitmixelId(user);
   const profile = await getPublicProfile(ownerId);
-  await updateDoc(djRoomDoc(safeRoomId), {
-    memberIds: arrayUnion(ownerId),
-    [`participants.${ownerId}`]: {
-      displayName: String(profile?.displayName || user.displayName || 'Ouvinte Ritmixel').slice(0, 120),
-      photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
-    },
-    updatedAt: serverTimestamp(),
+  // Transação: a vaga 20 não pode ser furada por duas entradas ao mesmo
+  // tempo. Quem já está na sala reconecta sem contar duas vezes e sem
+  // perder a reação/presença que já publicou.
+  await runTransaction(db, async (transaction) => {
+    const roomRef = djRoomDoc(safeRoomId);
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+    const data = snapshot.data();
+    const memberIds = Array.isArray(data.memberIds) ? [...new Set(data.memberIds.filter((id) => typeof id === 'string' && id))] : [];
+    if (!canJoinDjRoom(memberIds, ownerId)) {
+      throw new Error(`A sala está cheia (${DJ_ROOM_MAX_PARTICIPANTS}/${DJ_ROOM_MAX_PARTICIPANTS} participantes).`);
+    }
+    const previous = data.participants?.[ownerId] || {};
+    transaction.update(roomRef, {
+      memberIds: memberIds.includes(ownerId) ? memberIds : [...memberIds, ownerId],
+      [`participants.${ownerId}`]: {
+        ...previous,
+        displayName: String(profile?.displayName || user.displayName || 'Ouvinte Ritmixel').slice(0, 120),
+        photoURL: String(profile?.photoURL || DEFAULT_AVATAR).slice(0, 500),
+      },
+      updatedAt: serverTimestamp(),
+    });
   });
   return safeRoomId;
+}
+
+// Presença e reação moram dentro do próprio participante
+// (participants.{meuId}.listening / .reaction), no mesmo padrão de escrita
+// que a sala já usa para entrar/sair — sem tocar na sincronização.
+export async function updateDjParticipantListening(roomId, listening) {
+  const user = getCurrentUser();
+  if (!user) return;
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) return;
+  const ownerId = await getMyRitmixelId(user);
+  const safeListening = sanitizeDjListening(listening);
+  await updateDoc(djRoomDoc(safeRoomId), {
+    [`participants.${ownerId}.listening`]: safeListening || deleteField(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function updateDjParticipantReaction(roomId, reaction) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para reagir na sala DJ.');
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const ownerId = await getMyRitmixelId(user);
+  const safeReaction = reaction && isDjReactionType(reaction.type) && reaction.trackKey
+    ? { type: reaction.type, trackKey: String(reaction.trackKey).slice(0, 160) }
+    : null;
+  await updateDoc(djRoomDoc(safeRoomId), {
+    [`participants.${ownerId}.reaction`]: safeReaction || deleteField(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 export async function leaveDjRoom(roomId) {
@@ -844,9 +889,24 @@ export function subscribeToDjRoom(roomId, onNext, onError) {
     if (!scope.active) return;
     if (!snapshot.exists()) { onNext(null); return; }
     const data = snapshot.data();
+    const participants = {};
+    if (data.participants && typeof data.participants === 'object') {
+      for (const [id, participant] of Object.entries(data.participants)) {
+        if (!participant || typeof participant !== 'object') continue;
+        participants[id] = {
+          displayName: String(participant.displayName || '').slice(0, 120),
+          photoURL: String(participant.photoURL || '').slice(0, 500),
+          listening: sanitizeDjListening(participant.listening),
+          reaction: participant.reaction && isDjReactionType(participant.reaction.type)
+            ? { type: participant.reaction.type, trackKey: String(participant.reaction.trackKey || '').slice(0, 160) }
+            : null,
+        };
+      }
+    }
     onNext({
       roomId: safeRoomId,
       ...data,
+      participants,
       queue: normalizeDjQueue(data.queue),
       memberIds: Array.isArray(data.memberIds) ? data.memberIds : [],
       currentIndex: Number.isInteger(data.currentIndex) ? data.currentIndex : 0,

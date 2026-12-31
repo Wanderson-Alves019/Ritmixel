@@ -522,6 +522,36 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .dj-participant-role { margin-left: auto; padding: 4px 6px; border: 1px solid rgba(137,230,190,.25); border-radius: 999px; color: #91e6bd; font-size: 7px; font-weight: 800; letter-spacing: .08em; }
 .dj-participant-card.is-host .dj-participant-role { border-color: rgba(244,142,255,.3); color: #f0a9ff; }
 .dj-empty { margin: 0; color: #9299b2; font-size: 10px; line-height: 1.45; }
+.dj-participant-info { flex: 1; }
+.dj-participant-listening { display: block; overflow: hidden; color: #b9a8e8; font-size: 8.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.dj-participant-listening.is-hidden { color: #858ca7; }
+.dj-reactions { padding: 12px; border: 1px solid rgba(177,170,221,.12); border-radius: 12px; background: rgba(8,12,27,.34); }
+.dj-reactions-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.dj-reactions-heading h3 { margin: 0; font: 600 13px var(--font-heading); }
+.dj-reactions-heading span { color: #9d91bf; font-size: 9px; white-space: nowrap; }
+.dj-reaction-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.dj-reaction-button { display: grid; justify-items: center; gap: 3px; min-width: 0; min-height: 64px; padding: 8px 4px 7px; border: 1px solid rgba(177,170,221,.16); border-radius: 12px; background: rgba(12,16,34,.5); color: #cfc6ea; font-size: 9.5px; font-weight: 700; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.dj-reaction-button strong { color: #f2efff; font-size: 12px; }
+.dj-reaction-button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(244,142,255,.45); }
+.dj-reaction-button:focus-visible { outline: 2px solid #ef21cf; outline-offset: 2px; }
+.dj-reaction-button:disabled { opacity: .45; cursor: not-allowed; }
+.dj-reaction-button[aria-pressed="true"] { border-color: currentColor; background: rgba(219,0,201,.16); color: #fff; box-shadow: inset 0 0 0 1px currentColor; }
+.dj-reaction-icon { width: 27px; height: 27px; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dj-reaction-button[data-dj-reaction="alegre"] .dj-reaction-icon { stroke: #7ee2a8; }
+.dj-reaction-button[data-dj-reaction="triste"] .dj-reaction-icon { stroke: #7db8ff; }
+.dj-reaction-button[data-dj-reaction="neutro"] .dj-reaction-icon { stroke: #c9b8f2; }
+.dj-reaction-button[data-dj-reaction="raiva"] .dj-reaction-icon { stroke: #ff8a7a; }
+.dj-reaction-bars { display: grid; gap: 5px; margin-top: 10px; }
+.dj-reaction-bar-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 64px; align-items: center; gap: 8px; color: #a7aec8; font-size: 9px; }
+.dj-reaction-bar { height: 7px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }
+.dj-reaction-bar > i { display: block; height: 100%; border-radius: inherit; transition: width .35s ease; }
+.dj-reaction-bar-row[data-reaction="alegre"] .dj-reaction-bar > i { background: linear-gradient(90deg,#2fae6e,#7ee2a8); }
+.dj-reaction-bar-row[data-reaction="triste"] .dj-reaction-bar > i { background: linear-gradient(90deg,#3f7fd6,#7db8ff); }
+.dj-reaction-bar-row[data-reaction="neutro"] .dj-reaction-bar > i { background: linear-gradient(90deg,#8b6fd8,#c9b8f2); }
+.dj-reaction-bar-row[data-reaction="raiva"] .dj-reaction-bar > i { background: linear-gradient(90deg,#d64533,#ff8a7a); }
+.dj-reaction-bar-row output { color: #e9e2ff; font-weight: 700; text-align: right; white-space: nowrap; }
+.dj-reactions-note { margin: 9px 0 0; color: #858ca7; font-size: 9px; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .dj-reaction-button, .dj-reaction-bar > i { transition: none; } .dj-reaction-button:hover:not(:disabled) { transform: none; } }
 .tool-status { min-height: 14px; margin: 8px 0 0 !important; color: #b5a6ed !important; font-size: 10px !important; }
 .listening-card { display: grid; gap: 13px; margin: 13px 0 12px; padding: 15px 16px; border: 1px solid rgba(177,170,221,.13); border-radius: 15px; background: linear-gradient(115deg, rgba(219, 0, 201,.1), rgba(14,18,35,.78) 58%, rgba(99,230,166,.045)); }
 .listening-card[hidden] { display: none; }

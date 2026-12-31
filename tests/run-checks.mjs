@@ -10,6 +10,7 @@ import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadio
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening, isInvisibleMode, shouldPublishCurrentListening } from '../js/current-listening.js';
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentTrackKey, summarizeDjReactions } from '../js/dj-room-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -289,6 +290,49 @@ check('amizades 2: modo invisível não publica Ouvindo agora', () => {
   assert.equal(shouldPublishCurrentListening({}), true);
   assert.equal(shouldPublishCurrentListening({ invisibleMode: true }), false);
   assert.equal(shouldPublishCurrentListening(null), false);
+});
+
+check('sala DJ: limite de 20 participantes com reconexão', () => {
+  const full = Array.from({ length: DJ_ROOM_MAX_PARTICIPANTS }, (_, i) => `RIT-${String(i).padStart(6, '0')}`);
+  assert.equal(DJ_ROOM_MAX_PARTICIPANTS, 20);
+  assert.equal(canJoinDjRoom(full.slice(0, 19), 'RIT-NOVO22'), true);
+  assert.equal(canJoinDjRoom(full, 'RIT-NOVO22'), false);
+  // Quem já está dentro reconecta mesmo com a sala cheia.
+  assert.equal(canJoinDjRoom(full, full[0]), true);
+  assert.equal(canJoinDjRoom([...full, full[0]], full[0]), true);
+  assert.equal(canJoinDjRoom([], 'RIT-NOVO22'), true);
+  assert.equal(canJoinDjRoom(full, ''), false);
+});
+
+check('sala DJ: reações em porcentagem por música', () => {
+  const room = { queue: [{ queueId: 'q1', title: 'A' }, { queueId: 'q2', title: 'B' }], currentIndex: 0 };
+  const trackKey = djCurrentTrackKey(room);
+  assert.equal(trackKey, 'q1');
+  const participants = {
+    a: { reaction: { type: 'alegre', trackKey: 'q1' } },
+    b: { reaction: { type: 'alegre', trackKey: 'q1' } },
+    c: { reaction: { type: 'neutro', trackKey: 'q1' } },
+    d: { reaction: { type: 'raiva', trackKey: 'q1' } },
+    e: { reaction: { type: 'triste', trackKey: 'q0' } },
+    f: { reaction: { type: 'invalida', trackKey: 'q1' } },
+    g: {},
+  };
+  const summary = summarizeDjReactions(participants, trackKey);
+  assert.equal(summary.total, 4);
+  assert.deepEqual(summary.percentages, { alegre: 50, triste: 0, neutro: 25, raiva: 25 });
+  // Troca de faixa: reações da música anterior não contam.
+  const nextKey = djCurrentTrackKey({ ...room, currentIndex: 1 });
+  assert.equal(summarizeDjReactions(participants, nextKey).total, 0);
+  // Sem votos: zeros, sem NaN.
+  const empty = summarizeDjReactions({}, 'q1');
+  assert.deepEqual(empty.percentages, { alegre: 0, triste: 0, neutro: 0, raiva: 0 });
+  // Arredondamento soma 100.
+  const thirds = summarizeDjReactions({
+    a: { reaction: { type: 'alegre', trackKey: 'q1' } },
+    b: { reaction: { type: 'triste', trackKey: 'q1' } },
+    c: { reaction: { type: 'neutro', trackKey: 'q1' } },
+  }, 'q1');
+  assert.equal(Object.values(thirds.percentages).reduce((sum, v) => sum + v, 0), 100);
 });
 
 console.log(`\n${passed} verificações passaram.`);
