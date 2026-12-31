@@ -64,6 +64,9 @@ const elements = {
   volumeOutput: $('#volume-output'),
   visualizerIndicator: $('.artist-indicator'),
   youtubeFrame: $('#youtube-frame'),
+  youtubeApiAlert: $('#youtube-api-alert'),
+  youtubeApiAlertText: $('#youtube-api-alert-text'),
+  youtubeApiRetry: $('#youtube-api-retry'),
   playerBackdropLayers: [...document.querySelectorAll('.player-backdrop-layer')],
   authAction: $('#auth-action'),
   authLabel: $('#auth-label'),
@@ -2496,13 +2499,30 @@ function updateNowPlaying(entry, videoData = {}) {
   updatePlaylistProgress();
 }
 
+function showYoutubeApiAlert(message) {
+  if (!elements.youtubeApiAlert) return;
+  if (message && elements.youtubeApiAlertText) elements.youtubeApiAlertText.textContent = message;
+  elements.youtubeApiAlert.hidden = false;
+  if (elements.youtubeApiRetry) elements.youtubeApiRetry.disabled = false;
+  announce(message || 'Não foi possível carregar o player do YouTube.');
+}
+
+function hideYoutubeApiAlert() {
+  if (elements.youtubeApiAlert) elements.youtubeApiAlert.hidden = true;
+}
+
 async function ensurePlayer() {
   if (playerReady) return getPlayer();
   if (playerCreation) return playerCreation;
+  hideYoutubeApiAlert();
+  // Estado claro enquanto a API carrega/tenta de novo; fila e navegação
+  // continuam utilizáveis porque nada aqui bloqueia a interface.
+  if (activeEntry()) setPlaybackState('loading');
 
   playerCreation = createYouTubePlayer('youtube-player', {
     onReady(player) {
       playerReady = true;
+      hideYoutubeApiAlert();
       elements.playButton.disabled = false;
       elements.previousButton.disabled = false;
       elements.nextButton.disabled = false;
@@ -2602,7 +2622,13 @@ async function ensurePlayer() {
     playerCreation = undefined;
     playerReady = false;
     setPlaybackState('error');
-    showToast(error.message || 'Não foi possível conectar ao player do YouTube.', true);
+    if (error?.code === 'youtube-api-load-failed') {
+      // Aviso persistente com ação, em vez de toast que some: a fila fica
+      // intacta e "Tentar de novo" dispara outra rodada sem recarregar.
+      showYoutubeApiAlert(error.message);
+    } else {
+      showToast(error.message || 'Não foi possível conectar ao player do YouTube.', true);
+    }
     throw error;
   }
 }
@@ -2949,6 +2975,28 @@ elements.playButton.addEventListener('click', () => {
   } else {
     setPlaybackState('loading');
     player.playVideo();
+  }
+});
+elements.youtubeApiRetry?.addEventListener('click', async () => {
+  if (elements.youtubeApiRetry.disabled) return;
+  elements.youtubeApiRetry.disabled = true;
+  elements.youtubeApiRetry.textContent = 'Tentando…';
+  try {
+    await ensurePlayer();
+    const entry = activeEntry();
+    if (entry && isPlayableQueueEntry(entry)) {
+      await playQueueEntry(entry.queueId, { startSeconds: restoredPositionSeconds || 0 });
+    } else {
+      setPlaybackState('idle');
+      showToast('Player do YouTube carregado.');
+    }
+  } catch {
+    // ensurePlayer já reabriu o aviso com o botão reabilitado.
+  } finally {
+    if (elements.youtubeApiRetry) {
+      elements.youtubeApiRetry.disabled = false;
+      elements.youtubeApiRetry.textContent = 'Tentar de novo';
+    }
   }
 });
 elements.nextButton.addEventListener('click', goNext);

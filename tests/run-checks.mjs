@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { canAddQueueEntry, canAddDuplicateLink, sanitizeRestoredQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from '../js/queue-policy.js';
 import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-policy.js';
-import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.js';
+import { parseYouTubeLink, isUnavailableErrorCode, YOUTUBE_API_RETRY_POLICY, youtubeApiRetryDelayMs } from '../js/youtube-player.js';
 import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
@@ -499,6 +499,24 @@ check('conquistas derivadas e música fixada sanitizada', () => {
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   assert.equal(sanitizePinnedTrack({ videoId: 'curto', title: 'A' }), null);
   assert.equal(sanitizePinnedTrack({ videoId: 'dQw4w9WgXcQ', source: 'https://exemplo.com/x', title: 'A' }), null);
+});
+
+check('retry da API do YouTube: 3 tentativas com espera crescente e teto razoável', () => {
+  assert.equal(YOUTUBE_API_RETRY_POLICY.attempts, 3);
+  assert.equal(youtubeApiRetryDelayMs(1), 1000);
+  assert.equal(youtubeApiRetryDelayMs(2), 3000);
+  assert.equal(youtubeApiRetryDelayMs(3), 0); // última: sem nova espera
+  assert.equal(youtubeApiRetryDelayMs(0), 0);
+  assert.equal(youtubeApiRetryDelayMs('x'), 0);
+  const worstCaseMs = YOUTUBE_API_RETRY_POLICY.attempts * YOUTUBE_API_RETRY_POLICY.timeoutMs
+    + YOUTUBE_API_RETRY_POLICY.delaysMs.reduce((sum, delay) => sum + delay, 0);
+  assert.ok(worstCaseMs <= 30000, `pior caso ${worstCaseMs}ms passa de 30s`);
+  const playerSource = readFileSync(new URL('../js/youtube-player.js', import.meta.url), 'utf8');
+  assert.equal(playerSource.includes("https://www.youtube.com/iframe_api"), true);
+  assert.equal(playerSource.includes('youtube-api-load-failed'), true);
+  const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(appSource.includes('youtubeApiRetry'), true);
+  assert.equal(appSource.includes('bloqueador de anúncios'), false); // texto vive no erro/aviso, não duplicado
 });
 
 console.log(`\n${passed} verificações passaram.`);

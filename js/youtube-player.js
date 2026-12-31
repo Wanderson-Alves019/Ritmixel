@@ -19,8 +19,23 @@
 
 import { isPlayableQueueEntry, isValidPlaylistId, isValidVideoId } from './playback-policy.js';
 
-const API_LOAD_TIMEOUT_MS = 20000;
+// O script oficial é pequeno; em 4G instável, 8s por tentativa com esperas
+// de 1s/3s limita a rodada automática a ~28s no pior caso (timeout nas três),
+// em vez de um minuto silencioso. Erro de rede/bloqueador costuma falhar
+// rápido via onerror, então o caminho comum termina bem antes disso.
+export const YOUTUBE_API_RETRY_POLICY = Object.freeze({
+  attempts: 3,
+  timeoutMs: 8000,
+  delaysMs: Object.freeze([1000, 3000]),
+});
 const PLAYER_READY_TIMEOUT_MS = 20000;
+
+/** Espera após a tentativa que falhou (1-based); 0 quando não há próxima. */
+export function youtubeApiRetryDelayMs(failedAttempt) {
+  const attempt = Number(failedAttempt);
+  if (!Number.isInteger(attempt) || attempt < 1 || attempt >= YOUTUBE_API_RETRY_POLICY.attempts) return 0;
+  return YOUTUBE_API_RETRY_POLICY.delaysMs[attempt - 1] ?? 0;
+}
 
 let apiPromise;
 let playerInstance;
@@ -85,20 +100,17 @@ export function parseYouTubeLink(value) {
   return null;
 }
 
-function loadApi() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.reject(new Error('O player do YouTube só pode ser criado no navegador.'));
-  }
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (apiPromise) return apiPromise;
-
-  const promise = new Promise((resolve, reject) => {
-    const previousReady = window.onYouTubeIframeAPIReady;
+function loadApiAttempt(previousReady) {
+  return new Promise((resolve, reject) => {
     let settled = false;
-    let script = document.querySelector('script[data-youtube-iframe-api]');
+    // Script novo a cada tentativa: um elemento que já falhou (ou ficou
+    // pendurado) não volta a disparar load/error de forma confiável.
+    document.querySelector('script[data-youtube-iframe-api]')?.remove();
+    const script = document.createElement('script');
 
     const cleanup = () => {
       window.clearTimeout(timer);
+      script.onerror = null;
       if (window.onYouTubeIframeAPIReady === onReady) {
         window.onYouTubeIframeAPIReady = previousReady;
       }
@@ -107,13 +119,15 @@ function loadApi() {
       if (settled) return;
       settled = true;
       cleanup();
-      // Remove o script quebrado/lento para a próxima tentativa inserir um
-      // novo em vez de esperar por um carregamento que não vem.
-      script?.remove();
+      script.remove();
       reject(error);
     };
     const onReady = () => {
       if (settled) return;
+      if (!window.YT?.Player) {
+        fail(new Error('A API oficial do YouTube respondeu sem o player.'));
+        return;
+      }
       settled = true;
       cleanup();
       if (typeof previousReady === 'function') {
@@ -123,29 +137,53 @@ function loadApi() {
     };
     const timer = window.setTimeout(
       () => fail(new Error('O YouTube Player API demorou demais para responder.')),
-      API_LOAD_TIMEOUT_MS,
+      YOUTUBE_API_RETRY_POLICY.timeoutMs,
     );
 
     window.onYouTubeIframeAPIReady = onReady;
-
-    if (!script) {
-      script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      script.dataset.youtubeIframeApi = 'true';
-      document.head.append(script);
-    }
-    const previousOnError = script.onerror;
-    script.onerror = (event) => {
-      if (typeof previousOnError === 'function') {
-        try { previousOnError.call(script, event); } catch { /* idem */ }
-      }
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.dataset.youtubeIframeApi = 'true';
+    script.onerror = () => {
       fail(new Error('Não foi possível carregar a API oficial do YouTube.'));
     };
+    document.head.append(script);
   });
+}
+
+function loadApi() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('O player do YouTube só pode ser criado no navegador.'));
+  }
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (apiPromise) return apiPromise;
+
+  const previousReady = window.onYouTubeIframeAPIReady;
+  const promise = (async () => {
+    let lastError;
+    for (let attempt = 1; attempt <= YOUTUBE_API_RETRY_POLICY.attempts; attempt += 1) {
+      // Uma tentativa anterior pode ter carregado tarde, depois do timeout.
+      if (window.YT?.Player) return window.YT;
+      try {
+        return await loadApiAttempt(previousReady);
+      } catch (error) {
+        lastError = error;
+        const delay = youtubeApiRetryDelayMs(attempt);
+        if (delay > 0) await new Promise((resolve) => window.setTimeout(resolve, delay));
+      }
+    }
+    const error = new Error(
+      'Não foi possível carregar o player do YouTube. Verifique sua conexão e se algum bloqueador de anúncios está ativo, depois tente de novo.',
+    );
+    error.code = 'youtube-api-load-failed';
+    error.attempts = YOUTUBE_API_RETRY_POLICY.attempts;
+    error.cause = lastError;
+    throw error;
+  })();
 
   apiPromise = promise;
-  // Falha não fica em cache: a próxima chamada tenta carregar de novo.
+  // Falha não fica em cache: "Tentar de novo" dispara uma rodada nova sem
+  // recarregar a página e sem perder a fila.
   promise.catch(() => {
     if (apiPromise === promise) apiPromise = undefined;
   });
