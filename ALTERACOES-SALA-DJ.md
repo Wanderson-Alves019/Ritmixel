@@ -86,3 +86,29 @@ mexida.
 - Sincronização da sala intacta: `applyDjRoomSnapshot`,
   `syncDjQueueIfHost`, `syncDjPlaybackFromPlayer`,
   `alignPlayerToDjRoom` e `updateDjRoom` não foram alteradas.
+
+## Títulos das faixas resolvem para todos (2026-12-31)
+
+- Causa: o título/canal vem do oEmbed oficial do YouTube. Uma falha
+  (rede, timeout, vídeo restrito) nunca era tentada de novo, então o
+  item ficava em "Buscando título…/Buscando canal…" para sempre. O host
+  sincronizava a fila antes de os metadados chegarem e a sala não
+  recebia a atualização; o ouvinte também não buscava por conta própria.
+- Agora cada vídeo sem título/canal entra numa fila de enriquecimento:
+  até 4 tentativas por sessão com espera de 2s/5s/12s, no máximo 4
+  buscas ao mesmo tempo e sem duplicar a busca do mesmo vídeo. Vale
+  para a fila local e para a fila recebida da sala (host e ouvinte).
+- O host escreve os metadados resolvidos de volta na fila compartilhada
+  (`updateDjQueueMetadata`, transação que só completa campos vazios),
+  sem sobrescrever título que outra pessoa já resolveu e sem tocar em
+  ordem, índice, reações ou sugestões.
+- Fonte reserva: quando a faixa toca, título/canal do próprio player
+  completam o item e, sendo host, propagam para a sala.
+- Se mesmo assim não resolver (vídeo privado/restrito), o placeholder
+  vira "Título indisponível"/"YouTube" depois das tentativas, mantendo
+  capa e duração. Placeholder nunca é gravado na fila salva nem no
+  Firestore.
+- Sincronização da sala intacta: `applyDjRoomSnapshot`,
+  `syncDjQueueIfHost`, `syncDjPlaybackFromPlayer`,
+  `alignPlayerToDjRoom` e `updateDjRoom` byte a byte idênticas; o
+  enriquecimento entra pelo `renderQueue`, que o snapshot já chamava.

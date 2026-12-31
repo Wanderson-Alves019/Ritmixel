@@ -1,6 +1,7 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
+import { METADATA_RETRY_POLICY, cleanMetadataText, entryVideoId, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from './metadata-policy.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
 import { canCountListeningTime, isPlayableQueueEntry } from './playback-policy.js';
 import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js';
@@ -360,6 +361,16 @@ let achievementsData = null;
 let achievementsRequestId = 0;
 let lastVolumeBeforeMute = 70;
 let djLegacyReactionCleanupKey = '';
+// Enriquecimento de metadados: um trabalho por videoId, com novas
+// tentativas limitadas; esgotado vira texto honesto, não placeholder eterno.
+const metadataJobs = new Map();
+const metadataExhaustedVideoIds = new Set();
+const metadataPendingVideoIds = [];
+let metadataActiveJobs = 0;
+const djMetadataPendingWrites = new Map();
+let djMetadataWriteChain = Promise.resolve();
+let djMetadataWriteTimer = 0;
+let djMetadataWriteAttempts = 0;
 
 function stopRealtimeSubscription(unsubscribe) {
   if (typeof unsubscribe !== 'function') return;
@@ -623,7 +634,7 @@ function renderDjRoom() {
     return `<article class="dj-participant-card${isHost ? ' is-host' : ''}"><img class="dj-participant-avatar" src="${escapeHtml(photoURL)}" alt="" /><div class="dj-participant-info"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(id)}</small><em class="dj-participant-listening${listening.hidden ? ' is-hidden' : ''}" title="${escapeHtml(listening.text)}">${escapeHtml(listening.text)}</em></div><span class="dj-participant-role">${isHost ? 'DJ' : 'OUVINTE'}</span></article>`;
   }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   renderDjReactions();
-  elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span class="dj-queue-number">${String(index + 1).padStart(2, '0')}</span><span class="dj-queue-main"><strong>${escapeHtml(entry.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(entry.artist || 'YouTube')}</small></span>${djQueueRowReactionsHtml(entry)}</div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
+  elements.djQueue.innerHTML = (djRoom.queue || []).map((entry, index) => `<div class="dj-queue-row${index === djRoom.currentIndex ? ' is-current' : ''}"><span class="dj-queue-number">${String(index + 1).padStart(2, '0')}</span><span class="dj-queue-main"><strong>${escapeHtml(metadataDisplayTitle(entry, metadataExhaustedFor(entry)))}</strong><small>${escapeHtml(metadataDisplayArtist(entry, metadataExhaustedFor(entry)))}</small></span>${djQueueRowReactionsHtml(entry)}</div>`).join('') || '<p class="dj-empty">A fila da sala está vazia. Adicione músicas à sua fila antes de criar outra sala.</p>';
   cleanupDjLegacyReactionIfOrphan();
   elements.djCopyCode.disabled = false;
   elements.djSyncButton.disabled = isDjHost() || !(djRoom.queue || []).length;
@@ -912,8 +923,8 @@ function sanitizeQueueEntry(item) {
     kind: item.kind,
     videoId,
     playlistId,
-    title: text(item.title, 300),
-    artist: text(item.artist, 200),
+    title: cleanMetadataText(item.title, 300),
+    artist: cleanMetadataText(item.artist, 200),
     source,
     thumbnail: text(item.thumbnail, 2048),
     durationSeconds: Number.isFinite(durationSeconds) && durationSeconds > 0 && durationSeconds <= 86400 ? Math.round(durationSeconds) : 0,
@@ -1750,6 +1761,9 @@ function renderQueue() {
   const focusedButton = document.activeElement?.closest?.('#queue-list button[data-action]');
   const focusedQueueId = focusedButton?.closest('[data-queue-id]')?.dataset.queueId || '';
   const focusedAction = focusedButton?.dataset.action || '';
+  // Itens sem título/canal entram na busca com novas tentativas — vale
+  // para fila local, itens novos e fila recebida da Sala DJ.
+  enqueueQueueMetadata(queue);
   elements.queueCount.textContent = String(queue.length);
   elements.queueStorage.textContent = `${queue.length} ${queue.length === 1 ? 'faixa adicionada' : 'faixas adicionadas'}`;
   const listener = isDjListener();
@@ -1788,9 +1802,10 @@ function renderQueue() {
           : isAnnualTop10
             ? ' is-queue-priority-annual'
             : '';
-    const title = entry.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
+    const metadataExhausted = metadataExhaustedFor(entry);
+    const title = metadataDisplayTitle(entry, metadataExhausted);
     const durationLabel = entry.kind === 'video' && entry.durationSeconds > 0 ? ` · ${formatTime(entry.durationSeconds)}` : '';
-    const subtitle = (entry.kind === 'playlist' ? `Playlist externa${entry.artist ? ` · ${entry.artist}` : ''}` : (entry.artist || 'Buscando canal…')) + durationLabel;
+    const subtitle = (entry.kind === 'playlist' ? `Playlist externa${entry.artist ? ` · ${entry.artist}` : ''}` : metadataDisplayArtist(entry, metadataExhausted)) + durationLabel;
     const thumbnail = entry.thumbnail
       ? `<img src="${escapeHtml(entry.thumbnail)}" alt="" loading="lazy" />`
       : '<span aria-hidden="true">♫</span>';
@@ -1816,24 +1831,137 @@ function renderQueue() {
   renderCassetteModal();
 }
 
-async function enrichQueueVideo(entry) {
-  if (!entry || entry.kind !== 'video' || (entry.title && entry.artist && entry.thumbnail && entry.durationSeconds > 0)) return;
-  const metadata = await fetchYouTubeMetadata(entry.source);
-  if (!metadata || !queue.some((item) => item.queueId === entry.queueId)) return;
+// --- Metadados da fila: busca com novas tentativas, sem placeholder eterno ---
+// Uma falha do oEmbed (rede, timeout, vídeo restrito) não condena o item:
+// tenta de novo com espera crescente até o teto da política, com
+// concorrência limitada e sem duplicar a busca do mesmo videoId. Vale
+// para a fila local e para a fila compartilhada recebida da Sala DJ —
+// host e ouvinte enriquecem a própria exibição, e o host escreve os
+// metadados resolvidos de volta na sala para todos verem.
+function metadataExhaustedFor(entry) {
+  const videoId = entryVideoId(entry);
+  return Boolean(videoId && metadataExhaustedVideoIds.has(videoId));
+}
+
+function enqueueMetadataEnrichment(entry) {
+  if (!needsMetadata(entry)) return;
+  const videoId = entryVideoId(entry);
+  if (!videoId || metadataExhaustedVideoIds.has(videoId) || metadataJobs.has(videoId)) return;
+  metadataJobs.set(videoId, { attempts: 0, timer: 0 });
+  metadataPendingVideoIds.push(videoId);
+  pumpMetadataJobs();
+}
+
+function enqueueQueueMetadata(entries = queue) {
+  (Array.isArray(entries) ? entries : []).forEach(enqueueMetadataEnrichment);
+  if (djRoom?.queue && djRoom.queue !== entries) djRoom.queue.forEach(enqueueMetadataEnrichment);
+}
+
+function pumpMetadataJobs() {
+  while (metadataActiveJobs < METADATA_RETRY_POLICY.concurrency && metadataPendingVideoIds.length) {
+    const videoId = metadataPendingVideoIds.shift();
+    const job = metadataJobs.get(videoId);
+    if (!job) continue;
+    metadataActiveJobs += 1;
+    void runMetadataJob(videoId, job).finally(() => {
+      metadataActiveJobs -= 1;
+      pumpMetadataJobs();
+    });
+  }
+}
+
+async function runMetadataJob(videoId, job) {
+  job.attempts += 1;
+  const metadata = await fetchYouTubeMetadata(videoId).catch(() => null);
+  if (metadata && (cleanMetadataText(metadata.title) || cleanMetadataText(metadata.artist))) {
+    metadataJobs.delete(videoId);
+    metadataExhaustedVideoIds.delete(videoId);
+    applyResolvedMetadata(videoId, metadata);
+    return;
+  }
+  const delay = metadataRetryDelayMs(job.attempts);
+  if (delay === null) {
+    // Esgotou: texto honesto ("Título indisponível") em vez de buscar para sempre.
+    metadataJobs.delete(videoId);
+    metadataExhaustedVideoIds.add(videoId);
+    renderQueue();
+    if (djRoom) renderDjRoom();
+    refreshNowPlayingMetadataLabels();
+    return;
+  }
+  job.timer = window.setTimeout(() => {
+    job.timer = 0;
+    if (!metadataJobs.has(videoId)) return;
+    metadataPendingVideoIds.push(videoId);
+    pumpMetadataJobs();
+  }, delay);
+}
+
+// Aplica metadados resolvidos a todos os itens do mesmo vídeo na fila
+// local e na fila da sala (exibição), sem sobrescrever título existente.
+// Sendo host, agenda a escrita de volta na fila compartilhada.
+function applyResolvedMetadata(videoId, metadata) {
+  const seen = new Set();
+  const resolvedForRoom = new Map();
   let changed = false;
-  if (!entry.title && metadata.title) { entry.title = metadata.title; changed = true; }
-  if (!entry.artist && metadata.artist) { entry.artist = metadata.artist; changed = true; }
-  if (metadata.thumbnail && entry.thumbnail !== metadata.thumbnail) { entry.thumbnail = metadata.thumbnail; changed = true; }
-  const metadataDuration = Number(metadata.durationSeconds);
-  if (!entry.durationSeconds && Number.isFinite(metadataDuration) && metadataDuration > 0) { entry.durationSeconds = Math.round(metadataDuration); changed = true; }
+  const visit = (entry, fromRoom) => {
+    if (!entry || entryVideoId(entry) !== videoId) return;
+    if (fromRoom && entry.queueId) resolvedForRoom.set(entry.queueId, metadata);
+    if (seen.has(entry)) return;
+    seen.add(entry);
+    if (mergeEntryMetadata(entry, metadata)) changed = true;
+  };
+  queue.forEach((entry) => visit(entry, false));
+  if (djRoom?.queue) djRoom.queue.forEach((entry) => visit(entry, true));
   if (changed) {
     persistQueue();
     renderQueue();
-    if (entry.queueId === currentQueueId) {
-      elements.title.textContent = entry.title || 'Buscando título…';
-      elements.trackArtist.textContent = entry.artist || 'Buscando canal…';
-    }
+    if (djRoom) renderDjRoom();
+    refreshNowPlayingMetadataLabels();
   }
+  if (isDjHost() && djRoomId && resolvedForRoom.size) queueDjMetadataWrite(resolvedForRoom);
+}
+
+// Host grava os metadados resolvidos na sala (transação que só completa
+// campos vazios). Falha de rede tenta de novo algumas vezes; a exibição
+// local já está resolvida de qualquer forma.
+function queueDjMetadataWrite(resolvedByQueueId) {
+  resolvedByQueueId.forEach((metadata, queueId) => djMetadataPendingWrites.set(queueId, metadata));
+  if (djMetadataWriteTimer) return;
+  djMetadataWriteTimer = window.setTimeout(() => {
+    djMetadataWriteTimer = 0;
+    const roomId = djRoomId;
+    const pending = new Map(djMetadataPendingWrites);
+    djMetadataPendingWrites.clear();
+    if (!roomId || !pending.size || !isDjHost()) return;
+    djMetadataWriteChain = djMetadataWriteChain
+      .catch(() => {})
+      .then(() => updateDjQueueMetadata(roomId, pending))
+      .then(() => { djMetadataWriteAttempts = 0; })
+      .catch((error) => {
+        console.warn('Não foi possível gravar os títulos na fila compartilhada.', error);
+        djMetadataWriteAttempts += 1;
+        if (djMetadataWriteAttempts < METADATA_RETRY_POLICY.maxAttempts && djRoomId === roomId) {
+          const retryDelay = metadataRetryDelayMs(djMetadataWriteAttempts) || 400;
+          window.setTimeout(() => queueDjMetadataWrite(pending), retryDelay);
+        }
+      });
+  }, 400);
+}
+
+function refreshNowPlayingMetadataLabels() {
+  const entry = activeEntry();
+  if (!entry || entry.kind === 'playlist') return;
+  if (!cleanMetadataText(entry.title)) {
+    elements.title.textContent = metadataDisplayTitle(entry, metadataExhaustedFor(entry));
+  }
+  if (!cleanMetadataText(entry.artist)) {
+    elements.trackArtist.textContent = metadataDisplayArtist(entry, metadataExhaustedFor(entry));
+  }
+}
+
+function enrichQueueVideo(entry) {
+  enqueueMetadataEnrichment(entry);
 }
 
 async function hydratePlaylistVideoMetadata(playlistId) {
@@ -2162,7 +2290,7 @@ function renderPlaylistManager() {
     : `Cada playlist aceita até ${CUSTOM_PLAYLIST_ITEM_LIMIT} links de vídeo; playlists do YouTube não podem ser adicionadas.`;
   elements.playlistItemLink.placeholder = isFavorites ? 'Link de vídeo ou playlist do YouTube' : 'Link de vídeo do YouTube';
   elements.playlistItemList.innerHTML = playlist?.items.map((item, index) => {
-    const title = item.title || (item.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
+    const title = metadataDisplayTitle(item, metadataExhaustedFor(item));
     const subtitle = item.artist || (item.kind === 'playlist' ? 'Playlist externa' : 'Canal do YouTube');
     const cover = item.thumbnail
       ? `<img src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" />`
@@ -2487,8 +2615,8 @@ function updateNowPlaying(entry, videoData = {}) {
   // Fonte única de título: o que já está na fila (pt-BR via metadados) manda;
   // o player só preenche campos vazios e nunca sobrescreve título de playlist.
   let queueChanged = false;
-  if (!entry.title && videoData.title) { entry.title = videoData.title; queueChanged = true; }
-  if (!entry.artist && videoData.author) { entry.artist = videoData.author; queueChanged = true; }
+  if (!cleanMetadataText(entry.title) && cleanMetadataText(videoData.title)) { entry.title = cleanMetadataText(videoData.title, 300); queueChanged = true; }
+  if (!cleanMetadataText(entry.artist) && cleanMetadataText(videoData.author)) { entry.artist = cleanMetadataText(videoData.author, 200); queueChanged = true; }
   if (videoData.video_id) {
     const thumbnail = `https://i.ytimg.com/vi/${encodeURIComponent(videoData.video_id)}/hqdefault.jpg`;
     if (entry.thumbnail !== thumbnail) { entry.thumbnail = thumbnail; queueChanged = true; }
@@ -2502,12 +2630,24 @@ function updateNowPlaying(entry, videoData = {}) {
   if (queueChanged) {
     persistQueue();
     void syncDjQueueIfHost();
+    // Fonte reserva: o que o player sabe da faixa tocando completa os
+    // itens do mesmo vídeo e, sendo host, propaga para a sala inteira.
+    const playingVideoId = entryVideoId(entry);
+    if (entry.kind === 'video' && playingVideoId && (cleanMetadataText(videoData.title) || cleanMetadataText(videoData.author))) {
+      metadataExhaustedVideoIds.delete(playingVideoId);
+      applyResolvedMetadata(playingVideoId, {
+        title: cleanMetadataText(videoData.title, 300),
+        artist: cleanMetadataText(videoData.author, 200),
+        thumbnail: entry.thumbnail || '',
+      });
+    }
   }
-  const title = entry.title || videoData.title || (entry.kind === 'playlist' ? 'Playlist sem título' : 'Buscando título…');
-  const author = entry.artist || videoData.author || '';
+  const title = cleanMetadataText(entry.title) || cleanMetadataText(videoData.title)
+    || metadataDisplayTitle(entry, metadataExhaustedFor(entry));
+  const author = cleanMetadataText(entry.artist) || cleanMetadataText(videoData.author);
   setPlayerBackdrop(videoData.video_id || (entry.kind === 'video' ? entry.videoId : ''));
   elements.title.textContent = title;
-  elements.trackArtist.textContent = author || (entry.kind === 'playlist' ? 'Playlist externa' : 'Buscando canal…');
+  elements.trackArtist.textContent = author || metadataDisplayArtist(entry, metadataExhaustedFor(entry));
   const metadataValues = [
     ...Object.values(entry.metadata || {}).filter((value) => typeof value === 'string'),
     ...Object.values(videoData).filter((value) => typeof value === 'string'),
@@ -2873,11 +3013,7 @@ function renderInitialQueue() {
     restoredPositionSeconds = saved.positionSeconds || 0;
   }
   renderQueue();
-  const pending = queue.filter((entry) => entry.kind === 'video' && (!entry.title || !entry.artist || !entry.thumbnail || !entry.durationSeconds));
-  const workers = Array.from({ length: Math.min(4, pending.length) }, async () => {
-    while (pending.length) await enrichQueueVideo(pending.shift());
-  });
-  void Promise.all(workers);
+  enqueueQueueMetadata(queue);
   if (restoredEntry) {
     updateNowPlaying(restoredEntry, {});
     resetTransportUi();

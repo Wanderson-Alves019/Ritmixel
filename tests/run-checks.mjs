@@ -13,6 +13,7 @@ import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT,
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
+import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -648,6 +649,56 @@ check('conta só no perfil: sem botão Entrar/Sair no topo', () => {
   assert.equal(radioJs.includes('authButton'), false);
   const homeJs = read('../js/home.js');
   assert.equal(homeJs.includes('signInWithGoogle'), false);
+});
+
+check('metadados: retry com teto, placeholder não grava e título resolvido propaga', () => {
+  // Até 4 tentativas por sessão, espera crescente, depois desiste.
+  assert.equal(METADATA_RETRY_POLICY.maxAttempts, 4);
+  assert.equal(metadataRetryDelayMs(1), 2000);
+  assert.equal(metadataRetryDelayMs(2), 5000);
+  assert.equal(metadataRetryDelayMs(3), 12000);
+  assert.equal(metadataRetryDelayMs(4), null);
+  assert.equal(metadataRetryDelayMs(99), null);
+  assert.ok(METADATA_RETRY_POLICY.concurrency >= 3 && METADATA_RETRY_POLICY.concurrency <= 4);
+
+  // Placeholder de carregamento não é título e nunca é gravado.
+  assert.equal(isMetadataPlaceholder('Buscando título…'), true);
+  assert.equal(cleanMetadataText('Buscando canal…'), '');
+  assert.equal(cleanMetadataText('Título indisponível'), '');
+  assert.equal(cleanMetadataText('  Espresso  '), 'Espresso');
+
+  // Item sem título/canal precisa de busca; resolvido, não.
+  const pending = { queueId: 'q1', kind: 'video', videoId: 'dQw4w9WgXcQ', title: '', artist: '', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' };
+  assert.equal(needsMetadata(pending), true);
+  assert.equal(needsMetadata({ ...pending, title: 'Faixa', artist: 'Canal' }), false);
+  assert.equal(needsMetadata({ kind: 'playlist', playlistId: 'PLx', title: '', artist: '' }), false);
+
+  // Mescla completa campos vazios sem sobrescrever o que já existe.
+  const entry = { queueId: 'q2', kind: 'video', videoId: 'e-ORhEE9VVg', title: 'Título que já existe', artist: '', thumbnail: '' };
+  assert.equal(mergeEntryMetadata(entry, { title: 'Outro título', artist: 'Canal', thumbnail: 'https://i.ytimg.com/vi/e-ORhEE9VVg/mqdefault.jpg' }), true);
+  assert.equal(entry.title, 'Título que já existe');
+  assert.equal(entry.artist, 'Canal');
+  assert.equal(mergeEntryMetadata(entry, { title: 'Buscando título…', artist: 'Buscando canal…' }), false);
+
+  // Fila da sala: item resolvido propaga, título existente fica, ordem fica.
+  const roomQueue = [
+    { queueId: 'a', kind: 'video', videoId: 'dQw4w9WgXcQ', title: '', artist: '', thumbnail: '' },
+    { queueId: 'b', kind: 'video', videoId: 'e-ORhEE9VVg', title: 'Já resolvido', artist: 'Canal B', thumbnail: '' },
+  ];
+  const merged = mergeDjQueueMetadata(roomQueue, new Map([
+    ['a', { title: 'Faixa A', artist: 'Canal A', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }],
+    ['b', { title: 'Não sobrescreve', artist: 'Outro canal' }],
+  ]));
+  assert.equal(merged.changed, true);
+  assert.deepEqual(merged.queue.map((item) => item.queueId), ['a', 'b']);
+  assert.equal(merged.queue[0].title, 'Faixa A');
+  assert.equal(merged.queue[1].title, 'Já resolvido');
+  assert.equal(mergeDjQueueMetadata(merged.queue, new Map()).changed, false);
+
+  // Esgotadas as tentativas, texto honesto em vez de "Buscando…" eterno.
+  assert.equal(metadataDisplayTitle(pending, false), 'Buscando título…');
+  assert.equal(metadataDisplayTitle(pending, true), 'Título indisponível');
+  assert.equal(metadataDisplayArtist(pending, true), 'YouTube');
 });
 
 console.log(`\n${passed} verificações passaram.`);

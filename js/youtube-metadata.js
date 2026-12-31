@@ -12,8 +12,30 @@
 
 import { parseYouTubeLink } from './youtube-player.js';
 import { isValidVideoId } from './playback-policy.js';
+import { METADATA_RETRY_POLICY } from './metadata-policy.js';
 
 const metadataCache = new Map();
+
+// Concorrência limitada: uma fila grande entrando de uma vez não dispara
+// dezenas de oEmbed ao mesmo tempo disputando a rede (era uma das causas
+// de timeout em massa). Buscas do mesmo videoId já são deduplicadas pelo
+// cache de promessa abaixo.
+let activeMetadataRequests = 0;
+const metadataWaiters = [];
+
+function acquireMetadataSlot() {
+  if (activeMetadataRequests < METADATA_RETRY_POLICY.concurrency) {
+    activeMetadataRequests += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => metadataWaiters.push(resolve));
+}
+
+function releaseMetadataSlot() {
+  const next = metadataWaiters.shift();
+  if (next) next();
+  else activeMetadataRequests = Math.max(0, activeMetadataRequests - 1);
+}
 
 function resolveVideoId(source) {
   if (source && typeof source === 'object') {
@@ -40,6 +62,7 @@ export async function fetchYouTubeMetadata(source) {
   if (metadataCache.has(videoId)) return metadataCache.get(videoId);
 
   const request = (async () => {
+    await acquireMetadataSlot();
     const controller = new AbortController();
     const timeout = globalThis.setTimeout(() => controller.abort(), 6500);
     try {
@@ -62,6 +85,7 @@ export async function fetchYouTubeMetadata(source) {
       return null;
     } finally {
       globalThis.clearTimeout(timeout);
+      releaseMetadataSlot();
     }
   })();
 

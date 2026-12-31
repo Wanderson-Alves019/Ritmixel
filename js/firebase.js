@@ -47,6 +47,7 @@ import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlocked
 import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening } from './dj-room-policy.js';
 import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js';
 import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js';
+import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -845,8 +846,9 @@ function normalizeDjQueue(queue = []) {
     videoId: String(entry.videoId || '').slice(0, 30),
     playlistId: String(entry.playlistId || '').slice(0, 120),
     source: String(entry.source || '').slice(0, 500),
-    title: String(entry.title || '').slice(0, 160),
-    artist: String(entry.artist || '').slice(0, 120),
+    // Placeholder de carregamento nunca é gravado como título/canal.
+    title: cleanMetadataText(entry.title, 160),
+    artist: cleanMetadataText(entry.artist, 120),
     thumbnail: String(entry.thumbnail || '').slice(0, 500),
   })).filter((entry) => entry.queueId && entry.source);
 }
@@ -1106,6 +1108,33 @@ export async function updateDjRoom(roomId, patch = {}) {
     }
     transaction.update(roomRef, ...args);
   });
+}
+
+// Metadados resolvidos depois que a fila já sincronizou (título/canal que
+// chegaram atrasados no host) são escritos de volta na fila compartilhada
+// para todos verem. Transação sobre a fila gravada agora: só completa
+// campos vazios, sem sobrescrever título que outra pessoa já resolveu e
+// sem tocar em ordem, currentIndex, reações ou sugestões. Não é caminho
+// de sincronização — é só completar a exibição.
+export async function updateDjQueueMetadata(roomId, resolvedByQueueId) {
+  const safeRoomId = String(roomId || '').trim().toUpperCase();
+  if (!DJ_ROOM_ID_PATTERN.test(safeRoomId)) throw new Error('Código de sala inválido.');
+  const resolved = resolvedByQueueId instanceof Map
+    ? resolvedByQueueId
+    : new Map(Object.entries(resolvedByQueueId || {}));
+  if (!resolved.size) return false;
+  let wrote = false;
+  await runTransaction(db, async (transaction) => {
+    const roomRef = djRoomDoc(safeRoomId);
+    const snapshot = await transaction.get(roomRef);
+    if (!snapshot.exists()) throw new Error('Sala DJ não encontrada.');
+    const currentQueue = normalizeDjQueue(snapshot.data().queue);
+    const { queue: nextQueue, changed } = mergeDjQueueMetadata(currentQueue, resolved);
+    if (!changed) return;
+    transaction.update(roomRef, { queue: normalizeDjQueue(nextQueue), updatedAt: serverTimestamp() });
+    wrote = true;
+  });
+  return wrote;
 }
 
 export function subscribeToDjRoom(roomId, onNext, onError) {
