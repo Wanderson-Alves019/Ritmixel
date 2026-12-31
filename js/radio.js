@@ -6,13 +6,15 @@
 // lista branca abaixo — rádios comerciais ficam de fora. Nomes vindos da API
 // entram no DOM via textContent (nunca innerHTML) e só URLs https são usadas.
 //
-// Preferências (favoritos, última emissora, recentes, volume, aba e timer)
+// Preferências (favoritos só logado, última emissora, recentes, volume, aba e timer)
 // vivem em js/radio-data.js: localStorage para visitante e conta Ritmixel
 // para quem entra com Google. Nada aqui toca no modo DJ/Sala DJ.
 
 import {
+  canUseRadioFavorites,
   connectRadioAccount,
   loadLocalRadioPrefs,
+  resolveRadioFilter,
   sanitizeRadioPrefs,
   saveLocalRadioPrefs,
 } from './radio-data.js';
@@ -151,6 +153,7 @@ const syncStatusEl = $('#radio-sync-status');
 const authButton = $('#radio-auth-button');
 const authLabel = $('#radio-auth-label');
 const toastEl = $('#radio-toast');
+const favoritesTabEl = $('#radio-favorites-tab');
 
 let stations = [...BASE_STATIONS];
 let prefs = loadLocalRadioPrefs();
@@ -193,10 +196,17 @@ function persistPrefs(patch) {
   }, 800);
 }
 
+// Favoritar é só logado: sem conta confirmada, a aba Favoritas some e o
+// filtro efetivo volta para "Todas" (favoritos guardados não são apagados).
+function effectiveFilter() {
+  return resolveRadioFilter(prefs.filter, Boolean(signedInProfile));
+}
+
 function visibleStations() {
-  if (prefs.filter === 'favorites') return stations.filter((s) => prefs.favorites.includes(s.id));
-  if (prefs.filter === 'all') return stations;
-  return stations.filter((s) => s.category === prefs.filter);
+  const filter = effectiveFilter();
+  if (filter === 'favorites') return stations.filter((s) => prefs.favorites.includes(s.id));
+  if (filter === 'all') return stations;
+  return stations.filter((s) => s.category === filter);
 }
 
 function setLiveState(mode, text) {
@@ -231,7 +241,7 @@ function renderList() {
 
   if (!list.length) {
     emptyEl.hidden = false;
-    emptyEl.textContent = prefs.filter === 'favorites'
+    emptyEl.textContent = effectiveFilter() === 'favorites'
       ? 'Nenhuma emissora favorita ainda. Toque no coração de uma emissora para ela aparecer aqui.'
       : 'Nenhuma emissora nesta categoria no momento.';
     return;
@@ -295,21 +305,24 @@ function renderList() {
     official.textContent = 'Oficial';
     official.setAttribute('aria-label', `Página oficial de ${station.name} (abre em nova aba)`);
 
-    const favButton = document.createElement('button');
-    favButton.type = 'button';
-    favButton.className = 'radio-fav-button';
-    favButton.setAttribute('aria-pressed', String(isFavorite));
-    favButton.setAttribute('aria-label', isFavorite ? `Remover ${station.name} das favoritas` : `Favoritar ${station.name}`);
-    favButton.append(heartSvg());
-    favButton.addEventListener('click', () => toggleFavorite(station));
-
-    actions.append(official, favButton);
+    actions.append(official);
+    if (canUseRadioFavorites(Boolean(signedInProfile))) {
+      const favButton = document.createElement('button');
+      favButton.type = 'button';
+      favButton.className = 'radio-fav-button';
+      favButton.setAttribute('aria-pressed', String(isFavorite));
+      favButton.setAttribute('aria-label', isFavorite ? `Remover ${station.name} das favoritas` : `Favoritar ${station.name}`);
+      favButton.append(heartSvg());
+      favButton.addEventListener('click', () => toggleFavorite(station));
+      actions.append(favButton);
+    }
     item.append(main, actions);
     listEl.append(item);
   }
 }
 
 function toggleFavorite(station) {
+  if (!canUseRadioFavorites(Boolean(signedInProfile))) return;
   const favorites = prefs.favorites.includes(station.id)
     ? prefs.favorites.filter((id) => id !== station.id)
     : [...prefs.favorites, station.id];
@@ -517,14 +530,16 @@ volumeRange.addEventListener('input', () => {
 // Abas de categoria
 const tabButtons = [...document.querySelectorAll('.radio-tab')];
 function applyFilter(filter) {
+  const effective = resolveRadioFilter(filter, Boolean(signedInProfile));
   for (const tab of tabButtons) {
-    const active = tab.dataset.filter === filter;
+    const active = tab.dataset.filter === effective;
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-pressed', String(active));
   }
 }
 for (const tab of tabButtons) {
   tab.addEventListener('click', () => {
+    if (tab.dataset.filter === 'favorites' && !canUseRadioFavorites(Boolean(signedInProfile))) return;
     persistPrefs({ filter: tab.dataset.filter });
     applyFilter(prefs.filter);
     renderList();
@@ -608,12 +623,25 @@ function applyPrefsToUi() {
   renderList();
 }
 
+function syncFavoritesVisibility() {
+  const canFavorite = canUseRadioFavorites(Boolean(signedInProfile));
+  if (favoritesTabEl) favoritesTabEl.hidden = !canFavorite;
+  if (!canFavorite && prefs.filter === 'favorites') {
+    // Deslogou (ou abriu deslogado) com Favoritas ativa: volta para Todas
+    // e persiste, sem apagar os favoritos guardados.
+    persistPrefs({ filter: 'all' });
+  }
+  applyFilter(prefs.filter);
+}
+
 function setVisitorUi(message) {
   signedInProfile = null;
   syncStatusEl.textContent = message
-    || 'Você está como visitante: favoritos e preferências ficam neste aparelho.';
+    || 'Você está como visitante: suas preferências ficam neste aparelho. Entre com Google para favoritar emissoras e sincronizar.';
   authLabel.textContent = 'Entrar com Google';
   authButton.classList.remove('is-signed-in');
+  syncFavoritesVisibility();
+  renderList();
 }
 
 async function ensureAccount() {
@@ -625,6 +653,7 @@ async function ensureAccount() {
       syncStatusEl.textContent = `Conectado como ${profile.displayName}: favoritos, recentes e preferências sincronizam com a sua conta.`;
       authLabel.textContent = 'Sair';
       authButton.classList.add('is-signed-in');
+      syncFavoritesVisibility();
       applyPrefsToUi();
     },
     onSignedOut: () => setVisitorUi(),
@@ -736,5 +765,5 @@ async function syncInstitutionalStations() {
 applyPrefsToUi();
 syncInstitutionalStations();
 ensureAccount().catch(() => {
-  setVisitorUi('Você está como visitante: favoritos e preferências ficam neste aparelho.');
+  setVisitorUi();
 });

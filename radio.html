@@ -56,7 +56,7 @@
             <ul class="radio-hero-stats" aria-label="Resumo do catálogo">
               <li><strong id="radio-station-count">–</strong> emissoras</li>
               <li><strong>4</strong> categorias</li>
-              <li>favoritas salvas</li>
+              <li>streams oficiais</li>
             </ul>
           </div>
           <img class="radio-hero-art" src="./assets/radio/radio-laranja.svg" alt="" width="512" height="512" decoding="async" />
@@ -70,7 +70,7 @@
             </div>
 
             <div class="radio-sync" aria-live="polite">
-              <p class="radio-sync-status" id="radio-sync-status">Você está como visitante: favoritos e preferências ficam neste aparelho.</p>
+              <p class="radio-sync-status" id="radio-sync-status">Você está como visitante: suas preferências ficam neste aparelho. Entre com Google para favoritar emissoras e sincronizar.</p>
               <button class="account-button radio-auth-button" id="radio-auth-button" type="button">
                 <span class="google-mark" aria-hidden="true">G</span><span id="radio-auth-label">Entrar com Google</span>
               </button>
@@ -78,7 +78,7 @@
 
             <div class="radio-tabs" role="group" aria-label="Filtrar emissoras">
               <button class="radio-tab is-active" type="button" data-filter="all" aria-pressed="true">Todas</button>
-              <button class="radio-tab" type="button" data-filter="favorites" aria-pressed="false">Favoritas</button>
+              <button class="radio-tab" id="radio-favorites-tab" type="button" data-filter="favorites" aria-pressed="false" hidden>Favoritas</button>
               <button class="radio-tab" type="button" data-filter="Legislativo" aria-pressed="false">Legislativo</button>
               <button class="radio-tab" type="button" data-filter="Publica" aria-pressed="false">Rede Pública</button>
               <button class="radio-tab" type="button" data-filter="Universitaria" aria-pressed="false">Universitárias</button>
@@ -151,7 +151,7 @@
       <h2 id="radio-legal-title">Transparência &amp; direitos</h2>
       <p>Este site não hospeda, grava nem comercializa streams de áudio. Todas as transmissões são carregadas diretamente dos servidores oficiais das respectivas instituições públicas, educativas e universitárias.</p>
       <p>Os ícones exibidos são ilustrações próprias da interface, sem uso de marcas ou brasões oficiais. Cada emissora tem o link “Oficial” para a página da instituição.</p>
-      <p>Como visitante, seus favoritos e preferências ficam neste aparelho. Ao entrar com Google, eles sincronizam com a sua conta Ritmixel para você continuar em outro aparelho.</p>
+      <p>Como visitante, suas preferências ficam neste aparelho. Favoritar emissoras é para quem entra com Google: os favoritos sincronizam com a sua conta Ritmixel para você continuar em outro aparelho.</p>
       <button class="radio-dialog-close" type="button" data-close-dialog>Entendi</button>
     </dialog>
 

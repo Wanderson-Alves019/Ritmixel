@@ -6,7 +6,7 @@ import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-polic
 import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.js';
 import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
-import { sanitizeRadioPrefs, mergeRadioPrefs } from '../js/radio-data.js';
+import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter } from '../js/radio-data.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -131,6 +131,17 @@ check('mescla de preferências de rádio ao logar', () => {
   assert.equal(merged.sleepMinutes, 30);
   // Sem documento na conta, vale o que está no aparelho.
   assert.equal(mergeRadioPrefs({ volume: 0.3 }, null).volume, 0.3);
+});
+
+check('favoritar rádio só logado', () => {
+  assert.equal(canUseRadioFavorites(true), true);
+  assert.equal(canUseRadioFavorites(false), false);
+  assert.equal(canUseRadioFavorites(null), false);
+  // Deslogado, a aba Favoritas cai para Todas; logado, ela vale.
+  assert.equal(resolveRadioFilter('favorites', false), 'all');
+  assert.equal(resolveRadioFilter('favorites', true), 'favorites');
+  assert.equal(resolveRadioFilter('Publica', false), 'Publica');
+  assert.equal(resolveRadioFilter('lixo', true), 'all');
 });
 
 console.log(`\n${passed} verificações passaram.`);

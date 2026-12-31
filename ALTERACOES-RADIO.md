@@ -19,8 +19,11 @@ Escape ou link, em qualquer largura).
   Tem anterior/próxima, volume com %, estados de conectando/ao vivo/erro,
   reconexão automática (até 2 tentativas) e Media Session (controles do
   sistema) quando o navegador suporta.
-- **Abas:** Todas, Favoritas, Legislativo, Rede Pública e Universitárias.
-- **Favoritos e link Oficial** em cada emissora, **timer** de desligamento
+- **Abas:** Todas, Legislativo, Rede Pública e Universitárias; a aba
+  Favoritas só aparece para quem está logado.
+- **Favoritos só logado:** visitante não vê coração nem aba Favoritas
+  (se deslogar com Favoritas ativa, a lista volta para Todas sem apagar
+  os favoritos guardados). **Link Oficial** em cada emissora, **timer** de desligamento
   (15/30/60 minutos ou desativar) e **aviso legal** no rodapé.
 - **Responsivo:** celular com lista em 1 coluna e mini player fixo embaixo;
   telas intermediárias com lista em 2 colunas (a partir de ~900px) e player
@@ -29,8 +32,10 @@ Escape ou link, em qualquer largura).
 
 ## O que é salvo (visitante × logado)
 
-- **Visitante:** favoritos, última emissora, recentes (até 10), volume, aba
-  preferida e timer preferido ficam no `localStorage` deste aparelho.
+- **Visitante:** última emissora, recentes (até 10), volume, aba preferida
+  e timer preferido ficam no `localStorage` deste aparelho. Favoritar é só
+  para quem está logado; favoritos antigos guardados no aparelho não são
+  apagados e entram na mescla ao logar.
 - **Logado com Google:** as mesmas preferências sincronizam com a conta em
   `users/{ritmixelId}/radio/preferences`, documento privado fora do perfil
   público. Ao logar, os favoritos do aparelho e os da conta são unidos e os
@@ -82,3 +87,13 @@ lista arquivos), então não precisou mudar.
    sincronização entre aparelhos.
 4. Conferir se o catálogo carregou completo: se a API radio-browser estiver
    fora do ar, a página mostra só Câmara e Senado até ela voltar.
+
+## Ajustes de 30/12/2026 (noite)
+
+- Favoritar virou recurso de conta: sem login não há coração nos cards nem
+  aba Favoritas, e nada pisca antes de o login ser confirmado.
+- Cards das emissoras mais bonitos no celular: logo maior com brilho da cor
+  da emissora, nome/subtítulo mais legíveis, ações embaixo do card com
+  alvos de toque de 44px e estado "tocando" destacado.
+- Player com cor mais fraca: gradiente pastel pêssego/rosa com texto
+  escuro legível, no mini player do celular e no painel do desktop.

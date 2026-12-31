@@ -1,6 +1,7 @@
 // Preferências da página de rádio do Ritmixel.
 //
-// Visitante: tudo fica no localStorage deste aparelho.
+// Visitante: preferências ficam no localStorage deste aparelho, mas
+// favoritar é só para quem está logado (sem coração nem aba Favoritas).
 // Logado: as mesmas preferências sincronizam com a conta em
 // users/{ritmixelId}/radio/preferences (documento privado, fora do perfil
 // público). Ao logar, favoritos locais e da conta são unidos; recentes são
@@ -94,6 +95,18 @@ export function mergeRadioPrefs(localValue, cloudValue) {
     filter: cloud.filter,
     sleepMinutes: cloud.sleepMinutes,
   });
+}
+
+// Favoritar exige conta: visitante não vê coração nem a aba Favoritas.
+export function canUseRadioFavorites(signedIn) {
+  return Boolean(signedIn);
+}
+
+// Filtro efetivo para a tela: deslogado (ou login ainda desconhecido), a
+// aba Favoritas cai para "Todas" sem apagar os favoritos guardados.
+export function resolveRadioFilter(filter, signedIn) {
+  if (filter === 'favorites' && !canUseRadioFavorites(signedIn)) return 'all';
+  return RADIO_FILTERS.includes(filter) ? filter : 'all';
 }
 
 export function loadLocalRadioPrefs(storage = globalThis.localStorage) {
