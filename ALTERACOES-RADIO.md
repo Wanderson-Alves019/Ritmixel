@@ -174,3 +174,23 @@ lista arquivos), então não precisou mudar.
   servidor) — sem isso a gravação seria negada. **Testar no emulador e
   publicar as regras no Firebase**: subir o arquivo no GitHub não publica
   regra nenhuma no Firebase.
+
+## Gêneros musicais favoritos ampliados (31/12/2026)
+
+- A lista de gêneros do perfil saiu de 9 para **42 gêneros** (mais a
+  opção vazia "Ainda não informado"), agrupados no seletor em Brasil,
+  Pop e urbano, Rock e alternativo, Eletrônica e dança e Clássicos e
+  outros. Os valores antigos foram mantidos exatamente como estavam,
+  para perfis já salvos não quebrarem.
+- Fonte única: `js/favorite-genres.js` alimenta o `<select>` do perfil,
+  a validação do cliente (`js/firebase.js`) e a lista `allowedGenre` das
+  regras do Firestore — as três listas são idênticas (há verificação
+  automática disso em `tests/run-checks.mjs`).
+- O botão **"Salvar preferência"** agora fica desativado quando o gênero
+  selecionado é igual ao já salvo (ao abrir o perfil e depois de salvar);
+  ele ativa ao mudar para outro gênero e desativa de novo se voltar ao
+  valor salvo. Durante o salvamento e para visitante/perfil não
+  carregado, continua desativado.
+- **Testar `firestore.rules` no emulador e publicar as regras no
+  Firebase** para os gêneros novos gravarem em produção: subir o arquivo
+  no GitHub não publica regra nenhuma no Firebase.

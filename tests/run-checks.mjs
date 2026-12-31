@@ -8,6 +8,7 @@ import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
 import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening } from '../js/current-listening.js';
+import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -185,5 +186,35 @@ check('botão +Rádio no lugar de +Fila', () => {
   assert.equal(currentListeningAction(music, 'public').label, '＋ Adicionar na fila');
   assert.equal(currentListeningAction(null), null);
 });
+
+check('gêneros musicais favoritos ampliados', () => {
+  // Valores antigos preservados exatamente (perfis salvos não quebram).
+  for (const genre of ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro']) {
+    assert.equal(isFavoriteGenre(genre), true, genre);
+  }
+  assert.equal(new Set(FAVORITE_GENRES).size, FAVORITE_GENRES.length);
+  assert.ok(FAVORITE_GENRES.length >= 35 && FAVORITE_GENRES.length <= 45);
+  assert.equal(FAVORITE_GENRE_GROUPS.flatMap((group) => group.genres).length, FAVORITE_GENRES.length - 1);
+  assert.equal(isFavoriteGenre('Samba'), true);
+  assert.equal(isFavoriteGenre('gênero inventado'), false);
+  // A lista das regras do Firestore é exatamente a do cliente.
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  const block = rules.match(/function allowedGenre\(genre\) \{([\s\S]*?)\n    \}/);
+  assert.ok(block, 'allowedGenre existe nas regras');
+  const ruleGenres = [...block[1].matchAll(/'([^']*)'/g)].map((match) => match[1]);
+  assert.deepEqual(ruleGenres, FAVORITE_GENRES);
+});
+
+check('botão salvar preferência só com mudança', () => {
+  const ready = { profileLoaded: true, isSaving: false };
+  assert.equal(canSaveFavoriteGenre('Pop', 'Pop', ready), false);
+  assert.equal(canSaveFavoriteGenre('', '', ready), false);
+  assert.equal(canSaveFavoriteGenre('Samba', 'Pop', ready), true);
+  assert.equal(canSaveFavoriteGenre('', 'Pop', ready), true);
+  assert.equal(canSaveFavoriteGenre('Samba', '', ready), true);
+  assert.equal(canSaveFavoriteGenre('Samba', 'Pop', { profileLoaded: false, isSaving: false }), false);
+  assert.equal(canSaveFavoriteGenre('Samba', 'Pop', { profileLoaded: true, isSaving: true }), false);
+});
+
 
 console.log(`\n${passed} verificações passaram.`);

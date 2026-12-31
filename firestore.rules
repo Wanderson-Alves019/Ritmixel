@@ -13,7 +13,11 @@ service cloud.firestore {
     }
     function allowedGenre(genre) {
       return genre is string && genre.size() <= 40
-        && genre in ['', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro'];
+        && genre in ['', 'MPB', 'Samba', 'Pagode', 'Bossa nova', 'Sertanejo', 'Sertanejo universitário', 'Forró',
+          'Piseiro', 'Arrocha', 'Axé', 'Brega', 'Funk', 'Pop', 'Rap e hip-hop', 'Trap', 'Phonk', 'Soul e R&B',
+          'Reggaeton', 'Música latina', 'K-pop', 'Afrobeat', 'Rock', 'Rock alternativo', 'Indie', 'Metal', 'Punk',
+          'Emo', 'Folk', 'Country', 'Eletrônica', 'Dance', 'House', 'Techno', 'Lo-fi', 'Jazz', 'Blues', 'Reggae',
+          'Clássica', 'Gospel', 'Trilhas sonoras', 'Infantil', 'Outro'];
     }
     function pairRequestId(idA, idB) {
       return idA < idB ? idA + '__' + idB : idB + '__' + idA;

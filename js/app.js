@@ -10,6 +10,7 @@ import { drawRetrospective, setRetrospectiveState, setRetrospectiveYearOptions }
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
 import { currentListeningAction, isRadioListening } from './current-listening.js';
+import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -1155,6 +1156,41 @@ function renderNotifications() {
   elements.notificationList.innerHTML = items.map((item) => `<article class="notification-card"><img src="${escapeHtml(item.fromPhotoURL || DEFAULT_AVATAR)}" alt="" /><div class="notification-copy"><p>${notificationMessage(item)}</p>${item.type === 'friend_request' && item.status === 'pending' ? `<div class="notification-actions"><button type="button" data-answer-request="accepted" data-request-id="${escapeHtml(item.requestId)}">Aceitar</button><button type="button" class="decline" data-answer-request="rejected" data-request-id="${escapeHtml(item.requestId)}">Recusar</button></div>` : `<small>${item.status === 'accepted' ? 'Solicitação aceita' : item.status === 'rejected' ? 'Solicitação recusada' : 'Notificação'}</small>`}</div></article>`).join('') || '<p class="notification-empty">Você ainda não tem notificações.</p>';
 }
 
+
+function populateFavoriteGenreOptions() {
+  if (!elements.favoriteGenre || elements.favoriteGenre.dataset.populated === 'true') return;
+  const selected = elements.favoriteGenre.value;
+  elements.favoriteGenre.innerHTML = '';
+  const emptyOption = document.createElement('option');
+  emptyOption.value = '';
+  emptyOption.textContent = 'Ainda não informado';
+  elements.favoriteGenre.append(emptyOption);
+  FAVORITE_GENRE_GROUPS.forEach((group) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = group.label;
+    group.genres.forEach((genre) => {
+      const option = document.createElement('option');
+      option.value = genre;
+      option.textContent = genre;
+      optgroup.append(option);
+    });
+    elements.favoriteGenre.append(optgroup);
+  });
+  elements.favoriteGenre.value = selected;
+  elements.favoriteGenre.dataset.populated = 'true';
+}
+
+function syncFavoriteGenreSaveButton(profileLoaded) {
+  const savedGenre = profile?.favoriteGenre || '';
+  favoriteGenreDirty = (elements.favoriteGenre.value || '') !== savedGenre;
+  const canSave = canSaveFavoriteGenre(elements.favoriteGenre.value, savedGenre, {
+    profileLoaded,
+    isSaving: isSavingFavoriteGenre,
+  });
+  elements.favoriteGenreSave.disabled = !canSave;
+  elements.favoriteGenreSave.setAttribute('aria-disabled', String(!canSave));
+}
+
 function renderProfile() {
   const isLoggedIn = Boolean(signedInUser);
   const displayName = profile?.displayName || signedInUser?.displayName || (isLoggedIn ? 'Ouvinte Ritmixel' : 'Seu perfil Ritmixel');
@@ -1218,11 +1254,12 @@ function renderProfile() {
   elements.profileLogin.hidden = isLoggedIn;
   elements.favoriteGenreForm.hidden = !isLoggedIn;
   elements.favoriteGenre.disabled = !profileLoaded || isSavingFavoriteGenre;
-  elements.favoriteGenreSave.disabled = !profileLoaded || isSavingFavoriteGenre;
   renderFavoriteButton();
   if (profileLoaded && !favoriteGenreDirty && document.activeElement !== elements.favoriteGenre && elements.favoriteGenre.value !== (profile.favoriteGenre || '')) {
     elements.favoriteGenre.value = profile.favoriteGenre || '';
   }
+  // Sem mudança em relação ao gênero salvo, o botão fica desativado.
+  syncFavoriteGenreSaveButton(profileLoaded);
   if (!isLoggedIn) elements.favoriteGenreStatus.textContent = '';
   else if (!profileLoaded && !elements.favoriteGenreStatus.textContent) {
     elements.favoriteGenreStatus.textContent = profileLoadError ? 'Não foi possível carregar seu perfil.' : 'Carregando suas preferências…';
@@ -3283,6 +3320,10 @@ elements.favoriteGenreForm.addEventListener('submit', async (event) => {
 
   const userId = signedInUser.uid;
   const selectedGenre = elements.favoriteGenre.value;
+  if (!canSaveFavoriteGenre(selectedGenre, profile.favoriteGenre || '', { profileLoaded: true, isSaving: isSavingFavoriteGenre })) {
+    syncFavoriteGenreSaveButton(true);
+    return;
+  }
   isSavingFavoriteGenre = true;
   elements.favoriteGenreStatus.textContent = 'Salvando sua preferência…';
   renderProfile();
@@ -3305,8 +3346,8 @@ elements.favoriteGenreForm.addEventListener('submit', async (event) => {
 });
 
 elements.favoriteGenre.addEventListener('change', () => {
-  favoriteGenreDirty = true;
   elements.favoriteGenreStatus.textContent = '';
+  syncFavoriteGenreSaveButton(Boolean(signedInUser && profile));
 });
 
 async function refreshRetrospective(year = Number(document.querySelector('#retrospective-year')?.value) || new Date().getFullYear()) {
@@ -3484,6 +3525,7 @@ clearableInputObserver.observe(document.body, {
   attributeFilter: ['disabled', 'readonly'],
 });
 document.addEventListener('reset', (event) => queueMicrotask(() => initializeClearableInputs(event.target)));
+populateFavoriteGenreOptions();
 initializeClearableInputs();
 renderInitialQueue();
 setArtistVisual([], '');

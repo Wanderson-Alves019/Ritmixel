@@ -40,6 +40,7 @@ import {
   getPlaylistItemLimit,
 } from './playlist-policy.js';
 import { serializeCurrentListening } from './current-listening.js';
+import { isFavoriteGenre } from './favorite-genres.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -51,9 +52,6 @@ const firebaseConfig = {
   measurementId: 'G-5QHC9WL3M3',
 };
 
-const FAVORITE_GENRES = new Set([
-  '', 'Pop', 'MPB', 'Rock', 'Rap e hip-hop', 'Indie', 'Eletrônica', 'Sertanejo', 'Trilhas sonoras', 'Outro',
-]);
 const PROFILE_BADGES = new Set(['ouvinte', 'artista', 'staff', 'vip']);
 const RITMIXEL_ID_PATTERN = /^RIT-[2-9A-HJ-NP-Z]{6}$/;
 const app = initializeApp(firebaseConfig);
@@ -123,7 +121,7 @@ function serializeProfile(data, user, ritmixelId) {
     djRoomId: typeof data.djRoomId === 'string' ? data.djRoomId : '',
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
-    favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
+    favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
     currentListening: serializeCurrentListening(data.currentListening),
   };
 }
@@ -151,7 +149,7 @@ function profileDocument(data, ritmixelId, user) {
     djRoomId: typeof data.djRoomId === 'string' ? data.djRoomId : '',
     createdAt: data.createdAt || serverTimestamp(),
     updatedAt: serverTimestamp(),
-    favoriteGenre: FAVORITE_GENRES.has(data.favoriteGenre) ? data.favoriteGenre : '',
+    favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
   };
 }
 
@@ -297,7 +295,7 @@ export async function saveFavoriteGenre(value) {
   const user = getCurrentUser();
   const genre = typeof value === 'string' ? value.trim() : '';
   if (!user) throw new Error('Entre com Google para salvar seu gênero favorito.');
-  if (!FAVORITE_GENRES.has(genre)) throw new Error('Escolha um gênero da lista.');
+  if (!isFavoriteGenre(genre)) throw new Error('Escolha um gênero da lista.');
   const ritmixelId = await getMyRitmixelId(user);
   await updateDoc(userDoc(ritmixelId), { favoriteGenre: genre, updatedAt: serverTimestamp() });
   return genre;
