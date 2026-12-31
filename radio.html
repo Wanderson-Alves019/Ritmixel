@@ -155,6 +155,40 @@
       <button class="radio-dialog-close" type="button" data-close-dialog>Entendi</button>
     </dialog>
 
+    <button class="radio-profile-fab" id="radio-profile-button" type="button" aria-haspopup="dialog" aria-controls="radio-profile-dialog">
+      <span class="radio-profile-fab-avatar" aria-hidden="true"><img id="radio-profile-fab-img" src="./assets/avatars/maguinho_roxo.png" alt="" decoding="async" /></span>
+      <span>Perfil</span>
+    </button>
+
+    <dialog class="radio-dialog radio-profile-dialog" id="radio-profile-dialog" aria-labelledby="radio-profile-title">
+      <div class="radio-profile-heading">
+        <img class="radio-profile-avatar" id="radio-profile-avatar" src="./assets/avatars/maguinho_roxo.png" alt="" decoding="async" />
+        <div>
+          <p class="radio-profile-kicker">Seu perfil Ritmixel</p>
+          <h2 id="radio-profile-title">Visitante</h2>
+          <code id="radio-profile-id">Entre para ver seu ID</code>
+        </div>
+      </div>
+      <section class="radio-profile-now" aria-labelledby="radio-profile-now-title">
+        <div class="radio-profile-now-heading">
+          <h3 id="radio-profile-now-title">Ouvindo agora</h3>
+          <span class="radio-profile-live" id="radio-profile-live" hidden><i aria-hidden="true"></i> AO VIVO</span>
+        </div>
+        <div class="radio-profile-now-body" id="radio-profile-now-body">
+          <img class="radio-profile-now-art" id="radio-profile-now-art" src="./assets/radio/radio-laranja.svg" alt="" decoding="async" hidden />
+          <div>
+            <strong id="radio-profile-now-name">Nada tocando agora</strong>
+            <small id="radio-profile-now-sub">Quando você ouvir uma emissora logado, ela aparece aqui e no seu perfil.</small>
+          </div>
+        </div>
+      </section>
+      <p class="radio-profile-note" id="radio-profile-note">Entre com Google para favoritar emissoras, sincronizar preferências e mostrar a rádio no seu perfil.</p>
+      <button class="radio-profile-login" id="radio-profile-login" type="button">
+        <span class="google-mark" aria-hidden="true">G</span><span>Entrar com Google</span>
+      </button>
+      <button class="radio-dialog-close" type="button" data-close-dialog>Fechar</button>
+    </dialog>
+
     <audio id="radio-audio" preload="none" playsinline></audio>
     <div class="toast" id="radio-toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>

@@ -39,6 +39,7 @@ import {
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
 } from './playlist-policy.js';
+import { serializeCurrentListening } from './current-listening.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -67,19 +68,6 @@ const notificationCollection = () => collection(db, 'notifications');
 const REQUESTS = 'friendRequests';
 const NOTIFICATIONS = 'notifications';
 
-function serializeCurrentListening(value) {
-  if (!value || typeof value !== 'object' || !value.isPlaying || typeof value.source !== 'string') return null;
-  return {
-    kind: value.kind === 'playlist' ? 'playlist' : 'video',
-    source: value.source,
-    title: typeof value.title === 'string' ? value.title.slice(0, 160) : 'Faixa do YouTube',
-    artist: typeof value.artist === 'string' ? value.artist.slice(0, 120) : '',
-    videoId: typeof value.videoId === 'string' ? value.videoId : '',
-    thumbnail: typeof value.thumbnail === 'string' ? value.thumbnail : '',
-    isPlaying: true,
-    updatedAt: value.updatedAt || null,
-  };
-}
 
 export const DEFAULT_AVATAR = './assets/avatars/maguinho_roxo.png';
 export const AVATARS = [
@@ -273,11 +261,11 @@ export async function updateCurrentListening(currentListening) {
   if (!user) return;
   const ritmixelId = await getMyRitmixelId(user);
   const next = currentListening ? {
-    kind: currentListening.kind === 'playlist' ? 'playlist' : 'video',
+    kind: ['playlist', 'radio'].includes(currentListening.kind) ? currentListening.kind : 'video',
     source: String(currentListening.source || '').slice(0, 500),
-    title: String(currentListening.title || 'Faixa do YouTube').slice(0, 160),
+    title: String(currentListening.title || (currentListening.kind === 'radio' ? 'Rádio ao vivo' : 'Faixa do YouTube')).slice(0, 160),
     artist: String(currentListening.artist || '').slice(0, 120),
-    videoId: String(currentListening.videoId || '').slice(0, 30),
+    videoId: currentListening.kind === 'radio' ? '' : String(currentListening.videoId || '').slice(0, 30),
     thumbnail: String(currentListening.thumbnail || '').slice(0, 500),
     isPlaying: true,
     updatedAt: serverTimestamp(),

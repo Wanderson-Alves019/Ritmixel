@@ -138,6 +138,18 @@ const authButton = $('#radio-auth-button');
 const authLabel = $('#radio-auth-label');
 const toastEl = $('#radio-toast');
 const favoritesTabEl = $('#radio-favorites-tab');
+const profileButton = $('#radio-profile-button');
+const profileFabImg = $('#radio-profile-fab-img');
+const profileDialog = $('#radio-profile-dialog');
+const profileAvatarEl = $('#radio-profile-avatar');
+const profileTitleEl = $('#radio-profile-title');
+const profileIdEl = $('#radio-profile-id');
+const profileLiveEl = $('#radio-profile-live');
+const profileNowArtEl = $('#radio-profile-now-art');
+const profileNowNameEl = $('#radio-profile-now-name');
+const profileNowSubEl = $('#radio-profile-now-sub');
+const profileNoteEl = $('#radio-profile-note');
+const profileLoginButton = $('#radio-profile-login');
 
 let stations = assignRadioStationColors(BASE_STATIONS);
 let prefs = loadLocalRadioPrefs();
@@ -155,6 +167,9 @@ let signedInProfile = null;
 let cloudSaveTimer = null;
 let toastTimer = null;
 let syncErrorShown = false;
+let publishedListeningStationId = '';
+let listeningWriteChain = Promise.resolve();
+let listeningErrorShown = false;
 
 function showToast(message, isError = false) {
   toastEl.textContent = message;
@@ -178,6 +193,72 @@ function persistPrefs(patch) {
       }
     });
   }, 800);
+}
+
+function stationArtPath(station) {
+  return ART_BY_COLOR[station?.color] || HERO_ART;
+}
+
+// "Ouvindo agora" no perfil: publica só com stream tocando e conta
+// confirmada; falha de rede/permissão não quebra a reprodução.
+function enqueueListeningWrite(write) {
+  listeningWriteChain = listeningWriteChain.catch(() => {}).then(write).catch((error) => {
+    console.warn('Não foi possível atualizar o Ouvindo agora da rádio.', error);
+    if (!listeningErrorShown) {
+      listeningErrorShown = true;
+      showToast('A rádio está tocando, mas não foi possível mostrar no seu perfil agora.', true);
+    }
+  });
+  return listeningWriteChain;
+}
+
+function publishRadioListening() {
+  if (!signedInProfile || !account?.signedIn || !currentStation || !isPlaying) return;
+  const station = currentStation;
+  if (publishedListeningStationId === station.id) return;
+  publishedListeningStationId = station.id;
+  enqueueListeningWrite(async () => {
+    const published = await account.publishListening(station, stationArtPath(station));
+    if (!published && publishedListeningStationId === station.id) publishedListeningStationId = '';
+  });
+  renderProfilePanel();
+}
+
+function clearRadioListening() {
+  if (!publishedListeningStationId) { renderProfilePanel(); return Promise.resolve(); }
+  publishedListeningStationId = '';
+  const done = enqueueListeningWrite(() => account?.clearListening());
+  renderProfilePanel();
+  return done;
+}
+
+function renderProfilePanel() {
+  if (!profileDialog) return;
+  const avatar = signedInProfile?.photoURL || './assets/avatars/maguinho_roxo.png';
+  profileAvatarEl.src = avatar;
+  profileFabImg.src = avatar;
+  profileTitleEl.textContent = signedInProfile?.displayName || 'Visitante';
+  profileIdEl.textContent = signedInProfile?.ritmixelId || 'Entre para ver seu ID';
+  const listening = Boolean(signedInProfile && isPlaying && currentStation);
+  profileLiveEl.hidden = !listening;
+  profileNowArtEl.hidden = !listening;
+  if (listening) {
+    profileNowArtEl.src = stationArtPath(currentStation);
+    profileNowNameEl.textContent = currentStation.name;
+    profileNowSubEl.textContent = currentStation.subtitle;
+  } else if (signedInProfile && isPlaying && currentStation) {
+    profileNowNameEl.textContent = currentStation.name;
+    profileNowSubEl.textContent = currentStation.subtitle;
+  } else {
+    profileNowNameEl.textContent = 'Nada tocando agora';
+    profileNowSubEl.textContent = signedInProfile
+      ? 'Quando você ouvir uma emissora, ela aparece aqui e no seu perfil.'
+      : 'Quando você ouvir uma emissora logado, ela aparece aqui e no seu perfil.';
+  }
+  profileNoteEl.textContent = signedInProfile
+    ? 'É assim que sua rádio aparece no seu perfil, para você e seus amigos.'
+    : 'Entre com Google para favoritar emissoras, sincronizar preferências e mostrar a rádio no seu perfil.';
+  profileLoginButton.hidden = Boolean(signedInProfile);
 }
 
 // Favoritar é só logado: sem conta confirmada, a aba Favoritas some e o
@@ -317,11 +398,10 @@ function selectStation(station) {
   currentStation = station;
   nowTitleEl.textContent = station.name;
   nowSubtitleEl.textContent = station.subtitle;
-  playerArtEl.src = station.id === 'camara-oficial' || station.color === 'laranja'
-    ? HERO_ART
-    : (ART_BY_COLOR[station.color] || HERO_ART);
+  playerArtEl.src = stationArtPath(station);
   formatBadgeEl.textContent = isHlsUrl(station.url) ? 'HLS oficial' : 'stream oficial';
   updateMediaSession(station);
+  renderProfilePanel();
 }
 
 function isHlsUrl(url) {
@@ -391,6 +471,7 @@ function startPlayback(generation) {
     if (error?.name === 'NotAllowedError') {
       isConnecting = false;
       isPlaying = false;
+      clearRadioListening();
       setLiveState('idle', 'Toque em play para ouvir');
       renderList();
       return;
@@ -427,6 +508,7 @@ function stopPlayback({ keepStation = false } = {}) {
   resetAudio();
   isPlaying = false;
   isConnecting = false;
+  clearRadioListening();
   setLiveState('idle', keepStation ? 'Transmissão indisponível' : 'Pronto para ouvir');
   renderList();
 }
@@ -454,6 +536,7 @@ audioEl.addEventListener('playing', () => {
     ...prefs.recent.filter((item) => item.stationId !== currentStation.id),
   ].slice(0, 10);
   persistPrefs({ lastStationId: currentStation.id, recent });
+  publishRadioListening();
   updateMediaSession(currentStation);
   renderList();
 });
@@ -578,7 +661,7 @@ for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
 }
 
 // Diálogos: fechar pelo botão ou clicando fora (Escape é nativo do <dialog>).
-for (const dialog of [timerDialog, legalDialog]) {
+for (const dialog of [timerDialog, legalDialog, profileDialog]) {
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
@@ -591,6 +674,10 @@ for (const dialog of [timerDialog, legalDialog]) {
   }
 }
 $('#radio-legal-button').addEventListener('click', () => legalDialog.showModal());
+profileButton.addEventListener('click', () => {
+  renderProfilePanel();
+  profileDialog.showModal();
+});
 
 // Conta: sincroniza preferências quando logado; degrada para local se falhar.
 function applyPrefsToUi() {
@@ -625,6 +712,7 @@ function setVisitorUi(message) {
   authLabel.textContent = 'Entrar com Google';
   authButton.classList.remove('is-signed-in');
   syncFavoritesVisibility();
+  renderProfilePanel();
   renderList();
 }
 
@@ -639,6 +727,8 @@ async function ensureAccount() {
       authButton.classList.add('is-signed-in');
       syncFavoritesVisibility();
       applyPrefsToUi();
+      publishRadioListening();
+      renderProfilePanel();
     },
     onSignedOut: () => setVisitorUi(),
     onError: () => {
@@ -648,20 +738,32 @@ async function ensureAccount() {
   return account;
 }
 
-authButton.addEventListener('click', async () => {
+async function handleAuthClick() {
   authButton.disabled = true;
+  profileLoginButton.disabled = true;
   try {
     const connected = await ensureAccount();
-    if (signedInProfile) await connected.signOut();
-    else await connected.signIn();
+    if (signedInProfile) {
+      // Limpa o "ouvindo agora" antes de deslogar (depois não há permissão).
+      await clearRadioListening();
+      await connected.signOut();
+    } else {
+      await connected.signIn();
+    }
   } catch (error) {
     if (error?.code !== 'auth/popup-closed-by-user' && error?.code !== 'auth/cancelled-popup-request') {
       showToast('Não foi possível entrar agora. Você pode continuar como visitante, com tudo salvo neste aparelho.', true);
     }
   } finally {
     authButton.disabled = false;
+    profileLoginButton.disabled = false;
   }
-});
+}
+authButton.addEventListener('click', handleAuthClick);
+profileLoginButton.addEventListener('click', handleAuthClick);
+
+// Sair da página não deixa "ouvindo agora" fantasma no perfil.
+window.addEventListener('pagehide', () => { void clearRadioListening(); });
 
 // Catálogo completo via radio-browser, só instituições da lista branca.
 function slugifyStationId(name) {
@@ -745,13 +847,22 @@ async function syncInstitutionalStations() {
   stations = assignRadioStationColors(stations);
   if (currentStation) {
     const current = stations.find((s) => s.id === currentStation.id);
-    if (current) selectStation(current);
+    if (current) {
+      const colorChanged = current.color !== currentStation.color;
+      selectStation(current);
+      // A arte publicada no perfil acompanha a cor final da emissora.
+      if (colorChanged && isPlaying) {
+        publishedListeningStationId = '';
+        publishRadioListening();
+      }
+    }
   }
   applyPrefsToUi();
 }
 
 // Início: preferências locais primeiro, catálogo e conta em seguida.
 applyPrefsToUi();
+renderProfilePanel();
 syncInstitutionalStations();
 ensureAccount().catch(() => {
   setVisitorUi();

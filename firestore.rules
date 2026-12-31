@@ -50,6 +50,22 @@ service cloud.firestore {
         && (playlistId != 'favorites' || data.title == 'Favoritos');
     }
 
+    // "Ouvindo agora" do perfil (música ou rádio): mapa fechado e limitado,
+    // ou null para limpar. updatedAt precisa ser o relógio do servidor.
+    function validCurrentListening(value) {
+      return value == null || (value is map
+        && value.keys().hasOnly(['kind', 'source', 'title', 'artist', 'videoId', 'thumbnail', 'isPlaying', 'updatedAt'])
+        && value.keys().hasAll(['kind', 'source', 'title', 'artist', 'videoId', 'thumbnail', 'isPlaying', 'updatedAt'])
+        && value.kind in ['video', 'playlist', 'radio']
+        && value.source is string && value.source.size() > 0 && value.source.size() <= 500
+        && value.title is string && value.title.size() > 0 && value.title.size() <= 160
+        && value.artist is string && value.artist.size() <= 120
+        && value.videoId is string && value.videoId.size() <= 30
+        && value.thumbnail is string && value.thumbnail.size() <= 500
+        && value.isPlaying == true
+        && value.updatedAt == request.time);
+    }
+
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
     // vivem em users/{ritmixelId}.
     match /authUserIndex/{uid} {
@@ -100,7 +116,7 @@ service cloud.firestore {
           && request.resource.data.ritmixelId == resource.data.ritmixelId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'photoURL', 'avatarId', 'favoriteGenre', 'friends',
-            'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt',
+            'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt'
           ])
           && request.resource.data.updatedAt == request.time
@@ -110,7 +126,9 @@ service cloud.firestore {
           && (!('listenTotalSeconds' in request.resource.data) || request.resource.data.listenTotalSeconds is number)
           && (!('termsVersion' in request.resource.data) || (request.resource.data.termsVersion is string && request.resource.data.termsVersion.size() <= 20))
           && (!('privacyVersion' in request.resource.data) || (request.resource.data.privacyVersion is string && request.resource.data.privacyVersion.size() <= 20))
-          && (!('legalAcceptedAt' in request.resource.data) || request.resource.data.legalAcceptedAt == request.time))
+          && (!('legalAcceptedAt' in request.resource.data) || request.resource.data.legalAcceptedAt == request.time)
+          && (!('currentListening' in request.resource.data.diff(resource.data).affectedKeys())
+            || validCurrentListening(request.resource.data.currentListening)))
           || (myRitmixelId() != ritmixelId
             && acceptedFriendship(myRitmixelId(), ritmixelId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friends', 'updatedAt'])

@@ -7,6 +7,7 @@ import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.j
 import { getComparisonValues } from '../js/retrospective-metrics.js';
 import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
 import { sanitizeRadioPrefs, mergeRadioPrefs, canUseRadioFavorites, resolveRadioFilter, assignRadioStationColors, RADIO_COLOR_SEQUENCE } from '../js/radio-data.js';
+import { serializeCurrentListening, buildRadioCurrentListening, currentListeningAction, isRadioListening } from '../js/current-listening.js';
 
 let passed = 0;
 function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
@@ -152,6 +153,37 @@ check('uma cor de rádio para cada emissora', () => {
   assert.equal(new Set(colored.slice(0, RADIO_COLOR_SEQUENCE.length).map((s) => s.color)).size, RADIO_COLOR_SEQUENCE.length);
   assert.equal(colored[0].color, 'laranja');
   assert.deepEqual(assignRadioStationColors('não é lista'), []);
+});
+
+check('ouvindo agora da rádio no perfil', () => {
+  const listening = buildRadioCurrentListening(
+    { id: 'camara-oficial', name: 'Rádio Câmara', subtitle: 'Câmara dos Deputados' },
+    './assets/radio/radio-laranja.svg',
+  );
+  assert.equal(listening.kind, 'radio');
+  assert.equal(listening.source, 'radio:camara-oficial');
+  assert.equal(listening.thumbnail, './assets/radio/radio-laranja.svg');
+  assert.equal(listening.videoId, '');
+  // A serialização preserva o kind radio (não vira vídeo do YouTube).
+  const serialized = serializeCurrentListening({ ...listening, videoId: 'lixo' });
+  assert.equal(serialized.kind, 'radio');
+  assert.equal(serialized.videoId, '');
+  assert.equal(isRadioListening(serialized), true);
+  // Música continua como antes.
+  const music = serializeCurrentListening({ kind: 'video', source: 'https://youtu.be/x', title: 'Faixa', videoId: 'abc', isPlaying: true });
+  assert.equal(music.kind, 'video');
+  assert.equal(serializeCurrentListening({ kind: 'radio', source: 'radio:x', isPlaying: false }), null);
+  assert.equal(buildRadioCurrentListening(null, ''), null);
+});
+
+check('botão +Rádio no lugar de +Fila', () => {
+  const radio = { kind: 'radio', source: 'radio:senado-oficial' };
+  assert.deepEqual(currentListeningAction(radio), { type: 'radio', label: '＋ Rádio', href: './radio.html' });
+  assert.deepEqual(currentListeningAction(radio, 'public'), { type: 'radio', label: '＋ Rádio', href: './radio.html' });
+  const music = { kind: 'video', source: 'https://youtu.be/x' };
+  assert.equal(currentListeningAction(music).label, '＋ Fila');
+  assert.equal(currentListeningAction(music, 'public').label, '＋ Adicionar na fila');
+  assert.equal(currentListeningAction(null), null);
 });
 
 console.log(`\n${passed} verificações passaram.`);

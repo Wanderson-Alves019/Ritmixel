@@ -740,3 +740,126 @@ body.radio-page .radio-topbar {
   .radio-eq span,
   .radio-live-pill.is-connecting .radio-live-dot { animation: none; }
 }
+
+/* Aba flutuante Perfil + painel do próprio perfil */
+.radio-profile-fab {
+  position: fixed;
+  z-index: 40;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 6px 18px 6px 7px;
+  border: 1px solid rgba(255, 170, 80, .55);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(37, 16, 47, .96), rgba(44, 23, 14, .96));
+  box-shadow: 0 16px 36px rgba(2, 4, 16, .55);
+  color: #fff;
+  font: 800 15px inherit;
+  cursor: pointer;
+}
+.radio-profile-fab:hover { border-color: rgba(255, 190, 120, .9); }
+.radio-profile-fab:focus-visible { outline: 3px solid #ffb37a; outline-offset: 3px; }
+.radio-profile-fab-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+}
+.radio-profile-fab-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.radio-profile-dialog { width: min(460px, calc(100vw - 32px)); }
+.radio-profile-heading { display: flex; align-items: center; gap: 16px; }
+.radio-profile-avatar {
+  width: 72px;
+  height: 72px;
+  flex: 0 0 auto;
+  border-radius: 22px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, .08);
+}
+.radio-profile-kicker {
+  margin: 0 0 4px;
+  color: #ffb37a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.radio-profile-heading h2 { margin: 0; overflow-wrap: anywhere; }
+.radio-profile-heading code { color: #aab2d2; font-size: 13px; }
+.radio-profile-now {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid rgba(99, 230, 166, .22);
+  border-radius: 18px;
+  background: linear-gradient(120deg, rgba(99, 230, 166, .08), rgba(255, 122, 0, .08));
+}
+.radio-profile-now-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.radio-profile-now-heading h3 { margin: 0; font-size: 16px; }
+.radio-profile-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #83e8bd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.radio-profile-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #63e6a6;
+  box-shadow: 0 0 8px #63e6a6;
+}
+.radio-profile-now-body { display: flex; align-items: center; gap: 14px; margin-top: 12px; min-width: 0; }
+.radio-profile-now-art { width: 58px; height: 58px; flex: 0 0 auto; }
+.radio-profile-now-body div { display: grid; min-width: 0; gap: 3px; }
+.radio-profile-now-body strong { overflow-wrap: anywhere; }
+.radio-profile-now-body small { color: #aab2d2; line-height: 1.45; overflow-wrap: anywhere; }
+.radio-profile-note { margin: 16px 0 0; }
+.radio-profile-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+  border: 1px solid rgba(255, 170, 80, .55);
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--radio-orange-strong), var(--radio-orange));
+  color: #fff;
+  font: 800 15px inherit;
+  cursor: pointer;
+}
+.radio-profile-login:focus-visible { outline: 3px solid #ffb37a; outline-offset: 3px; }
+.radio-profile-login[hidden] { display: none; }
+
+/* Com player fixo embaixo, a aba Perfil fica acima dele */
+@media (max-width: 1279px) {
+  .radio-profile-fab { bottom: calc(228px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 700px) {
+  .radio-profile-fab {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(288px + env(safe-area-inset-bottom, 0px));
+    min-height: 50px;
+    padding-right: 16px;
+  }
+  .radio-profile-dialog { padding: 22px; }
+  .radio-profile-avatar { width: 62px; height: 62px; border-radius: 19px; }
+}
+@media (min-width: 1280px) {
+  /* Longe do painel "tocando agora", que fica à direita no desktop. */
+  .radio-profile-fab { right: auto; left: max(24px, env(safe-area-inset-left, 0px)); }
+}

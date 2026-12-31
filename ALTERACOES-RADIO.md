@@ -151,3 +151,26 @@ lista arquivos), então não precisou mudar.
   escuro. Com 15 emissoras, as duas últimas repetem as duas primeiras
   cores, longe das vizinhas.
 - Se o celular ainda mostrar o visual anterior, recarregue sem cache.
+
+## Rádio no "Ouvindo agora" do perfil (30/12/2026)
+
+- Antes, a rádio **não** aparecia no perfil: só o player de música
+  publicava o "Ouvindo agora". Agora, logado e com uma emissora tocando
+  de verdade, a página de rádio publica a emissora (arte colorida, nome e
+  subtítulo, `kind: 'radio'`) no mesmo campo do perfil. Trocar de
+  emissora atualiza; parar, erro definitivo, deslogar ou sair da página
+  limpa — sem "ouvindo agora" fantasma. O player de música não apaga a
+  rádio publicada (e vice-versa: tocar música substitui).
+- Na lista de amigos e no perfil público, quando a pessoa está ouvindo
+  rádio o botão vira **"＋ Rádio"** e leva para `radio.html`; música
+  continua "＋ Fila" / "＋ Adicionar na fila".
+- Nova **aba flutuante "Perfil"** na página de rádio (acima do mini
+  player no celular): abre um painel com avatar, nome, ID RIT e a seção
+  "Ouvindo agora" em tempo real. Visitante vê o convite para entrar com
+  Google.
+- `firestore.rules` (versão do GitHub) ganhou `currentListening` na
+  whitelist de atualização do próprio perfil, com validação fechada
+  (kind `video`/`playlist`/`radio`, textos limitados, `updatedAt` do
+  servidor) — sem isso a gravação seria negada. **Testar no emulador e
+  publicar as regras no Firebase**: subir o arquivo no GitHub não publica
+  regra nenhuma no Firebase.

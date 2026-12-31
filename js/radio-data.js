@@ -12,6 +12,10 @@
 // funcionando (só local) se a CDN do Firebase falhar. Nada aqui toca no
 // modo DJ/Sala DJ.
 
+import { buildRadioCurrentListening } from './current-listening.js';
+
+export { buildRadioCurrentListening };
+
 export const RADIO_PREFS_KEY = 'ritmixel_radio_preferences';
 export const RADIO_FILTERS = ['all', 'favorites', 'Legislativo', 'Publica', 'Universitaria'];
 export const RADIO_SLEEP_OPTIONS = [0, 15, 30, 60];
@@ -161,7 +165,7 @@ export async function connectRadioAccount(callbacks = {}) {
     import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
   ]);
   const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle } = firebaseModule;
-  const { doc, getDoc, setDoc, serverTimestamp } = firestoreModule;
+  const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = firestoreModule;
 
   let ritmixelId = '';
   let authGeneration = 0;
@@ -202,6 +206,26 @@ export async function connectRadioAccount(callbacks = {}) {
       if (!ritmixelId) return false;
       await setDoc(doc(db, 'users', ritmixelId, 'radio', 'preferences'), {
         ...sanitizeRadioPrefs(prefs),
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    },
+    // "Ouvindo agora" da rádio no perfil público (users/{id}.currentListening).
+    // Só grava/limpa com conta confirmada; quem chama trata a falha sem
+    // quebrar a reprodução.
+    async publishListening(station, artPath) {
+      const listening = buildRadioCurrentListening(station, artPath);
+      if (!ritmixelId || !listening) return false;
+      await updateDoc(doc(db, 'users', ritmixelId), {
+        currentListening: { ...listening, updatedAt: serverTimestamp() },
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    },
+    async clearListening() {
+      if (!ritmixelId) return false;
+      await updateDoc(doc(db, 'users', ritmixelId), {
+        currentListening: null,
         updatedAt: serverTimestamp(),
       });
       return true;

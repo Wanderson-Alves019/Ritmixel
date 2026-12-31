@@ -9,6 +9,7 @@ import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransitio
 import { drawRetrospective, setRetrospectiveState, setRetrospectiveYearOptions } from './retrospective.js';
 import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
+import { currentListeningAction, isRadioListening } from './current-listening.js';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -965,10 +966,10 @@ function renderFriendProfiles() {
   elements.friendList.innerHTML = friendProfiles.map((friend) => {
     const listening = friend.currentListening;
     const hasTrack = Boolean(listening?.source);
-    const trackTitle = listening?.title || 'Nenhuma faixa agora';
-    const trackArtist = listening?.artist || (hasTrack ? 'YouTube' : 'Quando começar a ouvir, aparece aqui.');
+    const trackTitle = listening?.title || 'Nada tocando agora';
+    const trackArtist = listening?.artist || (hasTrack ? (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube') : 'Quando começar a ouvir, aparece aqui.');
     const thumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
-    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'SEM FAIXA ATIVA'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>` : ''}</div></article>`;
+    return `<article class="friend-row"><button class="friend-row-main" type="button" data-view-profile="${escapeHtml(friend.ritmixelId || '')}"><img src="${escapeHtml(friend.photoURL || DEFAULT_AVATAR)}" alt="" /><span><strong>${escapeHtml(friend.displayName || 'Ouvinte Ritmixel')}</strong><code>${escapeHtml(friend.ritmixelId || '')}</code></span></button><div class="friend-now-playing" data-playing="${hasTrack}">${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<span><small>${hasTrack ? 'OUVINDO AGORA' : 'NADA TOCANDO'}</small><strong>${escapeHtml(trackTitle)}</strong><em>${escapeHtml(trackArtist)}</em></span>${hasTrack ? (currentListeningAction(listening).type === 'radio' ? '<a class="friend-queue-button" href="./radio.html">＋ Rádio</a>' : `<button class="friend-queue-button" type="button" data-add-friend-track="${escapeHtml(listening.source)}">＋ Fila</button>`) : ''}</div></article>`;
   }).join('') || '<p>Ainda não tem amizades aceitas.</p>';
 }
 
@@ -1034,7 +1035,7 @@ function renderPublicProfileContent(publicProfile, playlists = [], { returnToFri
   const returnButton = returnToFriends ? '<button class="profile-public-back" type="button" data-return-to-friends>← Voltar para Amigos e perfis</button>' : '';
   const listening = publicProfile.currentListening;
   const listeningThumbnail = listening?.thumbnail || (listening?.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(listening.videoId)}/hqdefault.jpg` : '');
-  const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || 'YouTube')}</small></div><button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button></div>` : '<p class="now-playing-empty">Este perfil não está ouvindo uma faixa neste momento.</p>'}</section>`;
+  const listeningCard = `<section class="modal-listening public-now-playing"><div class="public-now-playing-heading"><h3>Ouvindo agora</h3><span><i></i> ${listening ? 'AO VIVO' : 'AGUARDANDO'}</span></div>${listening ? `<div class="public-now-playing-track">${listeningThumbnail ? `<img src="${escapeHtml(listeningThumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(listening.title)}</strong><small>${escapeHtml(listening.artist || (isRadioListening(listening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>${currentListeningAction(listening, 'public').type === 'radio' ? '<a class="public-radio-button" href="./radio.html">＋ Rádio</a>' : `<button type="button" data-add-public-track="${escapeHtml(listening.source)}">＋ Adicionar na fila</button>`}</div>` : '<p class="now-playing-empty">Este perfil não está ouvindo nada neste momento.</p>'}</section>`;
   elements.profileModalContent.innerHTML = `${returnButton}<div class="modal-profile-heading"><img src="${escapeHtml(publicProfile.photoURL || DEFAULT_AVATAR)}" alt="Avatar de ${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}" /><div><span class="section-kicker">PERFIL RITMIXEL</span><h2 id="modal-profile-name">${escapeHtml(publicProfile.displayName || 'Ouvinte Ritmixel')}</h2><code>${escapeHtml(publicProfile.ritmixelId || '')}</code></div></div>
     <div class="modal-profile-details"><div><span>Membro desde</span><strong>${escapeHtml(profileDateLabel(publicProfile.createdAt))}</strong></div><div><span>Gênero favorito</span><strong>${escapeHtml(publicProfile.favoriteGenre || 'Ainda não informado')}</strong></div><div><span>Tempo total tocado</span><strong>${formatMinutes(Number(publicProfile.listenTotalSeconds) || 0)}</strong></div></div>
     ${listeningCard}<section class="modal-listening"><h3>Insígnias</h3><div class="profile-badges">${badges}</div></section>
@@ -1210,7 +1211,7 @@ function renderProfile() {
     elements.profileNowPlaying.hidden = !profileLoaded || !currentListening;
     if (currentListening && elements.profileNowPlayingTrack) {
       const thumbnail = currentListening.thumbnail || (currentListening.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(currentListening.videoId)}/hqdefault.jpg` : '');
-      elements.profileNowPlayingTrack.innerHTML = `${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(currentListening.title || 'Faixa do YouTube')}</strong><small>${escapeHtml(currentListening.artist || 'YouTube')}</small></div>`;
+      elements.profileNowPlayingTrack.innerHTML = `${thumbnail ? `<img src="${escapeHtml(thumbnail)}" alt="" />` : '<span class="friend-note">♫</span>'}<div><strong>${escapeHtml(currentListening.title || (isRadioListening(currentListening) ? 'Rádio ao vivo' : 'Faixa do YouTube'))}</strong><small>${escapeHtml(currentListening.artist || (isRadioListening(currentListening) ? 'Rádio pública ao vivo' : 'YouTube'))}</small></div>`;
     }
   }
 
@@ -1255,7 +1256,7 @@ function startSessionRealtimeSubscriptions(user, initialProfile, sequence) {
     profile = nextProfile;
     profileLoadError = false;
     const localPlayerState = getPlayer()?.getPlayerState?.();
-    if (nextProfile.currentListening && localPlayerState !== YT_STATE.PLAYING) clearCurrentListening(true);
+    if (nextProfile.currentListening && !isRadioListening(nextProfile.currentListening) && localPlayerState !== YT_STATE.PLAYING) clearCurrentListening(true);
     renderDjRoom();
     setRetrospectiveYearOptions(Object.keys(profile.listenSecondsByYear || {}));
     renderProfile();
@@ -2042,6 +2043,9 @@ function enqueueCurrentListeningUpdate(value) {
 }
 
 function clearCurrentListening(force = false) {
+  // A rádio publica de outra página: o player de música nunca apaga um
+  // "ouvindo agora" de rádio (quem limpa é a própria página de rádio).
+  if (isRadioListening(profile?.currentListening)) return;
   if (!signedInUser || !profile || (!force && currentListeningPublishedKey === 'idle')) return;
   currentListeningPublishedKey = 'idle';
   window.clearTimeout(currentListeningPublishTimer);
