@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
-  <body>
+  <body class="player-page">
     <div class="player-backdrop" aria-hidden="true">
       <div class="player-backdrop-layer"></div>
       <div class="player-backdrop-layer"></div>
@@ -20,6 +20,26 @@
     <div class="ambient ambient-one" aria-hidden="true"></div>
     <div class="ambient ambient-two" aria-hidden="true"></div>
 
+    <nav class="top-nav player-sidebar-nav" id="top-nav" aria-label="Navegação principal" aria-hidden="true" inert>
+      <div class="mobile-sidebar-header">
+        <a class="mobile-sidebar-brand" href="./index.html" aria-label="Ritmixel, início">
+          <span class="brand-mark"><img src="./assets/ritmixel_logo.png" data-brand-logo alt="" decoding="async" /></span>
+          <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
+        </a>
+        <button class="mobile-sidebar-close" id="mobile-menu-close" type="button" aria-label="Fechar menu">×</button>
+      </div>
+      <a class="nav-link home-nav-link" href="./index.html">Início</a>
+      <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
+      <a class="nav-link vip-nav-link" href="./vip.html">VIP</a>
+      <a class="nav-link" href="#queue-section">Sua fila</a>
+      <a class="nav-link global-ranking-nav" href="#global-ranking" aria-haspopup="dialog" aria-controls="global-ranking-modal" aria-expanded="false">Top 10</a>
+      <a class="nav-link profile-nav" href="#profile-section" aria-haspopup="dialog" aria-controls="profile-panel-modal" aria-expanded="false">Perfil</a>
+      <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false">Playlists</a>
+      <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
+      <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
+      <a class="nav-link dj-nav" href="#dj-section" aria-haspopup="dialog" aria-controls="dj-modal" aria-expanded="false">Sala DJ</a>
+    </nav>
+    <div class="mobile-sidebar-backdrop player-sidebar-backdrop" id="mobile-sidebar-backdrop" hidden></div>
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="./index.html" aria-label="Ritmixel, início">
@@ -31,26 +51,6 @@
           <span class="menu-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>
 
-        <nav class="top-nav" id="top-nav" aria-label="Navegação principal">
-          <div class="mobile-sidebar-header">
-            <a class="mobile-sidebar-brand" href="./index.html" aria-label="Ritmixel, início">
-              <span class="brand-mark"><img src="./assets/ritmixel_logo.png" data-brand-logo alt="" decoding="async" /></span>
-              <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
-            </a>
-            <button class="mobile-sidebar-close" id="mobile-menu-close" type="button" aria-label="Fechar menu">×</button>
-          </div>
-          <a class="nav-link home-nav-link" href="./index.html">Início</a>
-          <a class="nav-link active" href="#player-section"><span class="nav-dot"></span>Player</a>
-          <a class="nav-link vip-nav-link" href="./vip.html">VIP</a>
-          <a class="nav-link" href="#queue-section">Sua fila</a>
-          <a class="nav-link global-ranking-nav" href="#global-ranking" aria-haspopup="dialog" aria-controls="global-ranking-modal" aria-expanded="false">Top 10</a>
-          <a class="nav-link profile-nav" href="#profile-section" aria-haspopup="dialog" aria-controls="profile-panel-modal" aria-expanded="false">Perfil</a>
-          <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false">Playlists</a>
-          <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false">Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
-          <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false">Amigos e perfis</a>
-          <a class="nav-link dj-nav" href="#dj-section" aria-haspopup="dialog" aria-controls="dj-modal" aria-expanded="false">Sala DJ</a>
-        </nav>
-        <div class="mobile-sidebar-backdrop" id="mobile-sidebar-backdrop" hidden></div>
 
         <span id="auth-action-home" hidden></span>
         <button class="account-button" id="auth-action" type="button" aria-label="Entrar com Google">
