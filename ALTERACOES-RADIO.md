@@ -112,3 +112,17 @@ lista arquivos), então não precisou mudar.
   controles + volume embaixo) para o nome da emissora não ficar espremido.
 - Se o celular ainda mostrar a cor antiga, recarregue a página sem cache
   (o GitHub Pages e o navegador podem segurar o CSS anterior por um tempo).
+
+## Correção a partir do print no celular (30/12/2026, player e cards)
+
+- Player mobile arrumado: controles e volume dividiam a mesma linha numa
+  grade estreita — os botões encolhiam (play oval/esticado), o ícone de
+  volume invadia o play e o slider cobria o botão "próxima". Agora cada
+  parte tem sua linha (arte + nome, controles centrados e circulares de
+  verdade, volume embaixo com slider flexível), sem sobreposição.
+- Cards sem cor de fundo atrás do logo: saiu o tile colorido com gradiente,
+  brilho e sombra colorida em todas as larguras; o rádio pixel art aparece
+  direto sobre o fundo escuro do card. O estado "tocando" continua
+  destacado com borda/brilho laranja contido e AO VIVO.
+- Card mobile mais compacto, sem a área vazia grande embaixo das ações.
+- Se o celular ainda mostrar o visual anterior, recarregue sem cache.
