@@ -112,3 +112,23 @@ mexida.
   `syncDjQueueIfHost`, `syncDjPlaybackFromPlayer`,
   `alignPlayerToDjRoom` e `updateDjRoom` byte a byte idênticas; o
   enriquecimento entra pelo `renderQueue`, que o snapshot já chamava.
+
+## Sala DJ bonita e acessível no celular
+
+- Causa do estouro no celular: o modal é item de grade do fundo e crescia
+  pela largura mínima do conteúdo (título de reações sem quebra e linhas
+  flex), passando da tela e cortando botões de reação, barras, ajuda e
+  sugestões; os botões de copiar/sincronizar/sair ficavam como blocos
+  grandes com rótulo pequeno demais.
+- Modal limitado à largura da tela com `min-width: 0` e sem rolagem
+  horizontal; código da sala em grade com botão "Copiar código" rotulado,
+  "Sincronizar com o DJ" e "Sair da sala" em largura total, 48px de altura
+  e fonte legível, com foco visível.
+- Reações em grade 2x2 no celular (rosto, nome e porcentagem, alvo de
+  76px), barras com nome/barra/% dentro da largura, título truncando com
+  reticências e título completo no `title`, ajuda quebrando em linhas.
+- Sugestões com campo e botão empilhados em largura total (fonte de 16px
+  no campo, sem zoom automático), ações + Fila/Ignorar/Retirar de 48px.
+- Fila compartilhada e participantes empilhados, título/artista truncando,
+  fontes maiores e contraste melhor. Desktop sem regressão; sincronização
+  e regras intactas (só CSS).

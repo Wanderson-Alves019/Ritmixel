@@ -3174,3 +3174,82 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 }
 .avatar-choice { width: 100%; height: auto; aspect-ratio: 1; min-height: 52px; }
 .avatar-choice:focus-visible { outline: 2px solid #ffb37a; outline-offset: 2px; }
+
+/* ===== Sala DJ bonita e acessível no celular =====
+   Causa do estouro: o modal é item de grade do backdrop e crescia pela
+   largura mínima do conteúdo (título de reações sem quebra, linhas flex),
+   passando da tela e cortando botões, barras e sugestões. */
+#dj-modal { padding: 14px; }
+.dj-modal { min-width: 0; max-width: calc(100vw - 28px); overflow-x: hidden; }
+.dj-content, .dj-workspace, .dj-reactions, .dj-suggestions,
+.dj-grid, .dj-grid > section, .dj-queue, .dj-participants { min-width: 0; }
+.dj-share-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.dj-share-row > span { grid-column: 1 / -1; color: #c9bdd8; font-size: 12px; }
+.dj-share-row code { min-width: 0; overflow: hidden; padding: 12px; border: 1px solid rgba(177,170,221,.2); border-radius: 10px; background: rgba(6,9,21,.72); color: #f2efff; font-size: 15px; letter-spacing: .14em; text-overflow: ellipsis; white-space: nowrap; }
+.dj-share-row button, .dj-sync-button, .dj-control-row button {
+  min-height: 48px; padding: 0 16px; border-radius: 12px;
+  font-size: 13px; font-weight: 800; line-height: 1.2;
+}
+.dj-share-row button { border: 0; background: linear-gradient(115deg, #ef21cf, #7800b8); color: #fff; }
+.dj-sync-button { width: 100%; border: 1px solid rgba(137,230,190,.4); background: rgba(99,230,166,.14); color: #b9f5d6; }
+.dj-control-row button { width: 100%; border: 1px solid rgba(255,154,169,.35); background: rgba(255,90,120,.1); color: #ffc2cc; }
+.dj-share-row button:focus-visible, .dj-sync-button:focus-visible,
+.dj-control-row button:focus-visible, .dj-suggestion-actions button:focus-visible,
+.dj-suggestion-form button:focus-visible, .dj-primary-button:focus-visible {
+  outline: 3px solid #ffb37a; outline-offset: 2px;
+}
+.dj-reactions-note, .dj-suggestions-hint { overflow-wrap: break-word; }
+.dj-reaction-bar-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  #dj-modal { padding: 8px; }
+  .dj-modal { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 20px 14px; border-radius: 18px; }
+  .notification-modal.dj-modal h2 { font-size: 22px; }
+  .notification-modal.dj-modal > p { margin-right: 40px; font-size: 13px; }
+  .dj-modal .profile-modal-close { width: 44px; height: 44px; }
+  .dj-room-header { flex-direction: row; align-items: center; padding: 12px; }
+  .dj-room-header > div { min-width: 0; }
+  .dj-room-header h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dj-room-status { flex: 0 0 auto; font-size: 10px; }
+  .dj-primary-button { width: 100%; min-height: 50px; font-size: 14px; }
+  .dj-setup .id-input-row, .dj-suggestion-form .id-input-row { flex-direction: column; }
+  .dj-setup .id-input-row input, .dj-suggestion-form .id-input-row input {
+    width: 100%; height: 50px; font-size: 16px; border-radius: 12px;
+  }
+  .dj-setup .id-input-row button, .dj-suggestion-form .id-input-row button {
+    width: 100%; min-height: 50px; border-radius: 12px; font-size: 14px; font-weight: 800;
+  }
+  .dj-reactions, .dj-suggestions { padding: 14px; border-radius: 16px; }
+  .dj-suggestions { margin: 0; }
+  .dj-reactions-heading { flex-direction: column; align-items: stretch; gap: 3px; }
+  .dj-reactions-heading h3 { font-size: 15px; line-height: 1.3; }
+  .dj-reactions-heading span { font-size: 11px; white-space: normal; }
+  .dj-reaction-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .dj-reaction-button { min-height: 76px; padding: 10px 6px; border-radius: 14px; font-size: 13px; }
+  .dj-reaction-button strong { font-size: 15px; }
+  .dj-reaction-icon { width: 30px; height: 30px; }
+  .dj-reaction-bars { gap: 8px; margin-top: 14px; }
+  .dj-reaction-bar-row { grid-template-columns: 62px minmax(0, 1fr) 58px; gap: 8px; font-size: 12px; }
+  .dj-reaction-bar { height: 9px; }
+  .dj-reactions-note { font-size: 12px; line-height: 1.55; color: #b6aed6; }
+  .dj-suggestions-heading h3 { min-width: 0; font-size: 17px; overflow-wrap: break-word; }
+  .dj-suggestion-form label { font-size: 14px; }
+  .dj-suggestions-hint { font-size: 13px; line-height: 1.55; }
+  .dj-suggestion-row { flex-wrap: wrap; padding: 12px; }
+  .dj-suggestion-actions { width: 100%; }
+  .dj-suggestion-actions button { flex: 1 1 0; min-height: 48px; font-size: 14px; }
+  .dj-grid { grid-template-columns: minmax(0, 1fr); }
+  .dj-grid > section { padding: 14px; border-radius: 16px; }
+  .dj-grid h3 { font-size: 15px; overflow-wrap: break-word; }
+  .dj-queue-row { padding: 9px 8px; font-size: 12px; }
+  .dj-queue-main { flex-direction: column; align-items: stretch; gap: 1px; }
+  .dj-queue-main strong { font-size: 13px; }
+  .dj-queue-main small { font-size: 11.5px; }
+  .dj-queue-reaction { font-size: 11px; padding: 3px 8px; }
+  .dj-participant-card { padding: 10px; }
+  .dj-participant-avatar { width: 38px; height: 38px; flex-basis: 38px; }
+  .dj-participant-info strong { font-size: 13px; }
+  .dj-participant-info small, .dj-participant-listening { font-size: 11.5px; }
+  .dj-participant-role { flex: 0 0 auto; font-size: 9px; }
+  .dj-empty { font-size: 12.5px; }
+}
