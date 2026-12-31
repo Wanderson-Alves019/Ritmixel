@@ -22,6 +22,17 @@ let toastTimer;
 let artistArts = [];
 let artistIndex = 0;
 
+function handleFrequencyArtError() {
+  const fallback = frequencyArt.dataset.fallbackSrc || './assets/padrao-poster.webp';
+  if (!frequencyArt.src.endsWith(fallback.replace('./', '/'))) {
+    frequencyArt.src = fallback;
+    return;
+  }
+  frequencyArt.classList.add('is-artwork-unavailable');
+}
+frequencyArt?.addEventListener('error', handleFrequencyArtError);
+if (frequencyArt?.complete && frequencyArt.naturalWidth === 0) handleFrequencyArtError();
+
 function showMessage(message, isError = false) {
   toast.textContent = message;
   toast.classList.toggle('is-error', isError);
@@ -65,6 +76,7 @@ function showArtistArt(index) {
   const artist = artistArts[artistIndex];
   frequencyCard.classList.add('is-transitioning');
   window.setTimeout(() => {
+    frequencyArt.classList.remove('is-artwork-unavailable');
     frequencyArt.src = artist.image;
     frequencyArt.alt = artist.alt || `Arte de ${artist.name}`;
     frequencyName.textContent = artist.name;
@@ -125,7 +137,7 @@ authButton.addEventListener('click', () => {
       try {
       await signInWithGoogle();
         try { await saveLegalAcceptance(TERMS_VERSION, PRIVACY_VERSION); }
-        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showMessage('Você entrou, mas o registro do aceite não foi salvo no servidor. Confira as regras Firestore.', true); }
+        catch (error) { console.warn('Não foi possível salvar o registro de aceite legal.', error); showMessage('Você entrou, mas não foi possível salvar o registro do aceite agora. Tente novamente.', true); }
       } catch (error) {
         showMessage(error.message || 'Não foi possível atualizar sua conta agora.', true);
       } finally {
