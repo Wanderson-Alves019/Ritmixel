@@ -12,7 +12,7 @@ import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PL
 import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js';
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, djCurrentQueueItemKey, djQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions } from './dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, DJ_REACTIONS, buildDjListeningPresence, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions } from './dj-room-policy.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -140,7 +140,9 @@ const elements = {
   djQueueLoading: $('#dj-queue-loading'),
   djLeaveButton: $('#dj-leave-button'),
   djParticipantsTitle: $('#dj-participants-title'),
+  djReactionsTitle: $('#dj-reactions-title'),
   djReactionsTotal: $('#dj-reactions-total'),
+  djReactionsNote: $('#dj-reactions-note'),
   djReactionBars: $('#dj-reaction-bars'),
   djReactionButtons: [...document.querySelectorAll('[data-dj-reaction]')],
   playlistModal: $('#playlist-modal'),
@@ -433,15 +435,29 @@ function djQueueSignature(entries) {
 }
 
 
+// Faixa real do player local: a que está carregada/tocando aqui, mesmo
+// que o currentIndex da sala ainda esteja na música anterior. Só numa
+// troca em andamento (loading/cued) a seleção nova é a referência.
+// É exibição/reação — não mexe na sincronização da sala.
+function localDjEntry() {
+  const playerEntry = queue.find((entry) => entry.queueId === playerQueueId) || null;
+  if (playbackState === 'loading' || playbackState === 'cued') return activeEntry() || playerEntry;
+  return playerEntry || activeEntry();
+}
+
+function localDjEntryIndex(entry) {
+  return entry ? queue.findIndex((item) => item.queueId === entry.queueId) : -1;
+}
+
 // Presença na sala: cada participante publica no próprio registro o que
 // está tocando no player dele. É só exibição — não sincroniza nada.
 function publishDjPresence(listening) {
   if (!djRoomId || !signedInUser || !profile) return;
   if (djRoom && !(djRoom.memberIds || []).includes(profile.ritmixelId)) return;
   const value = isInvisibleMode(profile)
-    ? { hidden: true, title: '', artist: '', isPlaying: false }
+    ? { hidden: true, queueId: '', videoId: '', title: '', artist: '', isPlaying: false }
     : listening;
-  const key = `${djRoomId}|${value ? `${value.hidden ? 'hidden' : ''}|${value.title || ''}|${value.artist || ''}|${value.isPlaying ? 'playing' : 'paused'}` : 'idle'}`;
+  const key = `${djRoomId}|${value ? `${value.hidden ? 'hidden' : ''}|${value.queueId || ''}|${value.videoId || ''}|${value.title || ''}|${value.artist || ''}|${value.isPlaying ? 'playing' : 'paused'}` : 'idle'}`;
   if (key === djPresencePublishedKey) return;
   djPresencePublishedKey = key;
   const roomId = djRoomId;
@@ -456,29 +472,28 @@ function publishDjPresence(listening) {
 
 function syncDjPresenceFromPlayer() {
   if (!djRoom) return;
-  const entry = activeEntry();
-  if (!entry || playbackState === 'idle') { publishDjPresence(null); return; }
-  publishDjPresence({
-    hidden: false,
-    title: entry.title || 'Faixa do YouTube',
-    artist: entry.artist || '',
+  const entry = localDjEntry();
+  if (!entry || playbackState === 'idle') { publishDjPresence(null); renderDjReactions(); return; }
+  publishDjPresence(buildDjListeningPresence(djRoom, entry, {
     isPlaying: playbackState === 'playing' || playbackState === 'ad',
-  });
+    localIndex: localDjEntryIndex(entry),
+  }));
+  renderDjReactions();
 }
 
-function djParticipantListeningLabel(participant) {
-  const listening = participant?.listening;
-  if (listening?.hidden) return { text: '🙈 Ouvindo agora oculto', hidden: true };
-  if (listening?.title) {
-    const artist = listening.artist ? ` — ${listening.artist}` : '';
-    return { text: `${listening.isPlaying ? '♪ Tocando' : 'Pausado'}: ${listening.title}${artist}`, hidden: false };
+// Cartão do participante: o próprio cartão segue a faixa real do player
+// local na hora; os demais mostram só a presença que publicaram, sem
+// fallback para a música atual da sala.
+function djParticipantCardLabel(id, participant) {
+  if (profile && id === profile.ritmixelId && !isInvisibleMode(profile)) {
+    const entry = localDjEntry();
+    if (entry && playbackState !== 'idle') {
+      const artist = entry.artist ? ` — ${entry.artist}` : '';
+      const playing = playbackState === 'playing' || playbackState === 'ad';
+      return { text: `${playing ? '♪ Tocando' : 'Pausado'}: ${entry.title || 'Faixa do YouTube'}${artist}`, hidden: false };
+    }
   }
-  const roomEntry = djRoom?.queue?.[djRoom.currentIndex];
-  if (roomEntry?.title) {
-    const artist = roomEntry.artist ? ` — ${roomEntry.artist}` : '';
-    return { text: `♪ Na sala: ${roomEntry.title}${artist}`, hidden: false };
-  }
-  return { text: 'Nada tocando agora', hidden: false };
+  return djParticipantListeningLabel(participant, djRoom);
 }
 
 const DJ_REACTION_FACE_PATHS = {
@@ -520,24 +535,46 @@ function cleanupDjLegacyReactionIfOrphan() {
 }
 
 function renderDjReactions() {
-  const queueId = djCurrentQueueItemKey(djRoom);
+  // Reação segue a música que a pessoa está ouvindo de verdade, não o
+  // currentIndex da sala (que pode estar uma faixa atrás).
+  const entry = playbackState === 'idle' ? null : localDjEntry();
+  const target = djReactionTarget(djRoom, entry, localDjEntryIndex(entry));
+  const queueId = target.queueId;
   const summary = summarizeDjQueueItemReactions(djRoom, queueId);
   const myReaction = profile ? getDjQueueItemReaction(djRoom, queueId, profile.ritmixelId) : null;
+  if (elements.djReactionsTitle) {
+    const title = entry?.title || '';
+    const artist = entry?.artist || '';
+    const heading = entry
+      ? `Reações a ${artist ? `${artist} — ` : ''}${title || 'esta música'}`
+      : 'Reações à música que você está ouvindo';
+    elements.djReactionsTitle.textContent = heading;
+    elements.djReactionsTitle.title = heading;
+  }
   elements.djReactionButtons.forEach((button) => {
     const type = button.dataset.djReaction;
     const label = DJ_REACTIONS.find((reaction) => reaction.type === type)?.label || type;
-    button.disabled = !queueId || djReactionSaving;
+    button.disabled = !target.canReact || djReactionSaving;
     button.setAttribute('aria-pressed', String(myReaction === type));
     button.setAttribute('aria-label', `Reagir: ${label.toLowerCase()} — ${summary.percentages[type]}% (${summary.counts[type]} ${summary.counts[type] === 1 ? 'voto' : 'votos'})`);
     const percent = button.querySelector(`[data-dj-reaction-percent="${type}"]`);
     if (percent) percent.textContent = `${summary.percentages[type]}%`;
   });
   if (elements.djReactionsTotal) {
-    elements.djReactionsTotal.textContent = !queueId
-      ? 'Sem música na sala'
-      : summary.total
-        ? `${summary.total} ${summary.total === 1 ? 'reação' : 'reações'} nesta música`
-        : 'Nenhuma reação ainda';
+    elements.djReactionsTotal.textContent = !entry
+      ? 'Sem música tocando'
+      : !target.canReact
+        ? 'Fora da fila da sala'
+        : summary.total
+          ? `${summary.total} ${summary.total === 1 ? 'reação' : 'reações'} nesta música`
+          : 'Nenhuma reação ainda';
+  }
+  if (elements.djReactionsNote) {
+    elements.djReactionsNote.textContent = !entry
+      ? 'Dê play numa música da fila para reagir a ela.'
+      : !target.canReact
+        ? 'Esta música não está na fila compartilhada, então não dá para reagir a ela na sala.'
+        : 'Uma reação por pessoa em cada música; toque de novo na mesma para retirar. A reação vai para a música que você está ouvindo e some se ela sair da fila.';
   }
   if (elements.djReactionBars) {
     elements.djReactionBars.innerHTML = DJ_REACTIONS.map((reaction) => {
@@ -582,7 +619,7 @@ function renderDjRoom() {
     const isHost = id === djRoom.hostId;
     const name = participant.displayName || (isHost ? djRoom.hostName : id) || 'Ouvinte Ritmixel';
     const photoURL = participant.photoURL || (isHost ? djRoom.hostPhotoURL : DEFAULT_AVATAR) || DEFAULT_AVATAR;
-    const listening = djParticipantListeningLabel(participant);
+    const listening = djParticipantCardLabel(id, participant);
     return `<article class="dj-participant-card${isHost ? ' is-host' : ''}"><img class="dj-participant-avatar" src="${escapeHtml(photoURL)}" alt="" /><div class="dj-participant-info"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(id)}</small><em class="dj-participant-listening${listening.hidden ? ' is-hidden' : ''}" title="${escapeHtml(listening.text)}">${escapeHtml(listening.text)}</em></div><span class="dj-participant-role">${isHost ? 'DJ' : 'OUVINTE'}</span></article>`;
   }).join('') || '<span class="dj-empty">Nenhum participante ainda.</span>';
   renderDjReactions();
@@ -2394,12 +2431,14 @@ function setPlayerBackdrop(videoId = '') {
 
 function publishCurrentListening(entry, videoData = {}, isPlaying = true) {
   if (entry) {
-    publishDjPresence({
-      hidden: false,
+    publishDjPresence(buildDjListeningPresence(djRoom, entry, {
       title: videoData.title || entry.title || 'Faixa do YouTube',
       artist: videoData.author || entry.artist || '',
       isPlaying,
-    });
+      localIndex: localDjEntryIndex(entry),
+      videoId: videoData.video_id || entry.videoId || '',
+    }));
+    if (djRoom) renderDjReactions();
   }
   if (!isPlaying) {
     clearCurrentListening();
@@ -3791,8 +3830,12 @@ elements.djLeaveButton.addEventListener('click', async () => {
 elements.djReactionButtons.forEach((button) => {
   button.addEventListener('click', async () => {
     if (!djRoom || !djRoomId || djReactionSaving) return;
-    const queueId = djCurrentQueueItemKey(djRoom);
-    if (!queueId) return;
+    // Captura no clique o item que estava na tela: se a faixa trocar
+    // enquanto salva, o voto continua sendo desta música.
+    const entry = playbackState === 'idle' ? null : localDjEntry();
+    const target = djReactionTarget(djRoom, entry, localDjEntryIndex(entry));
+    const queueId = target.queueId;
+    if (!target.canReact || !queueId) return;
     const type = button.dataset.djReaction;
     const myReaction = profile ? getDjQueueItemReaction(djRoom, queueId, profile.ritmixelId) : null;
     djReactionSaving = true;

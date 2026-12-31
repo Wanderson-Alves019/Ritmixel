@@ -66,3 +66,23 @@ mexida.
 - `tests/run-checks.mjs`: verificações do limite (com reconexão), das
   reações por música (voltar restaura, soma 100, migração) e da poda
   (remover item apaga só as dele; limpar a fila apaga todas).
+
+## Ouvinte na música seguinte (2026-12-31)
+
+- Causa: presença e reações seguiam o `currentIndex` da sala. Quando o
+  player do ouvinte avançava para a próxima música antes de o índice da
+  sala acompanhar, o cartão e a reação caíam na música anterior.
+- Agora presença e reação seguem a faixa carregada no player da pessoa,
+  identificada pelo `queueId` do item compartilhado (com casamento por
+  `videoId` + posição quando falta o `queueId`). A presença publicada
+  leva `queueId` e `videoId`; no modo invisível, nenhum dos dois vaza.
+- O título da seção mostra a música que recebe a reação
+  ("Reações a artista — título"). Música fora da fila compartilhada
+  desabilita os botões com explicação, sem votar no item da sala.
+- O voto captura o item no clique: trocar de faixa enquanto salva não
+  muda o destino do voto, e a seção passa a mostrar a música nova.
+- Cartão de participante sem presença publicada não inventa mais a
+  música atual da sala; presença antiga sem `queueId` exibe pelo título.
+- Sincronização da sala intacta: `applyDjRoomSnapshot`,
+  `syncDjQueueIfHost`, `syncDjPlaybackFromPlayer`,
+  `alignPlayerToDjRoom` e `updateDjRoom` não foram alteradas.

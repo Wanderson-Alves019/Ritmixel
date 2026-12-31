@@ -11,7 +11,7 @@ import { serializeCurrentListening, buildRadioCurrentListening, currentListening
 import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavoriteGenre } from '../js/favorite-genres.js';
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
-import { DJ_ROOM_MAX_PARTICIPANTS, canJoinDjRoom, djCurrentQueueItemKey, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
+import { DJ_ROOM_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, getDjQueueItemReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, summarizeDjQueueItemReactions } from '../js/dj-room-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 
 let passed = 0;
@@ -364,6 +364,42 @@ check('sala DJ: remover item apaga só as reações dele', () => {
   assert.deepEqual(pruneDjQueueReactions(reactions, queue), { q1: { a: 'alegre' }, q2: { b: 'triste' } });
 });
 
+
+check('sala DJ: ouvinte reage e aparece na música que está ouvindo', () => {
+  const queue = [
+    { queueId: 'q1', videoId: 'video000001', title: "RM 'seoul'", artist: 'HYBE LABELS' },
+    { queueId: 'q2', videoId: 'video000002', title: "I Ain't Worried", artist: 'OneRepublic' },
+    { queueId: 'q3', videoId: 'video000002', title: "I Ain't Worried (de novo)", artist: 'OneRepublic' },
+  ];
+  // Sala ainda na música 1, ouvinte já na 2: alvo é a 2, não o currentIndex.
+  const room = { queue, currentIndex: 0, queueReactions: { q1: { host: 'alegre' } }, participants: {} };
+  const target = djReactionTarget(room, queue[1], 1);
+  assert.equal(target.canReact, true);
+  assert.equal(target.queueId, 'q2');
+  assert.equal(summarizeDjQueueItemReactions(room, target.queueId).total, 0);
+  // Sem queueId local, casa por videoId + posição entre repetições.
+  assert.equal(resolveDjSharedQueueEntry(room, { videoId: 'video000002' }, 2)?.queueId, 'q3');
+  assert.equal(resolveDjSharedQueueEntry(room, { videoId: 'video000002' }, -1), null);
+  // Música fora da fila compartilhada não vota no item do currentIndex.
+  const outside = djReactionTarget(room, { queueId: 'local1', videoId: 'video999999', title: 'Fora' }, 0);
+  assert.equal(outside.canReact, false);
+  assert.equal(outside.queueId, '');
+  // Presença leva queueId/videoId reais; fora da fila, queueId vazio.
+  const presence = buildDjListeningPresence(room, queue[1], { isPlaying: true, localIndex: 1 });
+  assert.deepEqual(
+    { queueId: presence.queueId, videoId: presence.videoId, title: presence.title },
+    { queueId: 'q2', videoId: 'video000002', title: "I Ain't Worried" },
+  );
+  assert.equal(buildDjListeningPresence(room, { queueId: 'local1', videoId: 'video999999', title: 'Fora' }, {}).queueId, '');
+  // Invisível não vaza identidade; presença antiga sem queueId exibe pelo título.
+  assert.deepEqual(sanitizeDjListening({ hidden: true, queueId: 'q2', videoId: 'video000002', title: 'X' }),
+    { hidden: true, queueId: '', videoId: '', title: '', artist: '', isPlaying: false });
+  assert.match(djParticipantListeningLabel({ listening: { title: 'Antiga', artist: 'Alguém', isPlaying: true } }, room).text, /Antiga/);
+  // Sem presença publicada, o cartão não inventa a música da sala.
+  assert.equal(djParticipantListeningLabel({}, room).text, 'Nada tocando agora');
+  assert.equal(djParticipantListeningLabel({ listening: { queueId: 'q2', title: '', isPlaying: true } }, room).text,
+    "♪ Tocando: I Ain't Worried — OneRepublic");
+});
 
 check('atalhos: teclas do player e proteção ao digitar/modal/modificador', () => {
   assert.equal(shortcutAction({ key: ' ' }), 'play-pause');

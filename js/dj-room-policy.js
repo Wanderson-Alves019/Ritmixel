@@ -132,13 +132,92 @@ export function summarizeDjQueueItemReactions(room, queueId) {
   return { counts, percentages, total };
 }
 
+// Identidade real do ouvinte: o item da fila COMPARTILHADA que corresponde
+// ao que está tocando no player da pessoa — que pode estar uma música à
+// frente do currentIndex da sala (fim da faixa, anúncio, DJ pausado).
+// Casa primeiro pelo queueId; sem queueId válido, pelo videoId, e só
+// desempata repetições do mesmo vídeo pela posição na fila local.
+// Sem casamento seguro, devolve null: nunca cai no item do currentIndex.
+export function resolveDjSharedQueueEntry(room, localEntry, localIndex = -1) {
+  const queue = Array.isArray(room?.queue) ? room.queue : [];
+  if (!localEntry || !queue.length) return null;
+  const localQueueId = djQueueItemKey(localEntry);
+  if (localQueueId) {
+    const byQueueId = queue.find((entry) => djQueueItemKey(entry) === localQueueId);
+    if (byQueueId) return byQueueId;
+  }
+  const videoId = String(localEntry.videoId || '').slice(0, 30);
+  if (!videoId) return null;
+  const candidates = queue
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => String(entry?.videoId || '') === videoId);
+  if (candidates.length === 1) return candidates[0].entry;
+  const atSamePosition = candidates.find(({ index }) => index === localIndex);
+  return atSamePosition ? atSamePosition.entry : null;
+}
+
+// Alvo da reação: a música que a pessoa está ouvindo de verdade.
+// canReact só é true se ela estiver na fila compartilhada.
+export function djReactionTarget(room, localEntry, localIndex = -1) {
+  const sharedEntry = resolveDjSharedQueueEntry(room, localEntry, localIndex);
+  return {
+    localEntry: localEntry || null,
+    sharedEntry,
+    queueId: sharedEntry ? djQueueItemKey(sharedEntry) : '',
+    canReact: Boolean(sharedEntry && djQueueItemKey(sharedEntry)),
+  };
+}
+
+// Presença publicada pelo participante: título/artista reais do player
+// dele, com o queueId do item compartilhado correspondente (vazio se a
+// música não estiver na fila da sala) e o videoId real.
+export function buildDjListeningPresence(room, localEntry, { title = '', artist = '', isPlaying = false, localIndex = -1, videoId = '' } = {}) {
+  if (!localEntry) return null;
+  const sharedEntry = resolveDjSharedQueueEntry(room, localEntry, localIndex);
+  return {
+    hidden: false,
+    queueId: sharedEntry ? djQueueItemKey(sharedEntry) : '',
+    videoId: String(videoId || localEntry.videoId || '').slice(0, 30),
+    title: String(title || localEntry.title || 'Faixa do YouTube').slice(0, 160),
+    artist: String(artist || localEntry.artist || '').slice(0, 120),
+    isPlaying: isPlaying === true,
+  };
+}
+
+// Rótulo do cartão do participante: só a presença que a própria pessoa
+// publicou (ou o item que ela identificou pelo queueId). Sem presença,
+// nada de inventar a música atual da sala como se fosse a dela.
+// Presença antiga, sem queueId, continua exibindo pelo título.
+export function djParticipantListeningLabel(participant, room) {
+  const listening = participant?.listening;
+  if (listening?.hidden) return { text: '🙈 Ouvindo agora oculto', hidden: true };
+  if (listening?.title) {
+    const artist = listening.artist ? ` — ${listening.artist}` : '';
+    return { text: `${listening.isPlaying ? '♪ Tocando' : 'Pausado'}: ${listening.title}${artist}`, hidden: false };
+  }
+  const queueId = String(listening?.queueId || '');
+  if (queueId && Array.isArray(room?.queue)) {
+    const entry = room.queue.find((item) => djQueueItemKey(item) === queueId);
+    if (entry?.title) {
+      const artist = entry.artist ? ` — ${entry.artist}` : '';
+      return { text: `${listening.isPlaying ? '♪ Tocando' : 'Pausado'}: ${entry.title}${artist}`, hidden: false };
+    }
+  }
+  return { text: 'Nada tocando agora', hidden: false };
+}
+
 export function sanitizeDjListening(listening) {
   if (!listening || typeof listening !== 'object') return null;
-  if (listening.hidden === true) return { hidden: true, title: '', artist: '', isPlaying: false };
+  // Modo invisível não vaza título, artista, queueId nem videoId.
+  if (listening.hidden === true) {
+    return { hidden: true, queueId: '', videoId: '', title: '', artist: '', isPlaying: false };
+  }
   const title = String(listening.title || '').slice(0, 160);
   if (!title) return null;
   return {
     hidden: false,
+    queueId: String(listening.queueId || '').slice(0, 80),
+    videoId: String(listening.videoId || '').slice(0, 30),
     title,
     artist: String(listening.artist || '').slice(0, 120),
     isPlaying: listening.isPlaying === true,

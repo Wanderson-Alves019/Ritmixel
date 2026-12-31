@@ -536,8 +536,8 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .dj-participant-listening.is-hidden { color: #858ca7; }
 .dj-reactions { padding: 12px; border: 1px solid rgba(177,170,221,.12); border-radius: 12px; background: rgba(8,12,27,.34); }
 .dj-reactions-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.dj-reactions-heading h3 { margin: 0; font: 600 13px var(--font-heading); }
-.dj-reactions-heading span { color: #9d91bf; font-size: 9px; white-space: nowrap; }
+.dj-reactions-heading h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--font-heading); }
+.dj-reactions-heading span { flex: 0 0 auto; color: #9d91bf; font-size: 9px; white-space: nowrap; }
 .dj-reaction-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .dj-reaction-button { display: grid; justify-items: center; gap: 3px; min-width: 0; min-height: 64px; padding: 8px 4px 7px; border: 1px solid rgba(177,170,221,.16); border-radius: 12px; background: rgba(12,16,34,.5); color: #cfc6ea; font-size: 9.5px; font-weight: 700; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
 .dj-reaction-button strong { color: #f2efff; font-size: 12px; }
