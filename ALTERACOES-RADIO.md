@@ -1,0 +1,84 @@
+# Ritmixel Rádio — nova página `radio.html`
+
+Página nova de rádios públicas, educativas e universitárias, no visual das
+prévias aprovadas: fundo escuro roxo/navy do site, gradiente laranjado no
+hero e no player, cards escuros, abas por categoria, banner institucional e
+os rádios pixel art coloridos como logo de cada emissora. A aba lateral
+fechável é a mesma das outras páginas (abre pelo menu, fecha por ×, backdrop,
+Escape ou link, em qualquer largura).
+
+## Como funciona
+
+- **Catálogo:** Câmara e Senado vêm fixos no código; o restante é completado
+  pela API aberta radio-browser, aceitando apenas domínios institucionais da
+  lista branca (EBC, Rádio Justiça/STF, USP, UFMG, UnB, UFSCar, Cultura e
+  Inconfidência). Rádios comerciais ficam de fora. Nomes vindos da API entram
+  na página como texto (sem HTML) e só URLs `https` são usadas.
+- **Player:** toca o stream oficial da emissora (HLS via hls.js quando o
+  stream é `.m3u8`, áudio direto nos demais; Safari usa o HLS nativo).
+  Tem anterior/próxima, volume com %, estados de conectando/ao vivo/erro,
+  reconexão automática (até 2 tentativas) e Media Session (controles do
+  sistema) quando o navegador suporta.
+- **Abas:** Todas, Favoritas, Legislativo, Rede Pública e Universitárias.
+- **Favoritos e link Oficial** em cada emissora, **timer** de desligamento
+  (15/30/60 minutos ou desativar) e **aviso legal** no rodapé.
+- **Responsivo:** celular com lista em 1 coluna e mini player fixo embaixo;
+  telas intermediárias com lista em 2 colunas (a partir de ~900px) e player
+  fixo; desktop a partir de 1280px com lista em 2 colunas e painel
+  "tocando agora" fixo à direita.
+
+## O que é salvo (visitante × logado)
+
+- **Visitante:** favoritos, última emissora, recentes (até 10), volume, aba
+  preferida e timer preferido ficam no `localStorage` deste aparelho.
+- **Logado com Google:** as mesmas preferências sincronizam com a conta em
+  `users/{ritmixelId}/radio/preferences`, documento privado fora do perfil
+  público. Ao logar, os favoritos do aparelho e os da conta são unidos e os
+  recentes são mesclados; nada se perde. A página mostra se você está como
+  visitante ou conectado, com botão de entrar/sair.
+- **Não é salvo:** localização nem histórico minuto a minuto. Estatísticas de
+  escuta da rádio ficam para uma etapa futura.
+- Se o Firebase falhar, a página continua funcionando só com o salvamento
+  local.
+
+## Arquivos
+
+Alterados:
+
+- `index.html`, `player.html`, `vip.html` — só o link "Rádio" na aba lateral.
+- `firestore.rules` — regra nova apenas para
+  `users/{ritmixelId}/radio/preferences` (só o dono lê/escreve, com whitelist
+  de campos e limites). Nenhuma regra existente foi alterada.
+- `tests/run-checks.mjs` — verificações das preferências de rádio.
+
+Novos:
+
+- `radio.html`, `css/radio.css`, `js/radio.js`, `js/radio-data.js`
+- `assets/radio/*.svg` — rádios pixel art convertidos para SVG vetorial em
+  texto (grade 64×64, retângulos por cor), só as 10 cores usadas. O mesmo
+  `radio-laranja.svg` serve de logo, hero e arte do player, em qualquer
+  tamanho sem perder nitidez.
+- `ALTERACOES-RADIO.md` — este arquivo.
+
+O modo DJ/Sala DJ não foi tocado: `js/firebase.js` e `js/app.js` estão
+idênticos à versão anterior e nenhuma regra de `djRooms` foi criada ou
+alterada. O service worker só guarda a página offline como fallback (não
+lista arquivos), então não precisou mudar.
+
+## O que você precisa fazer
+
+1. Esta versão foi publicada no GitHub (branch `main`) reconciliada com o
+   que já estava lá: o `index.html` manteve o visualizador `padrao.gif` que
+   estava no repositório (só ganhou o link "Rádio") e o `firestore.rules`
+   manteve todas as regras que já estavam no GitHub, ganhando apenas a regra
+   nova do caminho `radio/preferences`. Aguardar o GitHub Pages atualizar.
+2. **Antes de publicar as regras novas no Firebase**, testar
+   `firestore.rules` no emulador do Firestore (a regra nova é só a do caminho
+   `radio/preferences`; o restante do arquivo não mudou). Publicar o arquivo
+   no GitHub não publica as regras no Firebase — são coisas separadas.
+3. Testar no navegador real: abrir `radio.html` no celular e em tela grande,
+   tocar algumas emissoras (os streams são dos servidores oficiais e podem
+   variar), favoritar, usar o timer e entrar com Google para conferir a
+   sincronização entre aparelhos.
+4. Conferir se o catálogo carregou completo: se a API radio-browser estiver
+   fora do ar, a página mostra só Câmara e Senado até ela voltar.

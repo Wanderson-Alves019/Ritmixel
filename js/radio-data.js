@@ -1,0 +1,179 @@
+// Preferências da página de rádio do Ritmixel.
+//
+// Visitante: tudo fica no localStorage deste aparelho.
+// Logado: as mesmas preferências sincronizam com a conta em
+// users/{ritmixelId}/radio/preferences (documento privado, fora do perfil
+// público). Ao logar, favoritos locais e da conta são unidos; recentes são
+// mesclados por emissora; o restante vem da conta quando ela já tem dados.
+//
+// Este módulo não importa o Firebase no topo: a conexão com a conta é feita
+// com import dinâmico em connectRadioAccount(), para a página continuar
+// funcionando (só local) se a CDN do Firebase falhar. Nada aqui toca no
+// modo DJ/Sala DJ.
+
+export const RADIO_PREFS_KEY = 'ritmixel_radio_preferences';
+export const RADIO_FILTERS = ['all', 'favorites', 'Legislativo', 'Publica', 'Universitaria'];
+export const RADIO_SLEEP_OPTIONS = [0, 15, 30, 60];
+export const RADIO_RECENT_LIMIT = 10;
+export const RADIO_FAVORITES_LIMIT = 100;
+
+export const DEFAULT_RADIO_PREFS = Object.freeze({
+  favorites: [],
+  lastStationId: '',
+  recent: [],
+  volume: 0.7,
+  filter: 'all',
+  sleepMinutes: 0,
+});
+
+const STATION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/;
+
+function sanitizeStationId(value) {
+  return typeof value === 'string' && STATION_ID_PATTERN.test(value) ? value : '';
+}
+
+function sanitizeFavorites(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const favorites = [];
+  for (const item of value) {
+    const id = sanitizeStationId(item);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    favorites.push(id);
+    if (favorites.length >= RADIO_FAVORITES_LIMIT) break;
+  }
+  return favorites;
+}
+
+function sanitizeRecent(value) {
+  if (!Array.isArray(value)) return [];
+  const byStation = new Map();
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const stationId = sanitizeStationId(item.stationId);
+    const at = Number(item.at);
+    if (!stationId || !Number.isFinite(at) || at <= 0) continue;
+    const previous = byStation.get(stationId);
+    if (!previous || at > previous) byStation.set(stationId, Math.floor(at));
+  }
+  return [...byStation.entries()]
+    .map(([stationId, at]) => ({ stationId, at }))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RADIO_RECENT_LIMIT);
+}
+
+// Normaliza qualquer objeto (localStorage, Firestore ou memória) para o
+// formato fechado que as regras do Firestore aceitam.
+export function sanitizeRadioPrefs(value) {
+  const source = value && typeof value === 'object' ? value : {};
+  const volume = Number(source.volume);
+  return {
+    favorites: sanitizeFavorites(source.favorites),
+    lastStationId: sanitizeStationId(source.lastStationId),
+    recent: sanitizeRecent(source.recent),
+    volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : DEFAULT_RADIO_PREFS.volume,
+    filter: RADIO_FILTERS.includes(source.filter) ? source.filter : 'all',
+    sleepMinutes: RADIO_SLEEP_OPTIONS.includes(source.sleepMinutes) ? source.sleepMinutes : 0,
+  };
+}
+
+// Mescla o que está neste aparelho com o que está na conta. Favoritos são
+// unidos (nada se perde ao logar), recentes ficam com o registro mais novo
+// de cada emissora e as demais preferências vêm da conta, que é a fonte
+// sincronizada entre aparelhos.
+export function mergeRadioPrefs(localValue, cloudValue) {
+  const local = sanitizeRadioPrefs(localValue);
+  if (!cloudValue || typeof cloudValue !== 'object') return local;
+  const cloud = sanitizeRadioPrefs(cloudValue);
+  return sanitizeRadioPrefs({
+    favorites: [...cloud.favorites, ...local.favorites],
+    lastStationId: cloud.lastStationId || local.lastStationId,
+    recent: [...cloud.recent, ...local.recent],
+    volume: cloud.volume,
+    filter: cloud.filter,
+    sleepMinutes: cloud.sleepMinutes,
+  });
+}
+
+export function loadLocalRadioPrefs(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(RADIO_PREFS_KEY);
+    if (raw) return sanitizeRadioPrefs(JSON.parse(raw));
+    // Migra os favoritos do formato antigo (só a lista de IDs).
+    const legacy = storage?.getItem('ritmixel_public_radios');
+    if (legacy) return sanitizeRadioPrefs({ favorites: JSON.parse(legacy) });
+  } catch {
+    // localStorage indisponível ou corrompido: segue com o padrão.
+  }
+  return sanitizeRadioPrefs(null);
+}
+
+export function saveLocalRadioPrefs(prefs, storage = globalThis.localStorage) {
+  const clean = sanitizeRadioPrefs(prefs);
+  try {
+    storage?.setItem(RADIO_PREFS_KEY, JSON.stringify(clean));
+  } catch {
+    // Sem armazenamento local a página continua funcionando na sessão.
+  }
+  return clean;
+}
+
+// Conecta a conta Google existente do Ritmixel às preferências de rádio.
+// callbacks: onSignedIn({ profile, prefs }), onSignedOut(), onError(error).
+// Retorna { signIn, signOut, save } ou lança se o Firebase não carregar —
+// quem chama decide degradar para o modo só local.
+export async function connectRadioAccount(callbacks = {}) {
+  const [firebaseModule, firestoreModule] = await Promise.all([
+    import('./firebase.js'),
+    import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
+  ]);
+  const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle } = firebaseModule;
+  const { doc, getDoc, setDoc, serverTimestamp } = firestoreModule;
+
+  let ritmixelId = '';
+  let authGeneration = 0;
+
+  watchAuth(async (user) => {
+    const generation = ++authGeneration;
+    ritmixelId = '';
+    if (!user) {
+      callbacks.onSignedOut?.();
+      return;
+    }
+    try {
+      const profile = await loadOrCreateProfile(user);
+      if (generation !== authGeneration) return;
+      ritmixelId = profile.ritmixelId;
+      const snapshot = await getDoc(doc(db, 'users', ritmixelId, 'radio', 'preferences'));
+      if (generation !== authGeneration) return;
+      const cloudPrefs = snapshot.exists() ? snapshot.data() : null;
+      const merged = mergeRadioPrefs(loadLocalRadioPrefs(), cloudPrefs);
+      saveLocalRadioPrefs(merged);
+      // Grava o resultado da mescla (união de favoritos) de volta na conta.
+      await setDoc(doc(db, 'users', ritmixelId, 'radio', 'preferences'), {
+        ...merged,
+        updatedAt: serverTimestamp(),
+      });
+      if (generation !== authGeneration) return;
+      callbacks.onSignedIn?.({ profile, prefs: merged });
+    } catch (error) {
+      if (generation !== authGeneration) return;
+      callbacks.onError?.(error);
+    }
+  });
+
+  return {
+    signIn: () => signInWithGoogle(),
+    signOut: () => signOutGoogle(),
+    async save(prefs) {
+      if (!ritmixelId) return false;
+      await setDoc(doc(db, 'users', ritmixelId, 'radio', 'preferences'), {
+        ...sanitizeRadioPrefs(prefs),
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    },
+    get signedIn() { return Boolean(ritmixelId); },
+  };
+}

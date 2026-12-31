@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090d1c" />
+    <meta name="description" content="Ritmixel Rádio — rádios públicas, educativas e universitárias, direto dos servidores oficiais das emissoras." />
+    <title>Ritmixel Rádio — rádios públicas ao vivo</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon-64.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <link rel="stylesheet" href="./css/radio.css" />
+  </head>
+  <body class="radio-page sidebar-layout-page">
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+    <nav class="top-nav page-sidebar-nav" id="page-sidebar-nav" aria-label="Navegação principal" aria-hidden="true" inert>
+      <div class="mobile-sidebar-header page-sidebar-header">
+        <a class="mobile-sidebar-brand" href="./index.html" aria-label="Ritmixel, início">
+          <span class="brand-mark"><img src="./assets/ritmixel_logo.png" data-brand-logo alt="" decoding="async" /></span>
+          <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
+        </a>
+        <button class="mobile-sidebar-close page-sidebar-close" id="page-menu-close" type="button" aria-label="Fechar menu">×</button>
+      </div>
+      <a class="nav-link" href="./index.html">Início</a>
+      <a class="nav-link" href="./player.html">Player</a>
+      <a class="nav-link active" href="./radio.html" aria-current="page"><span class="nav-dot"></span>Rádio</a>
+      <a class="nav-link vip-nav-link" href="./vip.html">VIP</a>
+    </nav>
+    <div class="mobile-sidebar-backdrop page-sidebar-backdrop" id="page-sidebar-backdrop" hidden></div>
+
+    <div class="home-shell radio-shell">
+      <header class="topbar home-topbar page-topbar radio-topbar">
+        <a class="brand page-topbar-brand" href="./index.html" aria-label="Ritmixel, início">
+          <span class="brand-mark"><img src="./assets/ritmixel_logo.png" data-brand-logo alt="" decoding="async" /></span>
+          <span class="brand-copy"><strong>ritmi<span>x</span>el</strong><small>SUA SALA MUSICAL</small></span>
+        </a>
+        <button class="radio-timer-button" id="radio-timer-button" type="button" aria-haspopup="dialog" aria-controls="radio-timer-dialog">
+          <span class="radio-timer-icon" aria-hidden="true"></span>
+          <span id="radio-timer-label">Timer</span>
+        </button>
+        <button class="mobile-menu-toggle page-menu-toggle" id="page-menu-toggle" type="button" aria-label="Abrir menu de navegação" aria-controls="page-sidebar-nav" aria-expanded="false">
+          <span class="menu-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+      </header>
+
+      <main class="radio-main">
+        <section class="radio-hero" aria-labelledby="radio-title">
+          <div class="radio-hero-copy">
+            <p class="radio-eyebrow">Ritmixel Rádio <span aria-hidden="true">•</span> Ao vivo</p>
+            <h1 id="radio-title">Rádios Públicas</h1>
+            <p class="radio-hero-subtitle">Educativas &amp; universitárias</p>
+            <p class="radio-hero-text">Direto dos servidores oficiais das emissoras, sem downloads.</p>
+            <ul class="radio-hero-stats" aria-label="Resumo do catálogo">
+              <li><strong id="radio-station-count">–</strong> emissoras</li>
+              <li><strong>4</strong> categorias</li>
+              <li>favoritas salvas</li>
+            </ul>
+          </div>
+          <img class="radio-hero-art" src="./assets/radio/radio-laranja.svg" alt="" width="512" height="512" decoding="async" />
+        </section>
+
+        <div class="radio-layout">
+          <div class="radio-column">
+            <div class="radio-banner" role="note">
+              <span class="radio-banner-dot" aria-hidden="true"></span>
+              <p><strong>Catálogo institucional e educativo.</strong> Emissoras públicas com atribuição de fonte, conectadas diretamente aos servidores oficiais.</p>
+            </div>
+
+            <div class="radio-sync" aria-live="polite">
+              <p class="radio-sync-status" id="radio-sync-status">Você está como visitante: favoritos e preferências ficam neste aparelho.</p>
+              <button class="account-button radio-auth-button" id="radio-auth-button" type="button">
+                <span class="google-mark" aria-hidden="true">G</span><span id="radio-auth-label">Entrar com Google</span>
+              </button>
+            </div>
+
+            <div class="radio-tabs" role="group" aria-label="Filtrar emissoras">
+              <button class="radio-tab is-active" type="button" data-filter="all" aria-pressed="true">Todas</button>
+              <button class="radio-tab" type="button" data-filter="favorites" aria-pressed="false">Favoritas</button>
+              <button class="radio-tab" type="button" data-filter="Legislativo" aria-pressed="false">Legislativo</button>
+              <button class="radio-tab" type="button" data-filter="Publica" aria-pressed="false">Rede Pública</button>
+              <button class="radio-tab" type="button" data-filter="Universitaria" aria-pressed="false">Universitárias</button>
+            </div>
+
+            <div class="radio-list-header">
+              <h2>Emissoras institucionais</h2>
+              <p id="radio-list-count" aria-live="polite">Carregando emissoras…</p>
+            </div>
+            <ul class="radio-station-list" id="radio-station-list"></ul>
+            <p class="radio-empty" id="radio-empty" hidden></p>
+
+            <footer class="radio-footer">
+              <span>Áudio direto das fontes oficiais · Ícones autorais em pixel art.</span>
+              <button class="radio-legal-button" id="radio-legal-button" type="button" aria-haspopup="dialog" aria-controls="radio-legal-dialog">Aviso legal &amp; contato</button>
+              <span class="radio-footer-links"><a href="./termos.html">Termos do Ritmixel</a> · <a href="./privacidade.html">Política de Privacidade</a></span>
+            </footer>
+          </div>
+
+          <aside class="radio-player" id="radio-player" aria-label="Tocando agora">
+            <div class="radio-player-top">
+              <span class="radio-live-pill" id="radio-live-pill">
+                <span class="radio-live-dot" aria-hidden="true"></span>
+                <span id="radio-live-text">Pronto para ouvir</span>
+              </span>
+              <span class="radio-format-badge" id="radio-format-badge">stream oficial</span>
+            </div>
+            <img class="radio-player-art" id="radio-player-art" src="./assets/radio/radio-laranja.svg" alt="" width="512" height="512" decoding="async" />
+            <div class="radio-player-meta">
+              <p class="radio-player-title" id="radio-now-title">Selecione uma emissora</p>
+              <p class="radio-player-subtitle" id="radio-now-subtitle">Transmissão institucional ao vivo</p>
+            </div>
+            <div class="radio-controls">
+              <button class="radio-control" id="radio-prev" type="button" aria-label="Emissora anterior">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z" fill="currentColor"/></svg>
+              </button>
+              <button class="radio-control radio-control-main" id="radio-play" type="button" aria-label="Tocar rádio">
+                <svg class="radio-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                <svg class="radio-icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+              </button>
+              <button class="radio-control" id="radio-next" type="button" aria-label="Próxima emissora">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z" fill="currentColor"/></svg>
+              </button>
+            </div>
+            <div class="radio-volume">
+              <label class="radio-volume-label" for="radio-volume-range">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span class="radio-visually-hidden">Volume</span>
+              </label>
+              <input id="radio-volume-range" type="range" min="0" max="100" step="1" value="70" aria-describedby="radio-volume-value" />
+              <span class="radio-volume-value" id="radio-volume-value">70%</span>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <dialog class="radio-dialog" id="radio-timer-dialog" aria-labelledby="radio-timer-title">
+      <h2 id="radio-timer-title">Desligar o rádio automaticamente em:</h2>
+      <div class="radio-timer-options">
+        <button type="button" data-sleep-minutes="15">15 minutos</button>
+        <button type="button" data-sleep-minutes="30">30 minutos</button>
+        <button type="button" data-sleep-minutes="60">60 minutos</button>
+        <button type="button" data-sleep-minutes="0">Desativar timer</button>
+      </div>
+      <button class="radio-dialog-close" type="button" data-close-dialog>Fechar</button>
+    </dialog>
+
+    <dialog class="radio-dialog" id="radio-legal-dialog" aria-labelledby="radio-legal-title">
+      <h2 id="radio-legal-title">Transparência &amp; direitos</h2>
+      <p>Este site não hospeda, grava nem comercializa streams de áudio. Todas as transmissões são carregadas diretamente dos servidores oficiais das respectivas instituições públicas, educativas e universitárias.</p>
+      <p>Os ícones exibidos são ilustrações próprias da interface, sem uso de marcas ou brasões oficiais. Cada emissora tem o link “Oficial” para a página da instituição.</p>
+      <p>Como visitante, seus favoritos e preferências ficam neste aparelho. Ao entrar com Google, eles sincronizam com a sua conta Ritmixel para você continuar em outro aparelho.</p>
+      <button class="radio-dialog-close" type="button" data-close-dialog>Entendi</button>
+    </dialog>
+
+    <audio id="radio-audio" preload="none" playsinline></audio>
+    <div class="toast" id="radio-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    <script type="module" src="./js/page-nav.js"></script>
+    <script type="module" src="./js/radio.js"></script>
+    <script type="module" src="./js/connectivity.js"></script>
+  </body>
+</html>

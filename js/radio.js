@@ -1,0 +1,740 @@
+// Página de rádio do Ritmixel: catálogo institucional (públicas, educativas
+// e universitárias), player de stream oficial e preferências do usuário.
+//
+// O catálogo parte de duas emissoras fixas (Câmara e Senado) e é completado
+// pela API aberta radio-browser, aceitando apenas domínios institucionais da
+// lista branca abaixo — rádios comerciais ficam de fora. Nomes vindos da API
+// entram no DOM via textContent (nunca innerHTML) e só URLs https são usadas.
+//
+// Preferências (favoritos, última emissora, recentes, volume, aba e timer)
+// vivem em js/radio-data.js: localStorage para visitante e conta Ritmixel
+// para quem entra com Google. Nada aqui toca no modo DJ/Sala DJ.
+
+import {
+  connectRadioAccount,
+  loadLocalRadioPrefs,
+  sanitizeRadioPrefs,
+  saveLocalRadioPrefs,
+} from './radio-data.js';
+
+const ART_BY_COLOR = {
+  laranja: './assets/radio/radio-laranja.svg',
+  roxo: './assets/radio/radio-roxo.svg',
+  azul: './assets/radio/radio-azul.svg',
+  verde: './assets/radio/radio-verde.svg',
+  vermelho: './assets/radio/radio-vermelho.svg',
+  ciano: './assets/radio/radio-ciano.svg',
+  rosa: './assets/radio/radio-rosa.svg',
+  amarelo: './assets/radio/radio-amarelo.svg',
+  magenta: './assets/radio/radio-magenta.svg',
+  'verde-lima': './assets/radio/radio-verde-lima.svg',
+};
+const HERO_ART = './assets/radio/radio-laranja.svg';
+
+// Base fixa institucional garantida, mesmo se a API estiver fora do ar.
+const BASE_STATIONS = [
+  {
+    id: 'camara-oficial',
+    name: 'Rádio Câmara',
+    category: 'Legislativo',
+    subtitle: 'Câmara dos Deputados • Jornalismo & debates',
+    url: 'https://stream3.camara.leg.br/radiocamara1t64',
+    officialUrl: 'https://www.camara.leg.br/radio',
+    color: 'laranja',
+    tileColor: '#ff7a00',
+  },
+  {
+    id: 'senado-oficial',
+    name: 'Rádio Senado FM',
+    category: 'Legislativo',
+    subtitle: 'Senado Federal • Informação pública',
+    url: 'https://www12.senado.leg.br/radiosenado/fmaac/playlist.m3u8',
+    officialUrl: 'https://www12.senado.leg.br/radio',
+    color: 'roxo',
+    tileColor: '#8b5cf6',
+  },
+];
+
+// Lista branca de instituições permitidas na busca automática.
+const INSTITUTIONAL_RULES = [
+  {
+    match: (s) => hostText(s).includes('ebc.com.br'),
+    category: 'Publica',
+    subtitle: 'EBC • Radiodifusão pública',
+    fallbackUrl: 'https://radios.ebc.com.br/',
+    color: 'azul',
+    tileColor: '#3896ff',
+  },
+  {
+    match: (s) => hostText(s).includes('justica.jus.br') || s.name.toLowerCase().includes('rádio justiça'),
+    category: 'Legislativo',
+    subtitle: 'STF • Informação & cidadania',
+    fallbackUrl: 'https://radioetvjustica.jus.br/',
+    color: 'vermelho',
+    tileColor: '#ef4444',
+  },
+  {
+    match: (s) => hostText(s).includes('usp.br'),
+    category: 'Universitaria',
+    subtitle: 'Universidade de São Paulo • Educativa',
+    fallbackUrl: 'https://jornal.usp.br/radio/',
+    color: 'ciano',
+    tileColor: '#22d3ee',
+  },
+  {
+    match: (s) => hostText(s).includes('ufmg.br'),
+    category: 'Universitaria',
+    subtitle: 'Universidade Federal de Minas Gerais',
+    fallbackUrl: 'https://www.ufmg.br/comunicacao/radio-ufmg-educativa/',
+    color: 'amarelo',
+    tileColor: '#eab308',
+  },
+  {
+    match: (s) => hostText(s).includes('unb.br'),
+    category: 'Universitaria',
+    subtitle: 'Universidade de Brasília • Educativa',
+    fallbackUrl: 'https://www.unb.br/',
+    color: 'verde-lima',
+    tileColor: '#84cc16',
+  },
+  {
+    match: (s) => hostText(s).includes('ufscar.br'),
+    category: 'Universitaria',
+    subtitle: 'Universidade Federal de São Carlos',
+    fallbackUrl: 'https://www.radio.ufscar.br/',
+    color: 'verde',
+    tileColor: '#22c55e',
+  },
+  {
+    match: (s) => hostText(s).includes('cultura.uol.com.br') || hostText(s).includes('tvcultura.com.br'),
+    category: 'Universitaria',
+    subtitle: 'Fundação Padre Anchieta • Pública',
+    fallbackUrl: 'https://culturaplay.tvcultura.com.br/',
+    color: 'rosa',
+    tileColor: '#ec4899',
+  },
+  {
+    match: (s) => hostText(s).includes('inconfidencia.com.br'),
+    category: 'Publica',
+    subtitle: 'EMC Minas Gerais • Pública',
+    fallbackUrl: 'https://www.inconfidencia.com.br/',
+    color: 'magenta',
+    tileColor: '#d946ef',
+  },
+];
+
+function hostText(raw) {
+  return `${raw.url_resolved || ''} ${raw.homepage || ''}`.toLowerCase();
+}
+
+const $ = (selector) => document.querySelector(selector);
+const audioEl = $('#radio-audio');
+const listEl = $('#radio-station-list');
+const emptyEl = $('#radio-empty');
+const listCountEl = $('#radio-list-count');
+const stationCountEl = $('#radio-station-count');
+const playerEl = $('#radio-player');
+const livePillEl = $('#radio-live-pill');
+const liveTextEl = $('#radio-live-text');
+const formatBadgeEl = $('#radio-format-badge');
+const nowTitleEl = $('#radio-now-title');
+const nowSubtitleEl = $('#radio-now-subtitle');
+const playerArtEl = $('#radio-player-art');
+const playButton = $('#radio-play');
+const volumeRange = $('#radio-volume-range');
+const volumeValue = $('#radio-volume-value');
+const timerButton = $('#radio-timer-button');
+const timerLabel = $('#radio-timer-label');
+const timerDialog = $('#radio-timer-dialog');
+const legalDialog = $('#radio-legal-dialog');
+const syncStatusEl = $('#radio-sync-status');
+const authButton = $('#radio-auth-button');
+const authLabel = $('#radio-auth-label');
+const toastEl = $('#radio-toast');
+
+let stations = [...BASE_STATIONS];
+let prefs = loadLocalRadioPrefs();
+let currentStation = null;
+let isPlaying = false;
+let isConnecting = false;
+let hlsInstance = null;
+let playGeneration = 0;
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let stallTimer = null;
+let sleepInterval = null;
+let account = null;
+let signedInProfile = null;
+let cloudSaveTimer = null;
+let toastTimer = null;
+let syncErrorShown = false;
+
+function showToast(message, isError = false) {
+  toastEl.textContent = message;
+  toastEl.classList.toggle('is-error', isError);
+  toastEl.classList.add('is-visible');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastEl.classList.remove('is-visible'), 4200);
+}
+
+// Salva neste aparelho na hora e, se estiver logado, sincroniza com a conta
+// com um pequeno atraso para agrupar mudanças rápidas (ex.: volume).
+function persistPrefs(patch) {
+  prefs = saveLocalRadioPrefs({ ...prefs, ...patch });
+  if (!account?.signedIn) return;
+  window.clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = window.setTimeout(() => {
+    account.save(prefs).catch(() => {
+      if (!syncErrorShown) {
+        syncErrorShown = true;
+        showToast('Não foi possível sincronizar com a conta agora. Suas preferências seguem salvas neste aparelho.', true);
+      }
+    });
+  }, 800);
+}
+
+function visibleStations() {
+  if (prefs.filter === 'favorites') return stations.filter((s) => prefs.favorites.includes(s.id));
+  if (prefs.filter === 'all') return stations;
+  return stations.filter((s) => s.category === prefs.filter);
+}
+
+function setLiveState(mode, text) {
+  liveTextEl.textContent = text;
+  livePillEl.classList.toggle('is-live', mode === 'live');
+  livePillEl.classList.toggle('is-connecting', mode === 'connecting');
+  livePillEl.classList.toggle('is-error', mode === 'error');
+  playerEl.classList.toggle('is-playing', isPlaying || isConnecting);
+  playButton.setAttribute('aria-label', (isPlaying || isConnecting) ? 'Parar rádio' : 'Tocar rádio');
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+  }
+}
+
+function heartSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z');
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('transform', 'scale(0.92) translate(1 0)');
+  svg.append(path);
+  return svg;
+}
+
+function renderList() {
+  const list = visibleStations();
+  stationCountEl.textContent = String(stations.length);
+  listCountEl.textContent = `${list.length} ${list.length === 1 ? 'emissora disponível' : 'emissoras disponíveis'}`;
+  listEl.replaceChildren();
+
+  if (!list.length) {
+    emptyEl.hidden = false;
+    emptyEl.textContent = prefs.filter === 'favorites'
+      ? 'Nenhuma emissora favorita ainda. Toque no coração de uma emissora para ela aparecer aqui.'
+      : 'Nenhuma emissora nesta categoria no momento.';
+    return;
+  }
+  emptyEl.hidden = true;
+
+  for (const station of list) {
+    const isCurrent = currentStation?.id === station.id && (isPlaying || isConnecting);
+    const isFavorite = prefs.favorites.includes(station.id);
+
+    const item = document.createElement('li');
+    item.className = `radio-station${isCurrent ? ' is-playing' : ''}`;
+
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'radio-station-main';
+    main.setAttribute('aria-label', isCurrent ? `Parar ${station.name}` : `Ouvir ${station.name}`);
+
+    const art = document.createElement('span');
+    art.className = 'radio-station-art';
+    art.style.setProperty('--station-color', station.tileColor);
+    const artImg = document.createElement('img');
+    artImg.src = ART_BY_COLOR[station.color] || ART_BY_COLOR.laranja;
+    artImg.alt = '';
+    artImg.loading = 'lazy';
+    artImg.decoding = 'async';
+    art.append(artImg);
+
+    const meta = document.createElement('span');
+    meta.className = 'radio-station-meta';
+    const name = document.createElement('span');
+    name.className = 'radio-station-name';
+    const nameText = document.createElement('span');
+    nameText.className = 'radio-station-name-text';
+    nameText.textContent = station.name;
+    const live = document.createElement('span');
+    live.className = 'radio-station-live';
+    live.textContent = 'AO VIVO';
+    name.append(nameText, live);
+    const sub = document.createElement('span');
+    sub.className = 'radio-station-sub';
+    sub.textContent = station.subtitle;
+    const eq = document.createElement('span');
+    eq.className = 'radio-eq';
+    eq.setAttribute('aria-hidden', 'true');
+    eq.append(document.createElement('span'), document.createElement('span'), document.createElement('span'), document.createElement('span'));
+    meta.append(name, sub, eq);
+    main.append(art, meta);
+    main.addEventListener('click', () => {
+      if (isCurrent) stopPlayback();
+      else attachAndPlay(station);
+    });
+
+    const actions = document.createElement('span');
+    actions.className = 'radio-station-actions';
+    const official = document.createElement('a');
+    official.className = 'radio-official-link';
+    official.href = station.officialUrl;
+    official.target = '_blank';
+    official.rel = 'noopener noreferrer';
+    official.textContent = 'Oficial';
+    official.setAttribute('aria-label', `Página oficial de ${station.name} (abre em nova aba)`);
+
+    const favButton = document.createElement('button');
+    favButton.type = 'button';
+    favButton.className = 'radio-fav-button';
+    favButton.setAttribute('aria-pressed', String(isFavorite));
+    favButton.setAttribute('aria-label', isFavorite ? `Remover ${station.name} das favoritas` : `Favoritar ${station.name}`);
+    favButton.append(heartSvg());
+    favButton.addEventListener('click', () => toggleFavorite(station));
+
+    actions.append(official, favButton);
+    item.append(main, actions);
+    listEl.append(item);
+  }
+}
+
+function toggleFavorite(station) {
+  const favorites = prefs.favorites.includes(station.id)
+    ? prefs.favorites.filter((id) => id !== station.id)
+    : [...prefs.favorites, station.id];
+  persistPrefs({ favorites });
+  renderList();
+}
+
+function selectStation(station) {
+  currentStation = station;
+  nowTitleEl.textContent = station.name;
+  nowSubtitleEl.textContent = station.subtitle;
+  playerArtEl.src = station.id === 'camara-oficial' || station.color === 'laranja'
+    ? HERO_ART
+    : (ART_BY_COLOR[station.color] || HERO_ART);
+  formatBadgeEl.textContent = isHlsUrl(station.url) ? 'HLS oficial' : 'stream oficial';
+  updateMediaSession(station);
+}
+
+function isHlsUrl(url) {
+  return /\.m3u8($|\?)/i.test(url);
+}
+
+function destroyHls() {
+  if (hlsInstance) {
+    hlsInstance.destroy();
+    hlsInstance = null;
+  }
+}
+
+function resetAudio() {
+  destroyHls();
+  audioEl.pause();
+  audioEl.removeAttribute('src');
+  audioEl.load();
+}
+
+function attachAndPlay(station, { isRetry = false } = {}) {
+  if (!isRetry) reconnectAttempts = 0;
+  window.clearTimeout(reconnectTimer);
+  window.clearTimeout(stallTimer);
+  const generation = ++playGeneration;
+  resetAudio();
+  selectStation(station);
+  persistPrefs({ lastStationId: station.id });
+  isPlaying = false;
+  isConnecting = true;
+  setLiveState('connecting', isRetry ? `Reconectando (${reconnectAttempts}/2)…` : 'Conectando ao stream oficial…');
+  renderList();
+
+  const fail = () => {
+    if (generation === playGeneration) scheduleReconnect();
+  };
+
+  if (isHlsUrl(station.url) && window.Hls?.isSupported()) {
+    hlsInstance = new window.Hls({ enableWorker: true });
+    hlsInstance.loadSource(station.url);
+    hlsInstance.attachMedia(audioEl);
+    hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (generation === playGeneration) startPlayback(generation);
+    });
+    hlsInstance.on(window.Hls.Events.ERROR, (_event, data) => {
+      if (data?.fatal) fail();
+    });
+  } else {
+    // Safari toca HLS nativamente; os demais streams são áudio direto.
+    let src = station.url;
+    if (isRetry) {
+      try {
+        const url = new URL(station.url);
+        url.searchParams.set('_rt', String(Date.now()));
+        src = url.href;
+      } catch { /* mantém a URL original */ }
+    }
+    audioEl.src = src;
+    startPlayback(generation);
+  }
+}
+
+function startPlayback(generation) {
+  audioEl.volume = prefs.volume;
+  audioEl.play().catch((error) => {
+    if (generation !== playGeneration) return;
+    if (error?.name === 'NotAllowedError') {
+      isConnecting = false;
+      isPlaying = false;
+      setLiveState('idle', 'Toque em play para ouvir');
+      renderList();
+      return;
+    }
+    scheduleReconnect();
+  });
+}
+
+function scheduleReconnect() {
+  if (!currentStation || (!isPlaying && !isConnecting)) return;
+  window.clearTimeout(stallTimer);
+  if (reconnectAttempts >= 2) {
+    const station = currentStation;
+    stopPlayback({ keepStation: true });
+    setLiveState('error', 'Transmissão indisponível');
+    showToast(`Não foi possível conectar em ${station.name} agora. Tente de novo ou abra a página oficial da emissora.`, true);
+    return;
+  }
+  reconnectAttempts += 1;
+  isPlaying = false;
+  isConnecting = true;
+  setLiveState('connecting', `Reconectando (${reconnectAttempts}/2)…`);
+  renderList();
+  const station = currentStation;
+  window.clearTimeout(reconnectTimer);
+  reconnectTimer = window.setTimeout(() => attachAndPlay(station, { isRetry: true }), 2000 * reconnectAttempts);
+}
+
+function stopPlayback({ keepStation = false } = {}) {
+  playGeneration += 1;
+  window.clearTimeout(reconnectTimer);
+  window.clearTimeout(stallTimer);
+  reconnectAttempts = 0;
+  resetAudio();
+  isPlaying = false;
+  isConnecting = false;
+  setLiveState('idle', keepStation ? 'Transmissão indisponível' : 'Pronto para ouvir');
+  renderList();
+}
+
+function zapStation(direction) {
+  const list = visibleStations();
+  if (!list.length) return;
+  const index = list.findIndex((s) => s.id === currentStation?.id);
+  if (index === -1) {
+    attachAndPlay(direction > 0 ? list[0] : list[list.length - 1]);
+    return;
+  }
+  attachAndPlay(list[(index + direction + list.length) % list.length]);
+}
+
+audioEl.addEventListener('playing', () => {
+  if (!currentStation) return;
+  isPlaying = true;
+  isConnecting = false;
+  reconnectAttempts = 0;
+  window.clearTimeout(stallTimer);
+  setLiveState('live', 'AO VIVO');
+  const recent = [
+    { stationId: currentStation.id, at: Date.now() },
+    ...prefs.recent.filter((item) => item.stationId !== currentStation.id),
+  ].slice(0, 10);
+  persistPrefs({ lastStationId: currentStation.id, recent });
+  updateMediaSession(currentStation);
+  renderList();
+});
+audioEl.addEventListener('waiting', () => {
+  if (!isPlaying) return;
+  setLiveState('connecting', 'Reconectando…');
+  window.clearTimeout(stallTimer);
+  stallTimer = window.setTimeout(scheduleReconnect, 9000);
+});
+audioEl.addEventListener('error', () => {
+  if (audioEl.getAttribute('src') || hlsInstance) scheduleReconnect();
+});
+
+function updateMediaSession(station) {
+  if (!('mediaSession' in navigator) || !station) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: station.name,
+      artist: station.subtitle,
+      album: 'Ritmixel Rádio — rádios públicas',
+      artwork: [{ src: new URL(ART_BY_COLOR[station.color] || HERO_ART, window.location.href).href, sizes: '64x64', type: 'image/svg+xml' }],
+    });
+  } catch { /* Media Session é um extra; sem ele a página segue igual. */ }
+}
+
+if ('mediaSession' in navigator) {
+  const setHandler = (action, handler) => {
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* ação não suportada */ }
+  };
+  setHandler('play', () => { if (currentStation) attachAndPlay(currentStation); });
+  setHandler('pause', () => stopPlayback());
+  setHandler('stop', () => stopPlayback());
+  setHandler('previoustrack', () => zapStation(-1));
+  setHandler('nexttrack', () => zapStation(1));
+}
+
+playButton.addEventListener('click', () => {
+  if (isPlaying || isConnecting) stopPlayback();
+  else if (currentStation) attachAndPlay(currentStation);
+  else if (visibleStations().length) attachAndPlay(visibleStations()[0]);
+});
+$('#radio-prev').addEventListener('click', () => zapStation(-1));
+$('#radio-next').addEventListener('click', () => zapStation(1));
+
+function applyVolume(volume) {
+  const percent = Math.round(volume * 100);
+  volumeRange.value = String(percent);
+  volumeValue.textContent = `${percent}%`;
+  audioEl.volume = volume;
+}
+volumeRange.addEventListener('input', () => {
+  const volume = Number(volumeRange.value) / 100;
+  applyVolume(volume);
+  persistPrefs({ volume });
+});
+
+// Abas de categoria
+const tabButtons = [...document.querySelectorAll('.radio-tab')];
+function applyFilter(filter) {
+  for (const tab of tabButtons) {
+    const active = tab.dataset.filter === filter;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-pressed', String(active));
+  }
+}
+for (const tab of tabButtons) {
+  tab.addEventListener('click', () => {
+    persistPrefs({ filter: tab.dataset.filter });
+    applyFilter(prefs.filter);
+    renderList();
+  });
+}
+
+// Timer de desligamento: a preferência fica salva; a contagem é da sessão.
+function markPreferredSleep() {
+  for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
+    button.classList.toggle('is-preferred', Number(button.dataset.sleepMinutes) === prefs.sleepMinutes && prefs.sleepMinutes > 0);
+  }
+}
+function cancelSleepCountdown() {
+  window.clearInterval(sleepInterval);
+  sleepInterval = null;
+  timerButton.classList.remove('is-active');
+  timerLabel.textContent = 'Timer';
+}
+function startSleepCountdown(minutes) {
+  cancelSleepCountdown();
+  let remaining = minutes * 60;
+  const update = () => {
+    const m = Math.floor(remaining / 60);
+    const s = String(remaining % 60).padStart(2, '0');
+    timerLabel.textContent = `${m}:${s}`;
+  };
+  timerButton.classList.add('is-active');
+  update();
+  sleepInterval = window.setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      cancelSleepCountdown();
+      stopPlayback();
+      showToast('Timer encerrado: o rádio foi desligado.');
+    } else {
+      update();
+    }
+  }, 1000);
+}
+timerButton.addEventListener('click', () => {
+  markPreferredSleep();
+  timerDialog.showModal();
+});
+for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
+  button.addEventListener('click', () => {
+    const minutes = Number(button.dataset.sleepMinutes);
+    persistPrefs({ sleepMinutes: minutes });
+    if (minutes > 0) startSleepCountdown(minutes);
+    else cancelSleepCountdown();
+    timerDialog.close();
+  });
+}
+
+// Diálogos: fechar pelo botão ou clicando fora (Escape é nativo do <dialog>).
+for (const dialog of [timerDialog, legalDialog]) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const inside = event.clientX >= rect.left && event.clientX <= rect.right
+      && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    if (!inside) dialog.close();
+  });
+  for (const closeButton of dialog.querySelectorAll('[data-close-dialog]')) {
+    closeButton.addEventListener('click', () => dialog.close());
+  }
+}
+$('#radio-legal-button').addEventListener('click', () => legalDialog.showModal());
+
+// Conta: sincroniza preferências quando logado; degrada para local se falhar.
+function applyPrefsToUi() {
+  applyVolume(prefs.volume);
+  applyFilter(prefs.filter);
+  markPreferredSleep();
+  if (!currentStation && prefs.lastStationId) {
+    const last = stations.find((s) => s.id === prefs.lastStationId);
+    if (last) {
+      selectStation(last);
+      setLiveState('idle', 'Pronto para ouvir');
+    }
+  }
+  renderList();
+}
+
+function setVisitorUi(message) {
+  signedInProfile = null;
+  syncStatusEl.textContent = message
+    || 'Você está como visitante: favoritos e preferências ficam neste aparelho.';
+  authLabel.textContent = 'Entrar com Google';
+  authButton.classList.remove('is-signed-in');
+}
+
+async function ensureAccount() {
+  if (account) return account;
+  account = await connectRadioAccount({
+    onSignedIn: ({ profile, prefs: merged }) => {
+      signedInProfile = profile;
+      prefs = sanitizeRadioPrefs(merged);
+      syncStatusEl.textContent = `Conectado como ${profile.displayName}: favoritos, recentes e preferências sincronizam com a sua conta.`;
+      authLabel.textContent = 'Sair';
+      authButton.classList.add('is-signed-in');
+      applyPrefsToUi();
+    },
+    onSignedOut: () => setVisitorUi(),
+    onError: () => {
+      setVisitorUi('Não foi possível sincronizar com a conta agora. Suas preferências seguem salvas neste aparelho.');
+    },
+  });
+  return account;
+}
+
+authButton.addEventListener('click', async () => {
+  authButton.disabled = true;
+  try {
+    const connected = await ensureAccount();
+    if (signedInProfile) await connected.signOut();
+    else await connected.signIn();
+  } catch (error) {
+    if (error?.code !== 'auth/popup-closed-by-user' && error?.code !== 'auth/cancelled-popup-request') {
+      showToast('Não foi possível entrar agora. Você pode continuar como visitante, com tudo salvo neste aparelho.', true);
+    }
+  } finally {
+    authButton.disabled = false;
+  }
+});
+
+// Catálogo completo via radio-browser, só instituições da lista branca.
+function slugifyStationId(name) {
+  const slug = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return slug ? `api-${slug}` : '';
+}
+
+function httpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchStations(query) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(
+      `https://de1.api.radio-browser.info/json/stations/search?countrycode=BR&${query}&is_https=true&hidebroken=true&limit=6`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function syncInstitutionalStations() {
+  const queries = [
+    'name=Radio%20Nacional',
+    'name=Radio%20MEC',
+    'name=Radio%20Justica',
+    'name=Radio%20USP',
+    'name=UFMG',
+    'name=UnB',
+    'name=UFSCar',
+    'name=Radio%20Cultura',
+    'name=Inconfidencia',
+  ];
+  const results = await Promise.all(queries.map(fetchStations));
+  const seenIds = new Set(stations.map((s) => s.id));
+  const seenUrls = new Set(stations.map((s) => s.url));
+  const seenNames = new Set(stations.map((s) => s.name.toLowerCase()));
+
+  for (const raw of results.flat()) {
+    if (!raw || typeof raw.name !== 'string') continue;
+    const streamUrl = httpsUrl(raw.url_resolved || '');
+    const name = raw.name.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!streamUrl || !name) continue;
+    const rule = INSTITUTIONAL_RULES.find((candidate) => candidate.match(raw));
+    if (!rule) continue;
+    const id = slugifyStationId(name);
+    if (!id || seenIds.has(id) || seenUrls.has(streamUrl) || seenNames.has(name.toLowerCase())) continue;
+    seenIds.add(id);
+    seenUrls.add(streamUrl);
+    seenNames.add(name.toLowerCase());
+    stations.push({
+      id,
+      name,
+      category: rule.category,
+      subtitle: rule.subtitle,
+      url: streamUrl,
+      officialUrl: httpsUrl(raw.homepage || '') || rule.fallbackUrl,
+      color: rule.color,
+      tileColor: rule.tileColor,
+    });
+  }
+  applyPrefsToUi();
+}
+
+// Início: preferências locais primeiro, catálogo e conta em seguida.
+applyPrefsToUi();
+syncInstitutionalStations();
+ensureAccount().catch(() => {
+  setVisitorUi('Você está como visitante: favoritos e preferências ficam neste aparelho.');
+});

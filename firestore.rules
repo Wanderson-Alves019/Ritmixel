@@ -163,6 +163,38 @@ service cloud.firestore {
       allow delete: if hasAuthIndex() && myRitmixelId() == viewerId;
     }
 
+    // Preferências privadas da página de rádio (favoritos, última emissora,
+    // recentes, volume, aba e timer). Só o dono lê/escreve, fora do perfil
+    // público, com whitelist fechada de campos e limites de tamanho.
+    match /users/{ownerId}/radio/{docId} {
+      allow get: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && docId == 'preferences';
+      allow list: if false;
+      allow create, update: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && docId == 'preferences'
+        && request.resource.data.keys().hasOnly([
+          'favorites', 'lastStationId', 'recent', 'volume', 'filter',
+          'sleepMinutes', 'updatedAt'
+        ])
+        && request.resource.data.favorites is list
+        && request.resource.data.favorites.size() <= 100
+        && request.resource.data.lastStationId is string
+        && request.resource.data.lastStationId.size() <= 120
+        && request.resource.data.recent is list
+        && request.resource.data.recent.size() <= 10
+        && request.resource.data.volume is number
+        && request.resource.data.volume >= 0
+        && request.resource.data.volume <= 1
+        && request.resource.data.filter in ['all', 'favorites', 'Legislativo', 'Publica', 'Universitaria']
+        && request.resource.data.sleepMinutes in [0, 15, 30, 60]
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if hasAuthIndex()
+        && myRitmixelId() == ownerId
+        && docId == 'preferences';
+    }
+
     match /friendRequests/{requestId} {
       allow get: if hasAuthIndex()
         && (myIdIsInRequestPath(requestId)

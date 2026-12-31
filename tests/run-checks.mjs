@@ -1,0 +1,136 @@
+// Verificações leves, sem dependências: node tests/run-checks.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { canAddQueueEntry, canAddDuplicateLink, sanitizeRestoredQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from '../js/queue-policy.js';
+import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-policy.js';
+import { parseYouTubeLink, isUnavailableErrorCode } from '../js/youtube-player.js';
+import { getComparisonValues } from '../js/retrospective-metrics.js';
+import { splitListeningInterval, buildAnnualListeningComparison } from '../js/listening-interval.js';
+import { sanitizeRadioPrefs, mergeRadioPrefs } from '../js/radio-data.js';
+
+let passed = 0;
+function check(name, fn) { fn(); passed += 1; console.log(`ok - ${name}`); }
+
+check('limite de visitante', () => {
+  assert.equal(canAddQueueEntry(false, VISITOR_QUEUE_LIMIT - 1), true);
+  assert.equal(canAddQueueEntry(false, VISITOR_QUEUE_LIMIT), false);
+  assert.equal(canAddQueueEntry(true, 999), true);
+});
+
+check('corte da fila ao virar visitante', () => {
+  const queue = ['a', 'b', 'c', 'd', 'e'].map((queueId) => ({ queueId }));
+  const ids = (entries) => entries.map((entry) => entry.queueId);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue)), ['a', 'b', 'c']);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue, 'c')), ['c', 'd', 'e']);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue, 'd')), ['c', 'd', 'e']);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue, 'e')), ['c', 'd', 'e']);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue, 'ausente')), ['a', 'b', 'c']);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue.slice(0, 3), 'b')), ['a', 'b', 'c']);
+  assert.deepEqual(trimQueueToVisitorLimit(queue, 'c', 0), []);
+  assert.deepEqual(ids(trimQueueToVisitorLimit(queue, 'c', Number.NaN)), ['c', 'd', 'e']);
+  assert.deepEqual(trimQueueToVisitorLimit('não é lista', 'c'), []);
+});
+
+check('sem confirmação para substituir a fila', () => {
+  const appSource = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(appSource.includes('Substituir sua fila atual'), false);
+  // Confirmações não relacionadas continuam existindo.
+  assert.equal(appSource.includes('Apagar a playlist'), true);
+});
+
+check('duplicidade de link', () => {
+  const queue = [{ queueId: 'a', kind: 'video', videoId: 'dQw4w9WgXcQ' }];
+  assert.equal(canAddDuplicateLink(queue, { kind: 'video', videoId: 'dQw4w9WgXcQ' }), false);
+  assert.equal(canAddDuplicateLink(queue, { kind: 'video', videoId: 'e-ORhEE9VVg' }), true);
+});
+
+check('sanitização da fila restaurada', () => {
+  const restored = sanitizeRestoredQueue([
+    { queueId: 'ok-1', kind: 'video', videoId: 'dQw4w9WgXcQ', title: 'Faixa', source: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+    { queueId: 'bad', kind: 'video', videoId: '!!' },
+    null,
+    'lixo',
+  ]);
+  assert.equal(restored.length, 1);
+  assert.equal(isPlayableQueueEntry(restored[0]), true);
+  assert.equal(sanitizeQueueEntries('não é lista').length, 0);
+});
+
+check('parse de links do YouTube', () => {
+  assert.deepEqual(parseYouTubeLink('https://youtu.be/dQw4w9WgXcQ'), { kind: 'video', videoId: 'dQw4w9WgXcQ', playlistId: '', startSeconds: 0 });
+  assert.equal(parseYouTubeLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90').startSeconds, 90);
+  assert.equal(parseYouTubeLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ').kind, 'video');
+  assert.equal(parseYouTubeLink('isto nao e um link'), null);
+  assert.equal(parseYouTubeLink('https://exemplo.com/watch?v=dQw4w9WgXcQ'), null);
+});
+
+check('códigos de erro indisponível', () => {
+  assert.equal(isUnavailableErrorCode(100), true);
+  assert.equal(isUnavailableErrorCode(101), true);
+  assert.equal(isUnavailableErrorCode(150), true);
+  assert.equal(isUnavailableErrorCode(2), false);
+});
+
+check('comparação anual da retrospectiva', () => {
+  const comparison = buildAnnualListeningComparison(2025, {
+    currentYear: 2026,
+    selectedStats: { videoPlays: 30, metricsCoverageStartDate: '2025-01-01' },
+    previousStats: { videoPlays: 25, metricsCoverageStartDate: '2024-01-01' },
+    listenSecondsByYear: { '2025': 120 * 60, '2024': 100 * 60 },
+  });
+  const values = getComparisonValues(comparison);
+  assert.equal(values.currentMinutes, 120);
+  assert.equal(values.currentPlays, 30);
+  assert.equal(values.minutesDelta, 20);
+  assert.equal(values.playsDelta, 5);
+});
+
+check('período da madrugada unificado (05h30 = madrugada)', () => {
+  const start = new Date(2026, 0, 15, 5, 30, 0).getTime();
+  const interval = splitListeningInterval(start, start + 60_000);
+  const yearPeriods = interval.byPeriodByYear['2026'];
+  assert.equal(yearPeriods.night, 60);
+  assert.equal(yearPeriods.morning || 0, 0);
+});
+
+check('preferências de rádio sanitizadas', () => {
+  const prefs = sanitizeRadioPrefs({
+    favorites: ['camara-oficial', 'camara-oficial', '!!', 42, 'api-radio-usp'],
+    lastStationId: 'senado-oficial',
+    recent: [
+      { stationId: 'camara-oficial', at: 100 },
+      { stationId: 'camara-oficial', at: 200 },
+      { stationId: '!!', at: 300 },
+      { stationId: 'api-radio-mec', at: 'ontem' },
+    ],
+    volume: 2,
+    filter: 'Publica',
+    sleepMinutes: 45,
+  });
+  assert.deepEqual(prefs.favorites, ['camara-oficial', 'api-radio-usp']);
+  assert.equal(prefs.lastStationId, 'senado-oficial');
+  assert.deepEqual(prefs.recent, [{ stationId: 'camara-oficial', at: 200 }]);
+  assert.equal(prefs.volume, 1);
+  assert.equal(prefs.filter, 'Publica');
+  assert.equal(prefs.sleepMinutes, 0);
+  assert.equal(sanitizeRadioPrefs(null).volume, 0.7);
+  assert.equal(sanitizeRadioPrefs('lixo').filter, 'all');
+});
+
+check('mescla de preferências de rádio ao logar', () => {
+  const merged = mergeRadioPrefs(
+    { favorites: ['camara-oficial'], lastStationId: 'camara-oficial', recent: [{ stationId: 'camara-oficial', at: 10 }], volume: 0.3, filter: 'all', sleepMinutes: 15 },
+    { favorites: ['senado-oficial'], lastStationId: '', recent: [{ stationId: 'senado-oficial', at: 20 }], volume: 0.9, filter: 'favorites', sleepMinutes: 30 },
+  );
+  // Favoritos são unidos; o restante vem da conta.
+  assert.deepEqual([...merged.favorites].sort(), ['camara-oficial', 'senado-oficial']);
+  assert.equal(merged.lastStationId, 'camara-oficial');
+  assert.deepEqual(merged.recent.map((item) => item.stationId), ['senado-oficial', 'camara-oficial']);
+  assert.equal(merged.volume, 0.9);
+  assert.equal(merged.filter, 'favorites');
+  assert.equal(merged.sleepMinutes, 30);
+  // Sem documento na conta, vale o que está no aparelho.
+  assert.equal(mergeRadioPrefs({ volume: 0.3 }, null).volume, 0.3);
+});
+
+console.log(`\n${passed} verificações passaram.`);
