@@ -23,7 +23,7 @@ let artistArts = [];
 let artistIndex = 0;
 
 function handleFrequencyArtError() {
-  const fallback = frequencyArt.dataset.fallbackSrc || './assets/padrao-poster.webp';
+  const fallback = frequencyArt.dataset.fallbackSrc || './assets/padrao.gif';
   if (!frequencyArt.src.endsWith(fallback.replace('./', '/'))) {
     frequencyArt.src = fallback;
     return;

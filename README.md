@@ -43,8 +43,8 @@ Ao tocar uma playlist do YouTube, o player IFrame fornece a posição e a quanti
 
 `index.html` é a página de início; ela adapta a saudação para visitantes e para usuários conectados. `player.html` contém o player, fila, perfil e notificações.
 
-`assets/music-art.json` centraliza `queueArtwork` (arte exibida quando a fila está vazia) e `defaultArtwork` (GIF padrão do visualizador), além dos visuais por artista. Para alterar esses caminhos, atualize o JSON.
+`assets/data/music-art.json` centraliza `queueArtwork` (arte exibida quando a fila está vazia) e `defaultArtwork` (GIF padrão do visualizador), além dos visuais por artista. Para alterar esses caminhos, atualize o JSON.
 
 ## Insígnias
 
-As definições de insígnias ficam em `assets/badges.json`; os PNGs correspondentes ficam em `assets/badges/`. Os perfis armazenam uma lista de IDs `badgeIds`, que a interface cruza com o catálogo. Perfis novos recebem `ouvinte`; para conceder `artista` ou `staff`, um administrador precisa alterar `badgeIds` no Firestore. O cliente não oferece edição dessas insígnias privilegiadas. As regras locais em `firestore.rules` precisam ser publicadas para que a criação de perfis passe a incluir o novo campo.
+As definições de insígnias ficam em `assets/data/badges.json`; os PNGs correspondentes ficam em `assets/badges/`. Os perfis armazenam uma lista de IDs `badgeIds`, que a interface cruza com o catálogo. Perfis novos recebem `ouvinte`; para conceder `artista` ou `staff`, um administrador precisa alterar `badgeIds` no Firestore. O cliente não oferece edição dessas insígnias privilegiadas. As regras locais em `firestore.rules` precisam ser publicadas para que a criação de perfis passe a incluir o novo campo.

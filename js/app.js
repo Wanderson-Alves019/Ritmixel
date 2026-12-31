@@ -2285,7 +2285,7 @@ function syncVolumeUi(value = Number(elements.volume.value)) {
 }
 
 function handleArtistImageError() {
-  const fallback = elements.artistImage.dataset.fallbackSrc || './assets/padrao-poster.webp';
+  const fallback = elements.artistImage.dataset.fallbackSrc || './assets/padrao.gif';
   if (!elements.artistImage.src.endsWith(fallback.replace('./', '/'))) {
     elements.artistImage.classList.add('is-artwork-fallback');
     elements.artistImage.src = fallback;
@@ -2300,7 +2300,7 @@ elements.artistImage?.addEventListener('error', handleArtistImageError);
 function setArtistVisual(searchableValues, detectedArtist = '', animate = false) {
   const artwork = resolveTrackArtwork(musicArtCatalog, searchableValues, detectedArtist);
   const applyArtwork = () => {
-    elements.artistImage.dataset.fallbackSrc = artwork.fallbackImage || './assets/padrao-poster.webp';
+    elements.artistImage.dataset.fallbackSrc = artwork.fallbackImage || './assets/padrao.gif';
     elements.artistImage.classList.remove('is-artwork-fallback', 'is-artwork-unavailable');
     if (elements.artistImage.getAttribute('src') !== artwork.image) elements.artistImage.src = artwork.image;
     elements.artistImage.alt = artwork.alt;

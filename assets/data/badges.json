@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "badges": [
+    {
+      "id": "ouvinte",
+      "name": "Ouvinte",
+      "description": "Faz parte da comunidade Ritmixel.",
+      "image": "./assets/badges/ouvinte.png",
+      "baseColor": "#8A63F5"
+    },
+    {
+      "id": "artista",
+      "name": "Artista",
+      "description": "Insígnia de artista Ritmixel.",
+      "image": "./assets/badges/artista.png",
+      "baseColor": "#43B96F"
+    },
+    {
+      "id": "staff",
+      "name": "Staff",
+      "description": "Equipe oficial do Ritmixel.",
+      "image": "./assets/badges/staff.png",
+      "baseColor": "#4169E1"
+    },
+    {
+      "id": "vip",
+      "name": "VIP",
+      "description": "Insígnia VIP do Ritmixel.",
+      "image": "./assets/badges/vip.png",
+      "baseColor": "#D4AF37"
+    }
+  ]
+}

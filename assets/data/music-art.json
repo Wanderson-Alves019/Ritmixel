@@ -1,0 +1,48 @@
+{
+  "logo": "./assets/ritmixel_logo.png",
+  "queueArtwork": "./assets/cade-a-musica.webp",
+  "defaultArtwork": "./assets/padrao.gif",
+  "defaultArtworkFallback": "./assets/padrao.gif",
+  "artists": [
+    {
+      "name": "BoyWithUke",
+      "aliases": ["boywithuke", "boy with uke"],
+      "image": "./assets/boywithuke.gif",
+      "alt": "GIF de BoyWithUke",
+      "label": "BOYWITHUKE · VISUALIZADOR",
+      "description": "Visual de BoyWithUke para a faixa em reprodução."
+    },
+    {
+      "name": "Ana Laura Lopes",
+      "aliases": ["analauralopes", "Ana Laura Lopes"],
+      "image": "./assets/analauralopes.gif",
+      "alt": "GIF de Ana Laura Lopes",
+      "label": "ANA LAURA LOPES · VISUALIZADOR",
+      "description": "Visual de Ana para a faixa em reprodução."
+    },
+      {
+      "name": "Olivia Rodrigo",
+      "aliases": ["olivia rodrigo", "Olivia Rodrigo"],
+      "image": "./assets/oliviarodrigo.gif",
+      "alt": "GIF de Olivia Rodrigo",
+      "label": "OLIVIA RODRIGO · VISUALIZADOR",
+      "description": "Visual de Olivia Rodrigo para a faixa em reprodução."
+        },
+        {
+      "name": "Marshmello",
+      "aliases": ["marshmello", "dj Marshmello", "Christopher Comstock"],
+      "image": "./assets/marshmello.gif",
+      "alt": "GIF de Marshmello",
+      "label": "MARSHMELLO · VISUALIZADOR",
+      "description": "Visual de Marshmello para a faixa em reprodução."
+        },
+      {
+      "name": "MC Jvila",
+      "aliases": ["mc jvila", "Jvila"],
+      "image": "./assets/mcjvila.gif",
+      "alt": "GIF de MC Jvila",
+      "label": "JVILA · VISUALIZADOR",
+      "description": "Visual de Mc Jvila para a faixa em reprodução."
+    }
+  ]
+}
