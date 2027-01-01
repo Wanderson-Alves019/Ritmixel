@@ -259,3 +259,28 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   medida; o site mostra os fps medidos dos quadros gerados, sem
   prometer o que não consegue enxergar. Progresso, cancelamento e
   bloqueio mútuo com PNG/GIF/animação/MP4 comum no padrão existente.
+
+## Trava de compatibilidade do botão 120 fps (01/01/2027)
+
+- Ao testar o botão novo, o celular do Wanderson **crashou** durante a
+  geração forçada em 120 fps em 2160×3840. Em vez de remover o botão,
+  ele passou a só aparecer em aparelho que suporte de verdade; quem
+  não suporta nem vê a opção, como nas demais opções VIP.
+- Detecção conservadora antes de mostrar, combinando sinais: tela
+  sustentando perto de **120 Hz** (medida por `requestAnimationFrame`,
+  mínimo 110 Hz), pelo menos **6 núcleos**, memória declarada de
+  **4 GB ou mais** quando o navegador informa (sem esse sinal, a
+  sondagem precisa de margem extra), codificador **H.264/MP4** e uma
+  sondagem curta (~0,6 s) de desenho e codificação reais em
+  **720×1280** sustentando a cadência de 120 fps. Na dúvida — aba
+  oculta, medida curta, erro na sondagem — o botão fica oculto:
+  falso negativo é melhor que crash.
+- A sondagem roda uma vez, com a retrospectiva aberta, e o resultado
+  fica guardado no aparelho (`localStorage`, com impressão digital de
+  aparelho/tela/codificador, válido por 30 dias); a taxa da tela é
+  medida de novo a cada sessão. Enquanto sonda, botão oculto;
+  liberou, aparece sem recarregar.
+- Mesmo liberado, a cadeia de queda e o aviso de fps real continuam.
+  Se a geração cair de degrau/resolução ou falhar, o botão some pelo
+  resto da sessão naquele aparelho. A `vip.html` anuncia o botão como
+  "em aparelhos compatíveis", sem prometer para todo VIP.

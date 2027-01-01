@@ -1,15 +1,16 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-4';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-4';
-import { summarizeRadioStats } from './features-policy.js?v=20270101-4';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-5';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-5';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-5';
 import {
   RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
   forcedRetrospectiveVideoFps, nextRetrospectiveVideoFps, pickRetrospectiveVideoFormat,
-  pickRetrospectiveVideoFps, retrospectiveVideo120Delivered,
+  pickRetrospectiveVideoFps, retrospective120DeviceSupport,
+  retrospectiveVideo120Delivered,
   retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec,
   retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs,
   retrospectiveVideoEstimatedBytes, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js?v=20270101-4';
-import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-4';
+} from './vip-policy.js?v=20270101-5';
+import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-5';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -320,6 +321,228 @@ const artworkAnimationFormat = (() => {
   } catch { return 'apng'; }
 })();
 
+
+// --- Trava de compatibilidade do botão VIP de 120 fps ---
+// Forçar 120 fps em 2160×3840 crashou o celular do Wanderson, então o
+// botão só aparece depois de o aparelho passar numa sondagem curta e
+// conservadora (critérios em retrospective120DeviceSupport). Enquanto
+// sonda, fica oculto; quem não suporta nem vê a opção. O resultado da
+// sondagem pesada fica guardado no aparelho (localStorage, com a
+// impressão digital do aparelho/tela/codificador) e só é refeito se
+// algo mudar ou depois de 30 dias; a taxa da tela é medida de novo a
+// cada sessão, porque a pessoa pode trocar 60/120 Hz nas configurações.
+// Se uma geração de 120 fps cair de degrau ou falhar, o botão some pelo
+// resto da sessão naquele aparelho.
+const VIDEO120_CACHE_KEY = 'ritmixel-retro-120-support-v1';
+const VIDEO120_SESSION_OFF_KEY = 'ritmixel-retro-120-session-off';
+let video120Support = 'unknown'; // unknown | probing | supported | unsupported | session-off
+let video120ProbePromise = null;
+
+function video120SessionOff() {
+  try { return sessionStorage.getItem(VIDEO120_SESSION_OFF_KEY) === '1'; } catch { return false; }
+}
+function markVideo120SessionOff() {
+  video120Support = 'session-off';
+  try { sessionStorage.setItem(VIDEO120_SESSION_OFF_KEY, '1'); } catch { /* sem storage, vale só nesta página */ }
+}
+function video120Fingerprint(refreshHz) {
+  const parts = [
+    navigator.userAgent || '', screen.width, screen.height,
+    window.devicePixelRatio || 1, navigator.hardwareConcurrency || '',
+    navigator.deviceMemory || '', videoFormat?.mimeType || '',
+    Math.round(refreshHz / 10) * 10,
+  ].join('|');
+  let hash = 0;
+  for (let i = 0; i < parts.length; i += 1) hash = ((hash << 5) - hash + parts.charCodeAt(i)) | 0;
+  return String(hash);
+}
+function readVideo120Cache(fingerprint) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(VIDEO120_CACHE_KEY) || 'null');
+    if (!cached || cached.fingerprint !== fingerprint) return null;
+    if (Date.now() - Number(cached.at || 0) > 30 * 24 * 60 * 60 * 1000) return null;
+    return cached.supported === true;
+  } catch { return null; }
+}
+function writeVideo120Cache(fingerprint, supported) {
+  try {
+    localStorage.setItem(VIDEO120_CACHE_KEY,
+      JSON.stringify({ fingerprint, supported, at: Date.now() }));
+  } catch { /* sem storage, sonda de novo na próxima sessão */ }
+}
+
+// Taxa de atualização real da tela pelo requestAnimationFrame. Aba
+// oculta ou medida curta demais devolve 0: dúvida, botão oculto e nova
+// tentativa quando a retrospectiva abrir de novo.
+function measureDisplayRefreshHz() {
+  return new Promise((resolve) => {
+    if (document.visibilityState !== 'visible') { resolve(0); return; }
+    const deltas = [];
+    let last = 0;
+    let frames = 0;
+    const startedAt = performance.now();
+    const guard = setTimeout(() => resolve(0), 1500);
+    const tick = (now) => {
+      if (document.visibilityState !== 'visible') { clearTimeout(guard); resolve(0); return; }
+      if (last) deltas.push(now - last);
+      last = now;
+      frames += 1;
+      if (frames >= 50 || now - startedAt >= 700) {
+        clearTimeout(guard);
+        const usable = deltas.slice(5).sort((a, b) => a - b);
+        if (usable.length < 20) { resolve(0); return; }
+        const median = usable[Math.floor(usable.length / 2)];
+        resolve(median > 0 ? 1000 / median : 0);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+// Sondagem curta e leve: desenha e codifica de verdade em 720×1280
+// (um nono dos pixels de 2160×3840) por ~0,6 s na cadência de 120 fps,
+// com relógio próprio. Não usa a resolução cheia para não esquentar nem
+// travar o aparelho só para decidir se o botão aparece.
+async function probeVideo120Encode() {
+  const width = 720;
+  const height = 1280;
+  const scale = width / 1080;
+  const frameCanvas = document.createElement('canvas');
+  frameCanvas.width = width;
+  frameCanvas.height = height;
+  const frameContext = frameCanvas.getContext('2d');
+  const fromCanvas = document.createElement('canvas');
+  fromCanvas.width = width;
+  fromCanvas.height = height;
+  const toCanvas = document.createElement('canvas');
+  toCanvas.width = width;
+  toCanvas.height = height;
+  if (!frameContext || typeof frameCanvas.captureStream !== 'function') {
+    return { probeOk: false, probeFps: 0 };
+  }
+  renderVideoStage(fromCanvas, 0, scale, .25);
+  renderVideoStage(toCanvas, Math.min(1, stageCount() - 1), scale, 0);
+  const stream = frameCanvas.captureStream(0);
+  const track = stream.getVideoTracks?.()[0];
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType: videoFormat.mimeType, videoBitsPerSecond: 6_000_000,
+    });
+  } catch {
+    track?.stop();
+    return { probeOk: false, probeFps: 0 };
+  }
+  const chunks = [];
+  let recorderError = false;
+  recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+  recorder.onerror = () => { recorderError = true; };
+  const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+  const probeMs = 600;
+  let submitted = 0;
+  const startedAt = performance.now();
+  try {
+    recorder.start(100);
+    await new Promise((resolve) => {
+      const tick = () => {
+        if (document.visibilityState !== 'visible' || recorderError) { resolve(); return; }
+        const elapsed = performance.now() - startedAt;
+        if (submitted % 2 === 0) {
+          renderVideoStage(fromCanvas, 0, scale, (elapsed % 2000) / 2000);
+          frameContext.setTransform(1, 0, 0, 1, 0, 0);
+          frameContext.globalAlpha = 1;
+          frameContext.drawImage(fromCanvas, 0, 0);
+        } else {
+          drawSoftTransition(frameContext, fromCanvas, toCanvas,
+            (elapsed % RETROSPECTIVE_VIDEO_TRANSITION_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS,
+            width, height, { smooth: true });
+        }
+        if (typeof track?.requestFrame === 'function') track.requestFrame();
+        submitted += 1;
+        if (elapsed >= probeMs) { resolve(); return; }
+        const nextAt = startedAt + submitted * (1000 / 120);
+        setTimeout(tick, Math.max(0, nextAt - performance.now()));
+      };
+      tick();
+    });
+  } catch {
+    recorderError = true;
+  } finally {
+    if (recorder.state !== 'inactive') recorder.stop();
+    await Promise.race([stopped, new Promise((r) => setTimeout(r, 1500))]);
+    track?.stop();
+  }
+  const elapsedMs = performance.now() - startedAt;
+  const blobBytes = chunks.reduce((total, chunk) => total + chunk.size, 0);
+  const probeFps = elapsedMs > 0 ? submitted / (elapsedMs / 1000) : 0;
+  return {
+    probeOk: !recorderError && submitted >= 60 && blobBytes > 10_000,
+    probeFps,
+  };
+}
+
+async function probeVideo120Support() {
+  if (video120ProbePromise) return video120ProbePromise;
+  if (video120Support === 'supported' || video120Support === 'unsupported'
+    || video120Support === 'session-off') return;
+  if (video120SessionOff()) { video120Support = 'session-off'; return; }
+  video120Support = 'probing';
+  video120ProbePromise = (async () => {
+    try {
+      const signals = {
+        vip: current?.vip === true,
+        refreshHz: 0,
+        deviceMemory: navigator.deviceMemory,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        h264Supported: videoFormat?.extension === 'mp4',
+        probeOk: false,
+        probeFps: 0,
+      };
+      // Sinais baratos primeiro: sem VIP, sem H.264, poucos núcleos ou
+      // pouca memória declarada, nem sonda — botão continua oculto.
+      const memory = Number(signals.deviceMemory);
+      if (!signals.vip || !signals.h264Supported
+        || !(Number(signals.hardwareConcurrency) >= 6)
+        || (Number.isFinite(memory) && memory > 0 && memory < 4)) {
+        video120Support = 'unsupported';
+        return;
+      }
+      signals.refreshHz = await measureDisplayRefreshHz();
+      if (!(signals.refreshHz >= 110)) {
+        // 0 é dúvida (aba oculta/medida curta): não guarda, tenta de
+        // novo quando a retrospectiva reabrir. Tela lenta de verdade
+        // fica guardada como não suportado.
+        video120Support = signals.refreshHz > 0 ? 'unsupported' : 'unknown';
+        if (signals.refreshHz > 0) {
+          writeVideo120Cache(video120Fingerprint(signals.refreshHz), false);
+        }
+        return;
+      }
+      const fingerprint = video120Fingerprint(signals.refreshHz);
+      const cached = readVideo120Cache(fingerprint);
+      if (cached !== null) {
+        video120Support = cached ? 'supported' : 'unsupported';
+        return;
+      }
+      const probe = await probeVideo120Encode();
+      signals.probeOk = probe.probeOk;
+      signals.probeFps = probe.probeFps;
+      const supported = retrospective120DeviceSupport(signals);
+      video120Support = supported ? 'supported' : 'unsupported';
+      writeVideo120Cache(fingerprint, supported);
+    } catch {
+      // Qualquer erro na sondagem é dúvida: botão oculto, sem crash.
+      video120Support = 'unsupported';
+    } finally {
+      video120ProbePromise = null;
+      syncDownloadButtons();
+    }
+  })();
+  return video120ProbePromise;
+}
+
 function syncDownloadButtons() {
   const ready = retrospectiveState === 'ready';
   const spec = exportSpec();
@@ -369,16 +592,20 @@ function syncDownloadButtons() {
   }
   if (video120Download) {
     const generatingThis = videoGenerating && videoGeneratingMode === '120';
-    // Opção VIP não aparece para quem não é VIP. A única exceção é o
-    // botão de cancelar enquanto a própria geração de 120 fps roda.
-    video120Download.hidden = !spec.vip && !generatingThis;
+    // Opção VIP só aparece para VIP em aparelho que passou na trava de
+    // compatibilidade (sondagem conservadora; na dúvida, oculto). A
+    // única exceção é o botão de cancelar enquanto a própria geração
+    // de 120 fps roda.
+    if (spec.vip && ready && retrospectiveModal && !retrospectiveModal.hidden
+      && video120Support === 'unknown') void probeVideo120Support();
+    video120Download.hidden = !(spec.vip && video120Support === 'supported') && !generatingThis;
     video120Download.disabled = (!ready && !generatingThis) || gifGenerating
       || Boolean(artworkGenerating) || (videoGenerating && !generatingThis);
     if (!generatingThis) {
       const label = videoFormat?.label || 'MP4';
       if (video120Label) video120Label.textContent = `Salvar ${label} em 120 fps VIP`;
       video120Download.title = videoFormat
-        ? `Forçar a tentativa em 120 fps · 2160 × 3840 · alta qualidade VIP. Se o aparelho não sustentar, os frames são ajustados e o resultado real é avisado.`
+        ? `Salvar em 120 fps · 2160 × 3840 · alta qualidade VIP, em aparelho compatível. Se a geração cair de degrau, o resultado real é avisado.`
         : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
     }
   }
@@ -1428,7 +1655,7 @@ async function recordRetrospectiveVideo(spec, format, onProgress, { force120 = f
 async function downloadRetrospectiveVideo({ force120 = false } = {}) {
   const activeButton = force120 ? video120Download : videoDownload;
   if (!canvas || !activeButton || retrospectiveState !== 'ready' || videoGenerating || gifGenerating || artworkGenerating) return;
-  if (force120 && current?.vip !== true) return;
+  if (force120 && (current?.vip !== true || video120Support !== 'supported')) return;
   if (!videoFormat) {
     if (gifStatus) gifStatus.textContent = 'Este navegador não consegue gerar vídeo da retrospectiva. O PNG e o GIF continuam disponíveis.';
     return;
@@ -1527,6 +1754,7 @@ async function downloadRetrospectiveVideo({ force120 = false } = {}) {
       const fallbackNote = fellBackResolution
         ? ' Saiu em 1080 × 1920 porque este aparelho não aguentou a alta qualidade.'
         : '';
+      if (force120 && (fpsReduced || fellBackResolution)) markVideo120SessionOff();
       const fpsNote = delivered120
         ? ' O botão VIP de 120 fps foi entregue na cadência medida acima.'
         : force120
@@ -1537,6 +1765,7 @@ async function downloadRetrospectiveVideo({ force120 = false } = {}) {
       gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · ${measuredFps} fps · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}${fpsNote}`;
     }
   } catch (error) {
+    if (force120 && error?.message !== 'video-cancelled') markVideo120SessionOff();
     if (error?.message === 'video-cancelled') {
       if (gifStatus) gifStatus.textContent = 'Geração do vídeo cancelada.';
     } else {

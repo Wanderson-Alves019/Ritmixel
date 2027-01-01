@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, forcedRetrospectiveVideoFps, retrospectiveVideo120Delivered, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_FPS_TIERS, RETROSPECTIVE_VIDEO_TRANSITION_MS, nextRetrospectiveVideoFps, pickRetrospectiveVideoFps, retrospectiveVideoEstimatedBytes, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, forcedRetrospectiveVideoFps, retrospective120DeviceSupport, retrospectiveVideo120Delivered, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_FPS_TIERS, RETROSPECTIVE_VIDEO_TRANSITION_MS, nextRetrospectiveVideoFps, pickRetrospectiveVideoFps, retrospectiveVideoEstimatedBytes, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
@@ -1086,7 +1086,7 @@ check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   const vip = readFileSync(new URL('../vip.html', import.meta.url), 'utf8');
   assert.equal(vip.includes('MP4 em alta qualidade'), true);
   assert.equal(vip.includes('o MP4 comum é para todo mundo'), true);
-  assert.equal(vip.includes('botão VIP para salvar em 120 fps'), true);
+  assert.equal(vip.includes('botão VIP para salvar em 120 fps em 2160 × 3840 em aparelhos compatíveis'), true);
   const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
   assert.equal(retro.includes('captureStream'), true);
   assert.equal(retro.includes('requestFrame'), true);
@@ -1101,8 +1101,37 @@ check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   assert.equal(retro.includes('Relógio próprio para o botão VIP'), true);
   assert.equal(retro.includes('retrospectiveVideo120Delivered(spec, measuredFps)'), true);
   assert.equal(retro.includes('não sustentou 120 fps'), true);
-  assert.equal(retro.includes('video120Download.hidden = !spec.vip'), true);
+  assert.equal(retro.includes("video120Download.hidden = !(spec.vip && video120Support === 'supported')"), true);
   assert.equal(retro.includes("downloadRetrospectiveVideo({ force120: true })"), true);
+  // Trava de compatibilidade: o botão forçado crashou o celular do
+  // Wanderson, então só aparece em aparelho que passa em todos os
+  // sinais. Na dúvida, esconde; VIP continua obrigatório.
+  const strong = {
+    vip: true, refreshHz: 120, deviceMemory: 8, hardwareConcurrency: 8,
+    h264Supported: true, probeOk: true, probeFps: 118,
+  };
+  assert.equal(retrospective120DeviceSupport(strong), true);
+  assert.equal(retrospective120DeviceSupport({ ...strong, vip: false }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, refreshHz: 60 }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, refreshHz: 90 }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, refreshHz: 0 }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, deviceMemory: 2 }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, hardwareConcurrency: 4 }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, h264Supported: false }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, probeOk: false }), false);
+  assert.equal(retrospective120DeviceSupport({ ...strong, probeFps: 90 }), false);
+  assert.equal(retrospective120DeviceSupport({}), false);
+  // Sem sinal de memória, só com margem extra na sondagem.
+  assert.equal(retrospective120DeviceSupport({ ...strong, deviceMemory: undefined }), true);
+  assert.equal(retrospective120DeviceSupport(
+    { ...strong, deviceMemory: undefined, probeFps: 108 }), false);
+  // Sondagem guardada no aparelho, queda desabilita na sessão e o
+  // clique também exige suporte confirmado.
+  assert.equal(retro.includes('ritmixel-retro-120-support-v1'), true);
+  assert.equal(retro.includes('markVideo120SessionOff'), true);
+  assert.equal(retro.includes("video120Support !== 'supported'"), true);
+  assert.equal(retro.includes('probeVideo120Encode'), true);
+  assert.equal(retro.includes('measureDisplayRefreshHz'), true);
 });
 
 check('Letra acompanha sem puxar a tela da página', () => {

@@ -446,6 +446,40 @@ export function retrospectiveVideo120Delivered(spec, measuredFps) {
     && Number(measuredFps) >= 110;
 }
 
+// Trava de compatibilidade do botão: forçar 120 fps em 2160×3840
+// crashou o celular do Wanderson, então o botão só aparece em aparelho
+// que passa em TODOS os sinais, medidos antes de mostrar. Na dúvida,
+// não mostra: falso negativo é melhor que crash. Limiares conservadores:
+// tela sustentando perto de 120 Hz, pelo menos 6 núcleos, memória
+// declarada de 4 GB ou mais quando o navegador informa (sem essa
+// informação, a sondagem precisa de margem extra), codificador H.264
+// (MP4) e sondagem curta de desenho/codificação em resolução reduzida
+// sustentando a cadência. VIP continua obrigatório.
+export const RETROSPECTIVE_120_SUPPORT = {
+  minRefreshHz: 110,
+  minDeviceMemoryGb: 4,
+  minHardwareConcurrency: 6,
+  minProbeFps: 105,
+  minProbeFpsWithoutMemorySignal: 112,
+};
+export function retrospective120DeviceSupport(signals = {}) {
+  const limits = RETROSPECTIVE_120_SUPPORT;
+  if (signals.vip !== true) return false;
+  if (!(Number(signals.refreshHz) >= limits.minRefreshHz)) return false;
+  if (!(Number(signals.hardwareConcurrency) >= limits.minHardwareConcurrency)) return false;
+  if (signals.h264Supported !== true) return false;
+  if (signals.probeOk !== true) return false;
+  const memory = Number(signals.deviceMemory);
+  const probeFps = Number(signals.probeFps);
+  if (Number.isFinite(memory) && memory > 0) {
+    if (memory < limits.minDeviceMemoryGb) return false;
+    return probeFps >= limits.minProbeFps;
+  }
+  // Sem sinal de memória (Safari/Firefox), só libera com margem extra
+  // na sondagem; qualquer outro sinal faltando já caiu acima.
+  return probeFps >= limits.minProbeFpsWithoutMemorySignal;
+}
+
 function sanitizeRetrospectiveVideoFps(fps, smoothSupported) {
   if (fps === undefined && smoothSupported !== undefined) {
     return smoothSupported ? RETROSPECTIVE_VIDEO_FPS : RETROSPECTIVE_VIDEO_FALLBACK_FPS;

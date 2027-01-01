@@ -17,7 +17,7 @@
 // Importar este módulo não acessa window/document (seguro em Node);
 // createYouTubePlayer exige navegador e rejeita fora dele.
 
-import { isPlayableQueueEntry, isValidPlaylistId, isValidVideoId } from './playback-policy.js?v=20270101-4';
+import { isPlayableQueueEntry, isValidPlaylistId, isValidVideoId } from './playback-policy.js?v=20270101-5';
 
 // O script oficial é pequeno; em 4G instável, 8s por tentativa com esperas
 // de 1s/3s limita a rodada automática a ~28s no pior caso (timeout nas três),
