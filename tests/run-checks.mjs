@@ -1,6 +1,6 @@
 // Verificações leves, sem dependências: node tests/run-checks.mjs
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { canAddQueueEntry, canAddDuplicateLink, sanitizeRestoredQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from '../js/queue-policy.js';
 import { isPlayableQueueEntry, sanitizeQueueEntries } from '../js/playback-policy.js';
 import { parseYouTubeLink, isUnavailableErrorCode, YOUTUBE_API_RETRY_POLICY, youtubeApiRetryDelayMs } from '../js/youtube-player.js';
@@ -1214,5 +1214,37 @@ check('VIP: opções não aparecem para quem não é VIP', () => {
   }
 });
 
+
+check('versão de cache consistente em entradas, imports e JSONs locais', () => {
+  // Navegador não pode misturar módulo novo com antigo em cache (erro
+  // "does not provide an export named ..."): toda entrada HTML, import
+  // relativo e JSON local carrega o mesmo marcador ?v=AAAAMMDD-N.
+  // Para subir a versão: node tools/bump-version.mjs AAAAMMDD-N
+  const root = new URL('../', import.meta.url);
+  const files = [
+    ...readdirSync(root).filter((name) => name.endsWith('.html')),
+    ...readdirSync(new URL('js/', root)).filter((name) => name.endsWith('.js')).map((name) => `js/${name}`),
+  ];
+  const patterns = [
+    /(?:src|href)="\.\/(?:js|css)\/[^"?]+\.(?:js|css)(\?v=[^"]*)?"/g,
+    /(?:from\s+|import\s*\(\s*)['"]\.\.?\/[^'"]+?\.js(\?v=[^'"]*)?['"]/g,
+    /new URL\(['"]\.\.?\/[^'"]+?\.(?:js|json)(\?v=[^'"]*)?['"]/g,
+  ];
+  const versions = new Set();
+  let references = 0;
+  for (const file of files) {
+    const source = readFileSync(new URL(file, root), 'utf8');
+    for (const pattern of patterns) {
+      for (const match of source.matchAll(pattern)) {
+        references += 1;
+        assert.ok(match[1], `${file}: referência local sem ?v= (${match[0]})`);
+        versions.add(match[1].slice(3));
+      }
+    }
+  }
+  assert.ok(references >= 80, `referências versionadas: ${references}`);
+  assert.equal(versions.size, 1, `versões misturadas: ${[...versions].join(', ')}`);
+  assert.match([...versions][0], /^\d{8}-\d+$/);
+});
 
 console.log(`\n${passed} verificações passaram.`);

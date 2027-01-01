@@ -11,7 +11,7 @@ export function sanitizeBaseColor(value) {
 
 export async function loadBadgeCatalog() {
   try {
-    const response = await fetch(new URL('../assets/data/badges.json', import.meta.url), { cache: 'no-cache' });
+    const response = await fetch(new URL('../assets/data/badges.json?v=20270101-1', import.meta.url), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Catálogo de insígnias indisponível (${response.status})`);
     const data = await response.json();
     const badges = Array.isArray(data.badges) ? data.badges : [];

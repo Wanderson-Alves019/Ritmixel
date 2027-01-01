@@ -1,11 +1,11 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js';
-import { summarizeRadioStats } from './features-policy.js';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-1';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-1';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-1';
 import {
   RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
   pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages,
   retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js';
+} from './vip-policy.js?v=20270101-1';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');

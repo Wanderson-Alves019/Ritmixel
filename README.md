@@ -48,3 +48,14 @@ Ao tocar uma playlist do YouTube, o player IFrame fornece a posição e a quanti
 ## Insígnias
 
 As definições de insígnias ficam em `assets/data/badges.json`; os PNGs correspondentes ficam em `assets/badges/`. Os perfis armazenam uma lista de IDs `badgeIds`, que a interface cruza com o catálogo. Perfis novos recebem `ouvinte`; para conceder `artista` ou `staff`, um administrador precisa alterar `badgeIds` no Firestore. O cliente não oferece edição dessas insígnias privilegiadas. As regras locais em `firestore.rules` precisam ser publicadas para que a criação de perfis passe a incluir o novo campo.
+
+## Versão de cache dos módulos
+
+Scripts, CSS, imports entre módulos e JSONs locais carregam o mesmo marcador `?v=AAAAMMDD-N` na URL, para o navegador nunca misturar arquivo novo com antigo em cache. A cada publicação que mexer em JS/CSS/JSON local, suba a versão antes de publicar:
+
+```bash
+node tools/bump-version.mjs 20270102-1
+node tests/run-checks.mjs
+```
+
+Detalhes em `ALTERACOES-CACHE.md`.

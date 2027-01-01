@@ -1,6 +1,6 @@
-import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js';
-import { syncThemeFromProfile } from './theme.js';
-import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js';
+import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js?v=20270101-1';
+import { syncThemeFromProfile } from './theme.js?v=20270101-1';
+import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js?v=20270101-1';
 
 const $ = (selector) => document.querySelector(selector);
 const eyebrow = $('#home-eyebrow');
