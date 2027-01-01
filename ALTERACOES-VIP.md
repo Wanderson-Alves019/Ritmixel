@@ -232,3 +232,30 @@ removendo (avatar volta ao padrão e bloqueios retornam).
 - GIF, PNG e animação da abertura/encerramento ficam como estavam;
   conteúdo, dados e páginas extras iguais. VIP sem fôlego para
   2160×3840 continua caindo para 1080×1920 avisando.
+
+## Botão VIP para salvar MP4 em 120 fps (01/01/2027)
+
+- Novo botão **Salvar MP4 em 120 fps VIP** na retrospectiva, visível só
+  para quem tem a badge (quem não é VIP não vê a opção, como nas demais
+  opções VIP). O botão MP4 comum continua para todo mundo, com a
+  sondagem de cadência escolhendo 120/90/60/30 fps conforme o aparelho.
+- Ao tocar, o botão VIP força a primeira tentativa em **120 fps em
+  2160×3840** no bitrate do degrau 120 (24 Mbps), sem a sondagem nem o
+  palpite de memória rebaixarem antes. Os quadros são desenhados e
+  enviados por relógio próprio (`setTimeout` alinhado aos prazos de
+  120 fps + `requestFrame` quando o navegador oferece), então a
+  tentativa não depende só do refresh da tela: tela de 60 Hz também
+  tenta de verdade, se o desenho e o codificador acompanharem.
+- Entrega honesta: se a cadência medida desabar durante a gravação, se
+  a aba ficar oculta ou se o vídeo terminar abaixo da cadência de
+  120 fps, a tentativa é descartada e a geração cai degrau a degrau
+  (**120 → 90/60/30 fps**, depois resolução 1080×1920), avisando na
+  interface qual fps/resolução realmente saíram, com tamanho final.
+  O nome do arquivo só ganha `-120fps` quando o degrau de 120 foi
+  realmente entregue; na queda, nome padrão e aviso explícito.
+- Limite técnico: quem manda no arquivo é o codificador do navegador
+  (MediaRecorder). Se ele descartar quadros internamente sem avisar, o
+  fps do arquivo pode ficar um pouco abaixo da cadência desenhada e
+  medida; o site mostra os fps medidos dos quadros gerados, sem
+  prometer o que não consegue enxergar. Progresso, cancelamento e
+  bloqueio mútuo com PNG/GIF/animação/MP4 comum no padrão existente.

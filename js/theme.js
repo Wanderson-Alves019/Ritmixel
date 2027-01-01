@@ -2,7 +2,7 @@
 // local que o js/theme-boot.js lê antes da primeira pintura. A escolha
 // oficial mora no perfil (themeColor); o cache é só apoio deste aparelho,
 // amarrado ao UID para não vazar o tema para outra conta ou visitante.
-import { DEFAULT_THEME_COLOR, effectiveThemeColor, isVip, sanitizeThemeColor } from './vip-policy.js?v=20270101-3';
+import { DEFAULT_THEME_COLOR, effectiveThemeColor, isVip, sanitizeThemeColor } from './vip-policy.js?v=20270101-4';
 
 export const THEME_CACHE_KEY = 'ritmixel_theme_cache';
 

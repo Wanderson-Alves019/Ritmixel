@@ -41,6 +41,7 @@ export function vipOptionsVisibility(profile) {
     djStats: vip,
     radioVipTimers: vip,
     retrospectiveExtras: vip,
+    retrospective120Fps: vip,
   };
 }
 
@@ -432,6 +433,19 @@ export function nextRetrospectiveVideoFps(fps) {
   return RETROSPECTIVE_VIDEO_FPS_TIERS[index + 1] ?? null;
 }
 
+// Botão VIP de 120 fps: só quem tem a badge pode pedir o degrau máximo
+// sem a sondagem rebaixar antes da tentativa. A entrega continua honesta:
+// se a cadência medida não sustentar o degrau, a geração cai para o
+// próximo e avisa, em vez de entregar arquivo picotado com nome de 120.
+export const RETROSPECTIVE_VIDEO_VIP_120_FPS = 120;
+export function forcedRetrospectiveVideoFps(vip = false, force120 = false) {
+  return vip === true && force120 === true ? RETROSPECTIVE_VIDEO_VIP_120_FPS : null;
+}
+export function retrospectiveVideo120Delivered(spec, measuredFps) {
+  return Number(spec?.fps) === RETROSPECTIVE_VIDEO_VIP_120_FPS
+    && Number(measuredFps) >= 110;
+}
+
 function sanitizeRetrospectiveVideoFps(fps, smoothSupported) {
   if (fps === undefined && smoothSupported !== undefined) {
     return smoothSupported ? RETROSPECTIVE_VIDEO_FPS : RETROSPECTIVE_VIDEO_FALLBACK_FPS;
@@ -507,8 +521,11 @@ export function pickRetrospectiveVideoFormat(isTypeSupported) {
   return null;
 }
 
-export function retrospectiveVideoFileName(year, extension, vip = false) {
+export function retrospectiveVideoFileName(year, extension, vip = false, deliveredFps = 0) {
   const safeYear = Number.isInteger(Number(year)) ? Number(year) : new Date().getFullYear();
   const safeExtension = extension === 'webm' ? 'webm' : 'mp4';
-  return `ritmixel-retrospectiva-${safeYear}${vip ? '-alta-qualidade' : ''}.${safeExtension}`;
+  // O nome só anuncia 120 fps quando esse degrau foi realmente entregue
+  // (cadência medida compatível); na queda para 90/60/30, nome padrão.
+  const fpsSuffix = Number(deliveredFps) >= 110 ? '-120fps' : '';
+  return `ritmixel-retrospectiva-${safeYear}${vip ? '-alta-qualidade' : ''}${fpsSuffix}.${safeExtension}`;
 }

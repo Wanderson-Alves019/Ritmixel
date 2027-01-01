@@ -1,14 +1,15 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-3';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-3';
-import { summarizeRadioStats } from './features-policy.js?v=20270101-3';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-4';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-4';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-4';
 import {
   RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
-  nextRetrospectiveVideoFps, pickRetrospectiveVideoFormat, pickRetrospectiveVideoFps,
+  forcedRetrospectiveVideoFps, nextRetrospectiveVideoFps, pickRetrospectiveVideoFormat,
+  pickRetrospectiveVideoFps, retrospectiveVideo120Delivered,
   retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec,
   retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs,
   retrospectiveVideoEstimatedBytes, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js?v=20270101-3';
-import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-3';
+} from './vip-policy.js?v=20270101-4';
+import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-4';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -17,6 +18,8 @@ const coverAnimationDownload = document.querySelector('#retrospective-cover-anim
 const outroAnimationDownload = document.querySelector('#retrospective-outro-animation-download');
 const gifDownload = document.querySelector('#retrospective-gif-download');
 const videoDownload = document.querySelector('#retrospective-video-download');
+const video120Download = document.querySelector('#retrospective-video-120-download');
+const video120Label = document.querySelector('#retrospective-video-120-label');
 const gifStatus = document.querySelector('#retrospective-gif-status');
 const yearSelect = document.querySelector('#retrospective-year');
 const canvasAlternative = document.querySelector('#retrospective-canvas-alternative');
@@ -88,6 +91,7 @@ let previewPaused = false;
 let gifGenerating = false;
 let gifCancelRequested = false;
 let videoGenerating = false;
+let videoGeneratingMode = '';
 let videoCancelRequested = false;
 let artworkGenerating = '';
 let artworkCancelRequested = false;
@@ -349,8 +353,10 @@ function syncDownloadButtons() {
     }
   }
   if (videoDownload) {
-    videoDownload.disabled = (!ready && !videoGenerating) || gifGenerating || Boolean(artworkGenerating);
-    if (!videoGenerating) {
+    const generatingThis = videoGenerating && videoGeneratingMode === 'standard';
+    videoDownload.disabled = (!ready && !generatingThis) || gifGenerating
+      || Boolean(artworkGenerating) || (videoGenerating && !generatingThis);
+    if (!generatingThis) {
       const label = videoFormat?.label || 'MP4';
       const videoSpec = retrospectiveVideoSpec(spec.vip, { highResSupported: deviceCanRenderHighResVideo() });
       videoDownload.textContent = spec.vip
@@ -358,6 +364,21 @@ function syncDownloadButtons() {
         : `Baixar ${label}`;
       videoDownload.title = videoFormat
         ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height} · até ${videoSpec.fps} fps conforme o aparelho${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
+        : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
+    }
+  }
+  if (video120Download) {
+    const generatingThis = videoGenerating && videoGeneratingMode === '120';
+    // Opção VIP não aparece para quem não é VIP. A única exceção é o
+    // botão de cancelar enquanto a própria geração de 120 fps roda.
+    video120Download.hidden = !spec.vip && !generatingThis;
+    video120Download.disabled = (!ready && !generatingThis) || gifGenerating
+      || Boolean(artworkGenerating) || (videoGenerating && !generatingThis);
+    if (!generatingThis) {
+      const label = videoFormat?.label || 'MP4';
+      if (video120Label) video120Label.textContent = `Salvar ${label} em 120 fps VIP`;
+      video120Download.title = videoFormat
+        ? `Forçar a tentativa em 120 fps · 2160 × 3840 · alta qualidade VIP. Se o aparelho não sustentar, os frames são ajustados e o resultado real é avisado.`
         : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
     }
   }
@@ -1260,7 +1281,7 @@ async function measureVideoFrameRate(spec) {
   });
 }
 
-async function recordRetrospectiveVideo(spec, format, onProgress) {
+async function recordRetrospectiveVideo(spec, format, onProgress, { force120 = false } = {}) {
   const stages = stageCount();
   const totalMs = retrospectiveVideoDurationMs(stages);
   const frameCanvas = document.createElement('canvas');
@@ -1318,9 +1339,25 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
   const startedAt = performance.now();
   try {
     await new Promise((resolve, reject) => {
+      let timerId = 0;
+      const schedule = () => {
+        if (!force120) { requestAnimationFrame(tick); return; }
+        // Relógio próprio para o botão VIP: desenha/envia quadros na
+        // cadência pedida mesmo em tela de 60 Hz, sem depender só do
+        // refresh. Se o desenho atrasar, o próximo prazo já nasce vencido
+        // e a cadência medida denuncia — nada de rajada de duplicados.
+        const nextFrameAt = startedAt + submittedFrames * (1000 / spec.fps);
+        timerId = setTimeout(() => tick(performance.now()),
+          Math.max(0, nextFrameAt - performance.now()));
+      };
       const tick = (now) => {
-        if (videoCancelRequested) { reject(new Error('video-cancelled')); return; }
-        if (document.visibilityState !== 'visible') stayedVisible = false;
+        if (videoCancelRequested) { clearTimeout(timerId); reject(new Error('video-cancelled')); return; }
+        if (document.visibilityState !== 'visible') {
+          stayedVisible = false;
+          // Aba oculta estrangula timers e desenho: a tentativa forçada
+          // de 120 fps cai para o degrau abaixo em vez de fingir entrega.
+          if (force120 && spec.fps === 120) { reject(new Error('video-too-slow')); return; }
+        }
         const elapsed = Math.min(now - startedAt, totalMs);
         // Limita o envio ao degrau escolhido: tela de 120 Hz com degrau
         // de 60 não desenha o dobro à toa nem estoura o codificador.
@@ -1361,17 +1398,18 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
           // Se mesmo com a sondagem a cadência real desabar (calor,
           // codificador saturado), aborta cedo e quem chamou tenta o
           // degrau abaixo, em vez de entregar vídeo picotado.
+          const minimumCadence = force120 && spec.fps === 120 ? .85 : .7;
           if (stayedVisible && spec.fps > 30 && elapsed >= 2000
-            && submittedFrames / (elapsed / 1000) < spec.fps * .7) {
+            && submittedFrames / (elapsed / 1000) < spec.fps * minimumCadence) {
             reject(new Error('video-too-slow'));
             return;
           }
           onProgress(elapsed / totalMs, stage);
         }
         if (elapsed >= totalMs) { resolve(); return; }
-        requestAnimationFrame(tick);
+        schedule();
       };
-      requestAnimationFrame(tick);
+      schedule();
     });
   } finally {
     if (recorder.state !== 'inactive') recorder.stop();
@@ -1387,44 +1425,55 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
   return { blob, measuredFps };
 }
 
-async function downloadRetrospectiveVideo() {
-  if (!canvas || !videoDownload || retrospectiveState !== 'ready' || videoGenerating || gifGenerating || artworkGenerating) return;
+async function downloadRetrospectiveVideo({ force120 = false } = {}) {
+  const activeButton = force120 ? video120Download : videoDownload;
+  if (!canvas || !activeButton || retrospectiveState !== 'ready' || videoGenerating || gifGenerating || artworkGenerating) return;
+  if (force120 && current?.vip !== true) return;
   if (!videoFormat) {
     if (gifStatus) gifStatus.textContent = 'Este navegador não consegue gerar vídeo da retrospectiva. O PNG e o GIF continuam disponíveis.';
     return;
   }
   videoGenerating = true;
+  videoGeneratingMode = force120 ? '120' : 'standard';
   videoCancelRequested = false;
   const vip = current?.vip === true;
   const year = current.year;
   const pages = pageCount();
   const stages = stageCount();
-  let highResSupported = vip && deviceCanRenderHighResVideo();
-  let spec = retrospectiveVideoSpec(vip, { highResSupported });
+  const forcedFps = forcedRetrospectiveVideoFps(vip, force120);
+  // Botão VIP tenta 2160×3840 a 120 fps de verdade, sem a sondagem nem o
+  // palpite de memória rebaixarem antes da primeira tentativa.
+  let highResSupported = force120 ? true : vip && deviceCanRenderHighResVideo();
+  let spec = retrospectiveVideoSpec(vip, { highResSupported, fps: forcedFps ?? undefined });
   let fellBackResolution = vip && !spec.highQuality;
   let measuredFps = spec.fps;
   let fpsReduced = false;
-  const originalLabel = videoDownload.textContent;
-  videoDownload.disabled = false;
+  activeButton.disabled = false;
   syncDownloadButtons();
   const setProgress = (ratio, stage) => {
     const percent = Math.min(100, Math.floor(ratio * 100));
-    videoDownload.textContent = `Cancelar vídeo · ${percent}%`;
+    const cancelLabel = `Cancelar vídeo · ${percent}%`;
+    if (force120 && video120Label) video120Label.textContent = cancelLabel;
+    else activeButton.textContent = cancelLabel;
     if (gifStatus) {
       const where = stage === 0 ? 'capa de abertura'
         : stage === outroStage() ? 'encerramento animado'
           : `página ${stage} de ${pages}`;
       const estimatedMb = (retrospectiveVideoEstimatedBytes(spec, stages) / (1024 * 1024)).toFixed(1);
-      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${spec.fps} fps · ${where} · ${percent}% · tamanho estimado ~${estimatedMb} MB`;
+      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''}${force120 ? ' VIP' : ''} sem áudio · ${force120 && spec.fps === 120 ? 'tentando ' : ''}${spec.fps} fps · ${where} · ${percent}% · tamanho estimado ~${estimatedMb} MB`;
     }
   };
   try {
     await logoReady;
     if (videoCancelRequested) throw new Error('video-cancelled');
     renderAllPages();
-    if (gifStatus) gifStatus.textContent = 'Medindo o aparelho para escolher os frames do vídeo…';
-    const cadence = await measureVideoFrameRate(spec);
-    spec = retrospectiveVideoSpec(vip, { highResSupported, fps: pickRetrospectiveVideoFps(cadence) });
+    if (force120) {
+      if (gifStatus) gifStatus.textContent = 'Tentando salvar em 120 fps em 2160 × 3840…';
+    } else {
+      if (gifStatus) gifStatus.textContent = 'Medindo o aparelho para escolher os frames do vídeo…';
+      const cadence = await measureVideoFrameRate(spec);
+      spec = retrospectiveVideoSpec(vip, { highResSupported, fps: pickRetrospectiveVideoFps(cadence) });
+    }
     setProgress(0, 0);
     let blob;
     // Cadeia de queda: menos fps primeiro, depois resolução VIP. Cada
@@ -1432,14 +1481,22 @@ async function downloadRetrospectiveVideo() {
     // lento ou picotado por causa da troca de degrau.
     for (let attempt = 0; attempt < 8 && !blob; attempt += 1) {
       try {
-        ({ blob, measuredFps } = await recordRetrospectiveVideo(spec, videoFormat, setProgress));
+        ({ blob, measuredFps } = await recordRetrospectiveVideo(spec, videoFormat, setProgress, { force120 }));
+        if (force120 && spec.fps === 120 && !retrospectiveVideo120Delivered(spec, measuredFps)) {
+          // Terminou, mas a cadência real não foi 120: descarta e cai
+          // para 90 fps em vez de entregar picotado com nome de 120.
+          blob = null;
+          throw new Error('video-too-slow');
+        }
       } catch (error) {
         if (error?.message === 'video-cancelled') throw error;
         const lowerFps = nextRetrospectiveVideoFps(spec.fps);
         if (lowerFps) {
           spec = retrospectiveVideoSpec(vip, { highResSupported, fps: lowerFps });
           fpsReduced = true;
-          if (gifStatus) gifStatus.textContent = `Este aparelho não sustentou os frames pedidos; gerando a ${spec.fps} fps…`;
+          if (gifStatus) gifStatus.textContent = force120
+            ? `Este aparelho não sustentou 120 fps; gerando a ${spec.fps} fps e avisando o resultado real…`
+            : `Este aparelho não sustentou os frames pedidos; gerando a ${spec.fps} fps…`;
           setProgress(0, 0);
           continue;
         }
@@ -1458,7 +1515,9 @@ async function downloadRetrospectiveVideo() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = retrospectiveVideoFileName(year, videoFormat.extension, spec.highQuality);
+    const delivered120 = force120 && retrospectiveVideo120Delivered(spec, measuredFps);
+    link.download = retrospectiveVideoFileName(
+      year, videoFormat.extension, spec.highQuality, delivered120 ? measuredFps : 0);
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     if (gifStatus) {
@@ -1468,9 +1527,13 @@ async function downloadRetrospectiveVideo() {
       const fallbackNote = fellBackResolution
         ? ' Saiu em 1080 × 1920 porque este aparelho não aguentou a alta qualidade.'
         : '';
-      const fpsNote = fpsReduced
-        ? ' Os frames foram ajustados ao que o aparelho sustentou, sem acelerar o vídeo.'
-        : '';
+      const fpsNote = delivered120
+        ? ' O botão VIP de 120 fps foi entregue na cadência medida acima.'
+        : force120
+          ? ` Você pediu 120 fps, mas este aparelho entregou ${measuredFps} fps; o nome do arquivo não anuncia 120 fps.`
+          : fpsReduced
+            ? ' Os frames foram ajustados ao que o aparelho sustentou, sem acelerar o vídeo.'
+            : '';
       gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · ${measuredFps} fps · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}${fpsNote}`;
     }
   } catch (error) {
@@ -1482,8 +1545,8 @@ async function downloadRetrospectiveVideo() {
     }
   } finally {
     videoGenerating = false;
+    videoGeneratingMode = '';
     videoCancelRequested = false;
-    videoDownload.textContent = originalLabel;
     syncDownloadButtons();
     syncPauseToggle();
     if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
@@ -1633,8 +1696,12 @@ gifDownload?.addEventListener('click', () => {
   void downloadAnimatedGif();
 });
 videoDownload?.addEventListener('click', () => {
-  if (videoGenerating) { videoCancelRequested = true; videoDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do vídeo…'; return; }
+  if (videoGenerating && videoGeneratingMode === 'standard') { videoCancelRequested = true; videoDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do vídeo…'; return; }
   void downloadRetrospectiveVideo();
+});
+video120Download?.addEventListener('click', () => {
+  if (videoGenerating && videoGeneratingMode === '120') { videoCancelRequested = true; video120Download.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do vídeo…'; return; }
+  void downloadRetrospectiveVideo({ force120: true });
 });
 // Estado inicial: 'empty', ano atual no seletor, downloads desabilitados
 // e placeholder — nunca estatísticas zeradas antes de haver dados.

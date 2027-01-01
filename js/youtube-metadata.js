@@ -10,9 +10,9 @@
 // Esta função só retorna dados; preencher apenas campos vazios da entry
 // continua sendo responsabilidade do app.js.
 
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-3';
-import { isValidVideoId } from './playback-policy.js?v=20270101-3';
-import { METADATA_RETRY_POLICY } from './metadata-policy.js?v=20270101-3';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-4';
+import { isValidVideoId } from './playback-policy.js?v=20270101-4';
+import { METADATA_RETRY_POLICY } from './metadata-policy.js?v=20270101-4';
 
 const metadataCache = new Map();
 

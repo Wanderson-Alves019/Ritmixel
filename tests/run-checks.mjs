@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_FPS_TIERS, RETROSPECTIVE_VIDEO_TRANSITION_MS, nextRetrospectiveVideoFps, pickRetrospectiveVideoFps, retrospectiveVideoEstimatedBytes, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, forcedRetrospectiveVideoFps, retrospectiveVideo120Delivered, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_FPS_TIERS, RETROSPECTIVE_VIDEO_TRANSITION_MS, nextRetrospectiveVideoFps, pickRetrospectiveVideoFps, retrospectiveVideoEstimatedBytes, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
@@ -1061,15 +1061,32 @@ check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   assert.equal(retrospectiveVideoFileName(2026, 'mp4', false), 'ritmixel-retrospectiva-2026.mp4');
   assert.equal(retrospectiveVideoFileName(2026, 'mp4', true), 'ritmixel-retrospectiva-2026-alta-qualidade.mp4');
   assert.equal(retrospectiveVideoFileName(2026, 'webm', false), 'ritmixel-retrospectiva-2026.webm');
+  // Botão VIP força 120 fps sem sondagem; não-VIP não força nada.
+  assert.equal(forcedRetrospectiveVideoFps(true, true), 120);
+  assert.equal(forcedRetrospectiveVideoFps(false, true), null);
+  assert.equal(forcedRetrospectiveVideoFps(true, false), null);
+  assert.equal(retrospectiveVideo120Delivered(retrospectiveVideoSpec(true, { fps: 120 }), 120), true);
+  assert.equal(retrospectiveVideo120Delivered(retrospectiveVideoSpec(true, { fps: 120 }), 110), true);
+  assert.equal(retrospectiveVideo120Delivered(retrospectiveVideoSpec(true, { fps: 120 }), 90), false);
+  assert.equal(retrospectiveVideo120Delivered(retrospectiveVideoSpec(true, { fps: 90 }), 120), false);
+  // Nome só anuncia 120fps quando o degrau foi realmente entregue.
+  assert.equal(retrospectiveVideoFileName(2026, 'mp4', true, 120),
+    'ritmixel-retrospectiva-2026-alta-qualidade-120fps.mp4');
+  assert.equal(retrospectiveVideoFileName(2026, 'mp4', true, 90),
+    'ritmixel-retrospectiva-2026-alta-qualidade.mp4');
   // Botão para todo mundo no player e benefício citado na vip.html sem
   // prometer MP4 exclusivo nem fps que o aparelho não entrega.
   const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
   assert.equal(player.includes('id="retrospective-video-download"'), true);
   assert.equal(player.includes('Baixar MP4'), true);
+  // Botão de 120 fps nasce oculto: só VIP vê (lógica geral das opções).
+  assert.match(player, /id="retrospective-video-120-download"[^>]*hidden/);
+  assert.equal(player.includes('Salvar MP4 em 120 fps VIP'), true);
+  assert.equal(player.includes('retrospective-vip-crown'), true);
   const vip = readFileSync(new URL('../vip.html', import.meta.url), 'utf8');
   assert.equal(vip.includes('MP4 em alta qualidade'), true);
-  assert.equal(vip.includes('o MP4 é para todo mundo'), true);
-  assert.equal(vip.includes('até 120 fps conforme o aparelho'), true);
+  assert.equal(vip.includes('o MP4 comum é para todo mundo'), true);
+  assert.equal(vip.includes('botão VIP para salvar em 120 fps'), true);
   const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
   assert.equal(retro.includes('captureStream'), true);
   assert.equal(retro.includes('requestFrame'), true);
@@ -1079,6 +1096,13 @@ check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   assert.equal(retro.includes('MediaRecorder'), true);
   assert.equal(retro.includes('sem áudio'), true);
   assert.equal(retro.includes('tamanho estimado'), true);
+  // Forçado: sem sondagem, relógio próprio, queda avisada e nome honesto.
+  assert.equal(retro.includes('forcedRetrospectiveVideoFps(vip, force120)'), true);
+  assert.equal(retro.includes('Relógio próprio para o botão VIP'), true);
+  assert.equal(retro.includes('retrospectiveVideo120Delivered(spec, measuredFps)'), true);
+  assert.equal(retro.includes('não sustentou 120 fps'), true);
+  assert.equal(retro.includes('video120Download.hidden = !spec.vip'), true);
+  assert.equal(retro.includes("downloadRetrospectiveVideo({ force120: true })"), true);
 });
 
 check('Letra acompanha sem puxar a tela da página', () => {
@@ -1212,9 +1236,9 @@ check('VIP: opções não aparecem para quem não é VIP', () => {
   const vip = { badgeIds: ['ouvinte', 'vip'] };
   const common = { badgeIds: ['ouvinte'] };
   for (const profile of [null, {}, common]) {
-    assert.deepEqual(Object.values(vipOptionsVisibility(profile)), Array(9).fill(false));
+    assert.deepEqual(Object.values(vipOptionsVisibility(profile)), Array(10).fill(false));
   }
-  assert.deepEqual(Object.values(vipOptionsVisibility(vip)), Array(9).fill(true));
+  assert.deepEqual(Object.values(vipOptionsVisibility(vip)), Array(10).fill(true));
   // Player: opções nascem ocultas e o cartão bloqueado da retrospectiva saiu.
   const player = read('../player.html');
   for (const id of ['special-avatar-section', 'display-name-form', 'theme-color-card']) {

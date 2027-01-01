@@ -31,25 +31,25 @@ import {
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-3';
-import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-3';
-import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-3';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-4';
+import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-4';
+import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-4';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
   canAddPlaylistItem,
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
-} from './playlist-policy.js?v=20270101-3';
-import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-3';
-import { isFavoriteGenre } from './favorite-genres.js?v=20270101-3';
-import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-3';
-import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-3';
-import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-3';
+} from './playlist-policy.js?v=20270101-4';
+import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-4';
+import { isFavoriteGenre } from './favorite-genres.js?v=20270101-4';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-4';
+import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-4';
+import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-4';
 export { isVip, effectiveAvatar };
-import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-3';
-import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-3';
-import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-3';
+import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-4';
+import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-4';
+import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-4';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
