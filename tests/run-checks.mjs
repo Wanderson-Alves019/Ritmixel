@@ -1140,4 +1140,22 @@ check('VIP: cor do site só para VIP, rádio fora do tema', () => {
   assert.equal(app.includes("linear-gradient(90deg, var(--theme)"), true);
 });
 
+check('VIP: página bonita, sem emojis padrão e com todos os benefícios', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const vip = read('../vip.html');
+  // Nenhum emoji padrão nem símbolo decorativo de fonte do sistema:
+  // pictogramas, dingbats/estrelas e setas viraram SVG desenhado.
+  assert.equal(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2190-\u21FF\uFE0F]/u.test(vip), false, 'vip.html ainda tem emoji/símbolo padrão');
+  assert.equal((vip.match(/class="vip-icon/g) || []).length >= 24, true, 'ícones desenhados na vip.html');
+  assert.equal(vip.includes('vip-hero-crown'), true);
+  assert.equal(vip.includes('vip-group-icon'), true);
+  for (const text of ['8 maguinhos especiais', 'Nome do seu jeito', 'Selo VIP dourado', 'Cor do site', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'páginas extras', 'MP4', 'Reações exclusivas', 'Sala para 25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'Mais timers para dormir', 'Ativação manual', 'sem pagamento']) {
+    assert.equal(vip.toLowerCase().includes(text.toLowerCase()), true, `vip.html sem: ${text}`);
+  }
+  const css = read('../css/styles.css');
+  assert.equal(css.includes('.vip-benefit-card:hover'), true);
+  assert.equal(css.includes('@media (prefers-reduced-motion:reduce)'), true);
+  assert.equal(css.includes('.vip-benefit-card .vip-benefit-icon'), true);
+});
+
 console.log(`\n${passed} verificações passaram.`);

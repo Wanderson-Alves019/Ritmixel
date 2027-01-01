@@ -137,3 +137,21 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   (versão curta do GitHub reconciliada e cópia expandida local coerente,
   sem inventar `djRooms`). **Pendente:** publicar as regras no Firebase
   para a gravação da cor valer em produção.
+
+## Página VIP mais bonita, sem emojis padrão (01/01/2027)
+
+- Todos os emojis padrão da `vip.html` saíram: cartões de benefício,
+  títulos de grupo, vitrine de reações, hero e detalhes usam ícones SVG
+  desenhados no estilo do site (chapéu de maguinho, lápis, paleta,
+  microfone, globo de festa, troféu, fones, chama, estrela, diamante,
+  pessoas, gráfico, rádio, relógio, chave), nas cores do tema com o
+  dourado VIP como acento. Setas e brilhos decorativos também viraram SVG.
+- Visual refinado: coroa dourada desenhada em destaque no hero, fundo com
+  brilhos do tema, cabeçalho de benefícios com kicker e subtítulo, grupos
+  com ícone em chip e linha dourada, cartões com ícone em círculo, faixa
+  dourada/tema no topo e elevação suave no hover, vitrine de maguinhos
+  com hover, reações em pílulas com ícone colorido e entrada suave
+  respeitando `prefers-reduced-motion`.
+- Conteúdo igual: todos os benefícios, explicação de perder o VIP e CTA
+  honesto de ativação manual, sem promessa de pagamento. A cor do tema
+  VIP continua valendo na página.

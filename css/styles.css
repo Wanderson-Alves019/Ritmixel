@@ -3421,3 +3421,82 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 /* Bolinhas de cor na página VIP */
 .vip-theme-dots { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; }
 .vip-theme-dots i { width: 26px; height: 26px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 -5px 9px rgba(0, 0, 0, .28), 0 4px 12px rgba(0, 0, 0, .3); }
+
+/* Página VIP bonita: ícones desenhados, sem emojis padrão */
+.vip-icon { width:22px; height:22px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.vip-icon .vip-icon-fill { fill:currentColor; stroke:none; }
+.vip-icon-arrow { width:17px; height:17px; }
+.vip-reaction-flame { color:#fb923c; }
+.vip-reaction-star { color:#facc15; }
+.vip-reaction-diamond { color:#67e8f9; }
+.vip-page { background:radial-gradient(ellipse at 78% 8%, rgba(246,200,91,.16), transparent 38%), radial-gradient(ellipse at 6% 30%, color-mix(in srgb, var(--theme) 16%, transparent), transparent 36%), radial-gradient(ellipse at 90% 78%, color-mix(in srgb, var(--theme-deep) 18%, transparent), transparent 40%), #0d0716; }
+.vip-hero-crown { display:grid; width:74px; height:74px; place-items:center; margin-bottom:22px; border:1px solid rgba(246,200,91,.45); border-radius:24px; background:linear-gradient(150deg, rgba(246,200,91,.22), rgba(246,200,91,.05) 60%), radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--theme) 24%, transparent), transparent 72%); box-shadow:0 18px 44px rgba(0,0,0,.42), 0 0 44px rgba(246,200,91,.2), inset 0 1px 0 rgba(255,244,213,.28); transform:rotate(-4deg); }
+.vip-hero-crown .vip-crown-icon { width:44px; height:44px; stroke-width:1.5; filter:drop-shadow(0 4px 14px rgba(246,200,91,.55)); }
+.vip-coming .vip-icon { width:13px; height:13px; }
+.vip-cta .vip-icon { width:18px; height:18px; }
+.vip-cta .vip-icon-arrow { margin-left:auto; }
+.vip-back-link .vip-icon, .vip-header-link .vip-icon { width:16px; height:16px; color:var(--vip-gold); }
+.vip-spark .vip-icon { width:100%; height:100%; }
+.vip-spark-one { width:22px; height:22px; }
+.vip-spark-two { width:30px; height:30px; }
+.vip-avatar-star .vip-icon { width:11px; height:11px; }
+.vip-badge-check .vip-icon { width:13px; height:13px; }
+.vip-card-menu .vip-icon { width:20px; height:20px; }
+.vip-floating-gem .vip-icon { width:17px; height:17px; }
+.vip-profile-card { border-color:rgba(246,200,91,.34); box-shadow:0 30px 90px rgba(0,0,0,.52), 0 0 70px rgba(246,200,91,.16), inset 0 1px 0 rgba(255,244,213,.09); }
+.vip-benefits { padding-top:34px; }
+.vip-benefits-head { max-width:640px; }
+.vip-benefits-kicker { display:inline-flex; align-items:center; gap:9px; color:#d7b96f; font-size:9px; font-weight:800; letter-spacing:.2em; }
+.vip-benefits-kicker::before { content:""; width:26px; height:1px; background:linear-gradient(90deg, transparent, var(--vip-gold)); }
+.vip-benefits-head h2 { margin:12px 0 10px; }
+.vip-benefits-head p { margin:0; color:#a79fb8; font-size:14px; line-height:1.7; }
+.vip-benefit-group { margin-top:46px; }
+.vip-benefit-group > h3 { display:flex; align-items:center; gap:12px; margin:0; font-size:21px; letter-spacing:-.01em; }
+.vip-benefit-group > h3::after { content:""; flex:1 1 auto; height:1px; background:linear-gradient(90deg, rgba(246,200,91,.4), color-mix(in srgb, var(--theme) 26%, transparent), transparent); }
+.vip-group-icon { display:grid; width:40px; height:40px; flex:0 0 40px; place-items:center; border:1px solid rgba(246,200,91,.42); border-radius:13px; background:linear-gradient(150deg, rgba(246,200,91,.2), color-mix(in srgb, var(--theme) 14%, transparent)); color:var(--vip-gold-light); box-shadow:0 10px 26px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,244,213,.2); }
+.vip-group-icon .vip-icon, .vip-group-icon .vip-crown-icon { width:21px; height:21px; }
+.vip-benefit-grid { grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:16px; margin-top:18px; }
+.vip-benefit-card { position:relative; overflow:hidden; padding:22px; border-radius:20px; background:linear-gradient(150deg, rgba(38,30,48,.94), rgba(16,13,26,.94)); box-shadow:0 16px 40px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,244,213,.05); transition:transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.vip-benefit-card::before { content:""; position:absolute; inset:0 0 auto; height:3px; background:linear-gradient(90deg, var(--vip-gold), color-mix(in srgb, var(--theme-bright) 72%, transparent), transparent 82%); opacity:.75; }
+.vip-benefit-card:hover { transform:translateY(-4px); border-color:rgba(246,200,91,.5); box-shadow:0 24px 54px rgba(0,0,0,.46), 0 0 34px rgba(246,200,91,.12), inset 0 1px 0 rgba(255,244,213,.07); }
+.vip-benefit-card .vip-benefit-icon { display:grid; width:52px; height:52px; place-items:center; border:1px solid rgba(246,200,91,.4); border-radius:50%; background:radial-gradient(circle at 34% 28%, rgba(255,232,162,.3), rgba(246,200,91,.1) 58%), color-mix(in srgb, var(--theme) 16%, transparent); color:var(--vip-gold-light); box-shadow:0 12px 28px rgba(0,0,0,.36), 0 0 24px rgba(246,200,91,.16), inset 0 1px 0 rgba(255,244,213,.26); }
+.vip-benefit-card .vip-benefit-icon .vip-icon, .vip-benefit-card .vip-benefit-icon .vip-crown-icon { width:26px; height:26px; }
+.vip-benefit-card strong { margin:15px 0 7px; font:600 16px var(--font-heading); letter-spacing:-.01em; }
+.vip-benefit-card p { font-size:13.5px; }
+.vip-special-showcase { grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr)); gap:16px; margin-top:20px; }
+.vip-special-showcase figure { padding:16px 10px 13px; border-radius:20px; box-shadow:0 16px 38px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,244,213,.06); transition:transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
+.vip-special-showcase figure:hover { transform:translateY(-4px) rotate(-1deg); border-color:rgba(246,200,91,.58); box-shadow:0 24px 50px rgba(0,0,0,.46), 0 0 32px rgba(246,200,91,.16); }
+.vip-special-showcase figcaption { margin-top:9px; font-size:12.5px; letter-spacing:.01em; }
+.vip-reactions-showcase { gap:11px; margin-top:18px; }
+.vip-reactions-showcase span { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:9px 17px; background:linear-gradient(140deg, rgba(246,200,91,.14), color-mix(in srgb, var(--theme) 10%, transparent)); box-shadow:0 10px 26px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,244,213,.12); }
+.vip-reactions-showcase .vip-icon, .vip-reactions-showcase .vip-crown-icon { width:19px; height:19px; }
+.vip-theme-dots { margin:4px 0 12px; }
+.vip-theme-dots i { width:28px; height:28px; border:1px solid rgba(255,255,255,.22); }
+.vip-detail-card { border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,244,213,.05); transition:transform .22s ease, border-color .22s ease; }
+.vip-detail-card:hover { transform:translateY(-3px); border-color:rgba(246,200,91,.34); }
+.vip-detail-icon { width:44px; height:44px; flex-basis:44px; border-radius:50%; background:radial-gradient(circle at 34% 28%, rgba(255,232,162,.28), rgba(246,200,91,.09) 60%); }
+.vip-detail-icon .vip-icon { width:22px; height:22px; }
+.vip-page a:focus-visible, .vip-page button:focus-visible { outline:3px solid var(--vip-gold); outline-offset:3px; }
+@keyframes vip-rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+.vip-copy, .vip-stage, .vip-benefits-head, .vip-benefit-group, .vip-detail-card { animation:vip-rise .65s ease both; }
+.vip-stage { animation-delay:.08s; }
+.vip-benefit-group:nth-of-type(2) { animation-delay:.05s; }
+@media (max-width:700px) {
+  .vip-hero { padding:38px 4px 34px; gap:30px; }
+  .vip-hero-crown { width:62px; height:62px; border-radius:20px; margin-bottom:18px; }
+  .vip-hero-crown .vip-crown-icon { width:37px; height:37px; }
+  .vip-benefits { padding:24px 4px 56px; }
+  .vip-details { padding:0 4px 40px; }
+  .vip-benefit-group { margin-top:38px; }
+  .vip-special-showcase { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .vip-floating-tag { right:2px; }
+}
+@media (max-width:430px) {
+  .vip-benefit-card { padding:19px; }
+  .vip-reactions-showcase span { padding:8px 14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .vip-copy, .vip-stage, .vip-benefits-head, .vip-benefit-group, .vip-detail-card { animation:none; }
+  .vip-benefit-card, .vip-special-showcase figure, .vip-detail-card { transition:none; }
+  .vip-benefit-card:hover, .vip-special-showcase figure:hover, .vip-detail-card:hover { transform:none; }
+}
