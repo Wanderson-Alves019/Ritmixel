@@ -22,6 +22,14 @@ export function isVip(profile) {
   return Array.isArray(profile?.badgeIds) && profile.badgeIds.includes(VIP_BADGE_ID);
 }
 
+// Letra e Modo festa só existem na tela para VIP: visitante e logado sem
+// badge não veem os botões (a descoberta fica na página VIP). O Modo festa
+// ainda depende da largura: só telas grandes (>= 1024px, via CSS).
+export function vipTrackActionsVisibility(profile, viewportWidth = 0) {
+  const vip = isVip(profile);
+  return { lyrics: vip, party: vip && Number(viewportWidth) >= 1024 };
+}
+
 export function isSpecialAvatarId(avatarId) {
   return SPECIAL_AVATAR_ID_SET.has(String(avatarId || ''));
 }

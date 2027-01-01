@@ -3284,9 +3284,11 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 .retrospective-vip-lock-icon .vip-crown-icon { width:30px; height:30px; }
 .avatar-lock .vip-crown-icon { width:18px; height:18px; }
 .vip-track-actions { display:flex; align-items:center; gap:7px; }
+.vip-track-actions[hidden] { display:none; }
 .vip-track-actions .vip-feature-button { display:inline-flex; align-items:center; gap:6px; }
+.vip-track-actions .vip-feature-button[hidden] { display:none; }
 .vip-track-actions .party-mode-button { display:none; }
-@media (min-width:1024px) { .vip-track-actions .party-mode-button { display:inline-flex; } }
+@media (min-width:1024px) { .vip-track-actions .party-mode-button:not([hidden]) { display:inline-flex; } }
 .special-avatar-title { margin:18px 0 4px; }
 .special-avatar-note { margin:0 0 10px; color:#b6aed6; font-size:12px; line-height:1.5; }
 .avatar-choice { position:relative; }

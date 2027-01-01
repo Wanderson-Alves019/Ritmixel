@@ -14,7 +14,7 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
+import { canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipTrackActionsVisibility } from './vip-policy.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -255,15 +255,14 @@ const elements = {
   displayNameCount: $('#display-name-count'),
   displayNameStatus: $('#display-name-status'),
   displayNameNote: $('#display-name-note'),
+  vipTrackActions: $('#vip-track-actions'),
   lyricsButton: $('#lyrics-button'),
-  lyricsLock: $('#lyrics-lock'),
   lyricsPanel: $('#lyrics-panel'),
   lyricsClose: $('#lyrics-close'),
   lyricsTitle: $('#lyrics-title'),
   lyricsStatus: $('#lyrics-status'),
   lyricsLines: $('#lyrics-lines'),
   partyModeButton: $('#party-mode-button'),
-  partyLock: $('#party-lock'),
   partyMode: $('#party-mode'),
   partyClose: $('#party-close'),
   partyClock: $('#party-clock'),
@@ -5019,17 +5018,20 @@ elements.djSuggestionsList?.addEventListener('click', async (event) => {
 function renderVipFeatureLocks() {
   const vip = isVip(profile);
   setRetrospectiveVip(vip);
-  if (elements.lyricsLock) elements.lyricsLock.hidden = vip;
-  if (elements.partyLock) elements.partyLock.hidden = vip;
-  elements.lyricsButton?.classList.toggle('is-locked-vip', !vip);
-  elements.partyModeButton?.classList.toggle('is-locked-vip', !vip);
+  // Letra e Modo festa só aparecem para VIP: sem badge (ou visitante), os
+  // botões somem da fileira, sem espaço vazio. Segue o perfil em tempo
+  // real: ganhar VIP mostra, perder VIP esconde e fecha o que estiver aberto.
+  const visibility = vipTrackActionsVisibility(profile, window.innerWidth);
+  if (elements.vipTrackActions) elements.vipTrackActions.hidden = !visibility.lyrics;
+  if (elements.lyricsButton) elements.lyricsButton.hidden = !visibility.lyrics;
+  if (elements.partyModeButton) elements.partyModeButton.hidden = !vip;
   if (!vip) {
     if (elements.lyricsPanel && !elements.lyricsPanel.hidden) {
       lyricsRequestToken += 1;
       elements.lyricsPanel.hidden = true;
       elements.lyricsButton?.setAttribute('aria-expanded', 'false');
     }
-    if (elements.partyMode && !elements.partyMode.hidden) closePartyMode();
+    if (elements.partyMode && !elements.partyMode.hidden) closePartyMode({ restoreFocus: false });
   }
 }
 
@@ -5238,7 +5240,7 @@ function updateLyricsHighlight(force = false) {
 }
 
 async function openLyrics() {
-  if (!isVip(profile)) { window.location.href = './vip.html'; return; }
+  if (!isVip(profile)) return;
   const entry = activeEntry();
   const token = ++lyricsRequestToken;
   elements.lyricsPanel.hidden = false;
@@ -5362,18 +5364,18 @@ function renderPartyMode() {
   elements.partyClock.textContent = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date());
 }
 async function openPartyMode() {
-  if (!isVip(profile)) { window.location.href = './vip.html'; return; }
+  if (!isVip(profile)) return;
   elements.partyMode.hidden = false;
   renderPartyMode();
   partyClockTimer = window.setInterval(renderPartyMode, 15000);
   try { await elements.partyMode.requestFullscreen?.(); } catch { /* tela cheia é bônus */ }
   elements.partyClose.focus();
 }
-function closePartyMode() {
+function closePartyMode({ restoreFocus = true } = {}) {
   elements.partyMode.hidden = true;
   window.clearInterval(partyClockTimer);
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-  elements.partyModeButton.focus();
+  if (restoreFocus && !elements.partyModeButton.hidden) elements.partyModeButton.focus();
 }
 elements.partyModeButton?.addEventListener('click', () => void openPartyMode());
 elements.partyClose?.addEventListener('click', closePartyMode);

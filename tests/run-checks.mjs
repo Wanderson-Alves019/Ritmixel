@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipTrackActionsVisibility } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
@@ -955,9 +955,44 @@ check('VIP: sem emoji de coroa e Modo festa ao lado da Letra', () => {
   assert.equal(player.includes('class="vip-crown-icon"'), true);
   const css = read('../css/styles.css');
   assert.equal(css.includes('.vip-track-actions { display:flex;'), true);
-  assert.equal(css.includes('@media (min-width:1024px) { .vip-track-actions .party-mode-button { display:inline-flex; } }'), true);
+  assert.equal(css.includes('@media (min-width:1024px) { .vip-track-actions .party-mode-button:not([hidden]) { display:inline-flex; } }'), true);
 });
 
+
+
+check('VIP: Letra e Modo festa só aparecem para VIP', () => {
+  // Visitante e logado sem badge: nenhum dos dois botões.
+  assert.deepEqual(vipTrackActionsVisibility(null, 1920), { lyrics: false, party: false });
+  assert.deepEqual(vipTrackActionsVisibility({ badgeIds: ['ouvinte'] }, 1920), { lyrics: false, party: false });
+  assert.deepEqual(vipTrackActionsVisibility({}, 1920), { lyrics: false, party: false });
+  // VIP: Letra sempre; Modo festa só em telas grandes.
+  assert.deepEqual(vipTrackActionsVisibility({ badgeIds: ['ouvinte', 'vip'] }, 390), { lyrics: true, party: false });
+  assert.deepEqual(vipTrackActionsVisibility({ badgeIds: ['vip'] }, 1023), { lyrics: true, party: false });
+  assert.deepEqual(vipTrackActionsVisibility({ badgeIds: ['vip'] }, 1024), { lyrics: true, party: true });
+  assert.deepEqual(vipTrackActionsVisibility({ badgeIds: ['vip'] }, 1920), { lyrics: true, party: true });
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const player = read('../player.html');
+  // Nascem ocultos (visitante não vê nem piscando) e sem selo/cadeado.
+  assert.equal(player.includes('id="vip-track-actions" hidden'), true);
+  assert.equal(player.includes('id="lyrics-button" type="button" aria-haspopup="dialog" aria-controls="lyrics-panel" aria-expanded="false" hidden>Letra</button>'), true);
+  assert.equal(player.includes('id="party-mode-button" type="button" hidden>Modo festa</button>'), true);
+  assert.equal(player.includes('lyrics-lock'), false);
+  assert.equal(player.includes('party-lock'), false);
+  const css = read('../css/styles.css');
+  assert.equal(css.includes('.vip-track-actions[hidden] { display:none; }'), true);
+  assert.equal(css.includes('.vip-track-actions .vip-feature-button[hidden] { display:none; }'), true);
+  const app = read('../js/app.js');
+  assert.equal(app.includes('vipTrackActionsVisibility(profile, window.innerWidth)'), true);
+  assert.equal(app.includes('elements.vipTrackActions.hidden = !visibility.lyrics'), true);
+  // Perder o VIP fecha letra e festa abertos; não-VIP não abre por caminho nenhum.
+  assert.equal(app.includes('closePartyMode({ restoreFocus: false })'), true);
+  assert.equal(app.includes("async function openLyrics() {\n  if (!isVip(profile)) return;"), true);
+  assert.equal(app.includes("async function openPartyMode() {\n  if (!isVip(profile)) return;"), true);
+  // A página VIP continua anunciando os benefícios.
+  const vip = read('../vip.html');
+  assert.equal(vip.includes('Letra sincronizada'), true);
+  assert.equal(vip.includes('Modo festa'), true);
+});
 
 
 check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {

@@ -19,8 +19,7 @@ ou tirar `'vip'`, mantendo as outras badges). Depois, recarregar a página.
   público, amigos, sugestões, participantes da Sala DJ, perfil da rádio).
 - **Reações exclusivas na Sala DJ:** coroa, fogo, estrela e diamante, além
   das 4 comuns. Só VIP vota nelas; contagens incluem todas.
-- **Letra sincronizada:** botão "Letra" no player (não-VIP: cadeado →
-  `vip.html`). Fonte LRCLIB (sem chave), linha atual destacada rolando,
+- **Letra sincronizada:** botão "Letra" no player, visível só para VIP. Fonte LRCLIB (sem chave), linha atual destacada rolando,
   toque na linha busca o trecho. Sem letra: "Letra não encontrada para esta
   música." Cache na sessão, timeout de 8s, nunca trava a reprodução.
 - **Modo festa:** só telas ≥1024px (no celular o botão nem aparece); tela
@@ -101,3 +100,14 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   nome/extensão certos e aviso. Sem suporte a vídeo, mensagem clara e
   PNG/GIF continuam funcionando. Progresso no botão e cancelamento durante
   a geração.
+
+## Letra e Modo festa só para VIP (01/01/2027)
+
+- Os botões **Letra** e **Modo festa** não aparecem para visitante nem
+  para logado sem badge VIP: nascem ocultos no HTML e só surgem quando o
+  perfil confirma o VIP, sem espaço vazio na fileira e sem selo/cadeado.
+  A descoberta dos benefícios fica na página `vip.html`.
+- VIP continua vendo Letra sempre e Modo festa só em telas ≥1024px, na
+  mesma ordem (Letra → Modo festa) e visual.
+- Ganhar VIP logado mostra os botões sem recarregar; perder o VIP esconde
+  os botões e fecha painel de letra/Modo festa abertos.
