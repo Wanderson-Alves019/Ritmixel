@@ -1,4 +1,4 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion, saveDisplayName, isVip, COMMON_AVATARS, SPECIAL_AVATARS } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion, saveDisplayName, saveThemeColor, isVip, COMMON_AVATARS, SPECIAL_AVATARS } from './firebase.js';
 import { createYouTubePlayer, cueEntry, getCurrentVideoData, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, entryVideoId, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from './metadata-policy.js';
@@ -14,7 +14,8 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipTrackActionsVisibility } from './vip-policy.js';
+import { THEME_COLORS, canSaveDisplayName, canSeekLyrics, effectiveThemeColor, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipTrackActionsVisibility } from './vip-policy.js';
+import { applyThemeColor, syncThemeFromProfile } from './theme.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -255,6 +256,9 @@ const elements = {
   displayNameCount: $('#display-name-count'),
   displayNameStatus: $('#display-name-status'),
   displayNameNote: $('#display-name-note'),
+  themeColorPicker: $('#theme-color-picker'),
+  themeColorNote: $('#theme-color-note'),
+  themeColorStatus: $('#theme-color-status'),
   vipTrackActions: $('#vip-track-actions'),
   lyricsButton: $('#lyrics-button'),
   lyricsPanel: $('#lyrics-panel'),
@@ -293,6 +297,9 @@ let notificationsLoaded = false;
 let notificationsError = '';
 let isSavingFavoriteGenre = false;
 let isSavingDisplayName = false;
+let isSavingThemeColor = false;
+let themeColorPickerKey = '';
+let pendingThemeColor = '';
 let isSavingFriendRequests = false;
 let isSavingInvisibleMode = false;
 let pendingRemoveFriend = null;
@@ -1226,6 +1233,29 @@ function renderAvatarPicker() {
   }
 }
 
+// Cor do site (VIP): bolinhas no Meu perfil, no mesmo padrão do nome e do
+// maguinho especial — não-VIP vê a opção bloqueada com caminho para a
+// página VIP. A rádio não muda: mantém a cor padrão dela.
+function renderThemeColorPicker(profileLoaded = Boolean(signedInUser && profile)) {
+  if (!elements.themeColorPicker) return;
+  const vip = isVip(profile);
+  const selected = pendingThemeColor || effectiveThemeColor(profile);
+  const key = `${profileLoaded}|${vip}|${selected}|${isSavingThemeColor}`;
+  if (key !== themeColorPickerKey) {
+    themeColorPickerKey = key;
+    elements.themeColorPicker.innerHTML = THEME_COLORS.map((theme) => {
+      const isSelected = theme.id === selected;
+      const disabled = !profileLoaded || !vip || isSavingThemeColor;
+      return `<button class="theme-color-choice${isSelected ? ' is-selected' : ''}" type="button" data-theme-color="${theme.id}" style="--swatch:${theme.swatch}" aria-pressed="${isSelected}" aria-label="Cor ${theme.name}${isSelected ? ' (atual)' : ''}${vip ? '' : ' — exclusiva para VIP'}" ${disabled ? 'disabled' : ''}><span class="theme-swatch" aria-hidden="true">${isSelected ? '✓' : ''}</span><span>${theme.name}</span></button>`;
+    }).join('');
+  }
+  if (elements.themeColorNote) {
+    elements.themeColorNote.innerHTML = vip
+      ? 'Você é VIP: escolha a cor principal do player, do início e da página VIP. A rádio mantém a cor padrão dela.'
+      : 'Mudar a cor principal do site é um benefício VIP. <a href="./vip.html">Conhecer o VIP</a>';
+  }
+}
+
 function formatMinutes(seconds) { return `${Math.floor(Math.max(0, seconds) / 60)} min`; }
 function renderListeningStats() {
   if (!elements.listeningCurrent) return;
@@ -1659,6 +1689,10 @@ function renderProfile() {
   elements.profileName.textContent = displayName;
   if (elements.profileVipCrown) elements.profileVipCrown.hidden = !isVip(profile);
   renderVipFeatureLocks();
+  // Cor do site (VIP) segue o perfil em tempo real: ganhar VIP aplica a
+  // cor salva, perder VIP volta ao roxo na hora.
+  syncThemeFromProfile(profile, signedInUser);
+  renderThemeColorPicker(profileLoaded);
   if (elements.displayNameForm) {
     const vip = isVip(profile);
     elements.displayNameForm.hidden = !profileLoaded;
@@ -2546,7 +2580,7 @@ function syncVolumeUi(value = Number(elements.volume.value)) {
   const volume = Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
   elements.volume.value = String(volume);
   elements.volume.style.setProperty('--volume-fill', `${volume}%`);
-  elements.volume.style.background = `linear-gradient(90deg, #db00c9 ${volume}%, #595376 ${volume}%)`;
+  elements.volume.style.background = `linear-gradient(90deg, var(--theme) ${volume}%, #595376 ${volume}%)`;
   elements.volume.setAttribute('aria-valuetext', `${volume}%`);
   if (elements.volumeOutput) elements.volumeOutput.textContent = `${volume}%`;
   return volume;
@@ -3135,7 +3169,7 @@ function renderInitialQueue() {
       elements.duration.textContent = formatTime(restoredEntry.durationSeconds);
       const percent = Math.min(1000, Math.round((restoredPositionSeconds / restoredEntry.durationSeconds) * 1000));
       elements.seek.value = String(percent);
-      elements.seek.style.background = `linear-gradient(90deg, #db00c9 ${percent / 10}%, #595376 ${percent / 10}%)`;
+      elements.seek.style.background = `linear-gradient(90deg, var(--theme) ${percent / 10}%, #595376 ${percent / 10}%)`;
     }
     setPlaybackState('cued');
     showToast('Sua fila anterior está salva neste navegador. A faixa ficou pausada onde você parou.');
@@ -3285,7 +3319,7 @@ elements.seek.addEventListener('input', () => {
   const seconds = duration * Number(elements.seek.value) / 1000;
   elements.currentTime.textContent = formatTime(seconds);
   elements.seek.setAttribute('aria-valuetext', `${formatTime(seconds)} de ${formatTime(duration)}`);
-  if (duration) elements.seek.style.background = `linear-gradient(90deg, #db00c9 ${elements.seek.value / 10}%, #595376 ${elements.seek.value / 10}%)`;
+  if (duration) elements.seek.style.background = `linear-gradient(90deg, var(--theme) ${elements.seek.value / 10}%, #595376 ${elements.seek.value / 10}%)`;
 });
 elements.seek.addEventListener('change', () => {
   const player = getPlayer();
@@ -5063,6 +5097,34 @@ elements.displayNameForm?.addEventListener('submit', async (event) => {
   }
 });
 
+elements.themeColorPicker?.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-theme-color]');
+  if (!button || button.disabled || isSavingThemeColor) return;
+  if (!isVip(profile)) { window.location.href = './vip.html'; return; }
+  const theme = button.dataset.themeColor;
+  if (theme === effectiveThemeColor(profile)) return;
+  const previous = effectiveThemeColor(profile);
+  isSavingThemeColor = true;
+  pendingThemeColor = theme;
+  themeColorPickerKey = '';
+  applyThemeColor(theme); // troca na hora; se a gravação falhar, volta
+  renderThemeColorPicker(true);
+  if (elements.themeColorStatus) elements.themeColorStatus.textContent = 'Salvando cor…';
+  try {
+    profile.themeColor = await saveThemeColor(theme);
+    syncThemeFromProfile(profile, signedInUser);
+    if (elements.themeColorStatus) elements.themeColorStatus.textContent = 'Cor salva. Ela vale neste e nos outros aparelhos; a rádio continua na cor padrão.';
+  } catch (error) {
+    applyThemeColor(previous);
+    if (elements.themeColorStatus) elements.themeColorStatus.textContent = error.message || 'Não foi possível salvar a cor.';
+  } finally {
+    isSavingThemeColor = false;
+    pendingThemeColor = '';
+    themeColorPickerKey = '';
+    renderThemeColorPicker(true);
+  }
+});
+
 const lyricsCache = new Map();
 let lyricsLines = [];
 let lyricsVideoId = '';
@@ -5452,7 +5514,7 @@ window.setInterval(() => {
     if (!isSeeking && duration > 0) {
       const position = Math.min(1000, Math.max(0, Math.round((current / duration) * 1000)));
       elements.seek.value = String(position);
-      elements.seek.style.background = `linear-gradient(90deg, #db00c9 ${position / 10}%, #595376 ${position / 10}%)`;
+      elements.seek.style.background = `linear-gradient(90deg, var(--theme) ${position / 10}%, #595376 ${position / 10}%)`;
       elements.seek.setAttribute('aria-valuetext', `${formatTime(current)} de ${formatTime(duration)}`);
     }
     if (!isSeeking) elements.currentTime.textContent = formatTime(current);

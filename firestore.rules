@@ -125,6 +125,10 @@ service cloud.firestore {
     function hasVipBadge(data) {
       return data.get('badgeIds', []) is list && data.get('badgeIds', []).hasAny(['vip']);
     }
+    // Cor do site (VIP): lista fechada de temas do js/vip-policy.js.
+    function allowedThemeColor(value) {
+      return value in ['roxo', 'azul', 'verde', 'laranja', 'vermelho', 'rosa', 'ciano', 'dourado'];
+    }
     function isSpecialAvatarId(value) {
       return value in ['especial-galaxia', 'especial-holografico', 'especial-neon',
         'especial-rei-azul', 'especial-rei-druida', 'especial-rei-natal',
@@ -213,7 +217,7 @@ service cloud.firestore {
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
             'blockedUsers', 'favoriteFriendIds', 'invisibleMode',
-            'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom'
+            'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom', 'themeColor'
           ])
           && request.resource.data.updatedAt == request.time
           // Nome só muda com badge vip no documento atual, máx. 20.
@@ -226,6 +230,10 @@ service cloud.firestore {
           && (!('avatarId' in request.resource.data.diff(resource.data).affectedKeys())
             || !isSpecialAvatarId(request.resource.data.avatarId)
             || hasVipBadge(resource.data))
+          // Cor do site só muda com badge vip e valor da lista fechada.
+          && (!('themeColor' in request.resource.data.diff(resource.data).affectedKeys())
+            || (hasVipBadge(resource.data)
+              && allowedThemeColor(request.resource.data.themeColor)))
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
           && (!('acceptFriendRequests' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.acceptFriendRequests is bool)

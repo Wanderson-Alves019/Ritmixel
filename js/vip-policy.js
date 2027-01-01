@@ -30,6 +30,35 @@ export function vipTrackActionsVisibility(profile, viewportWidth = 0) {
   return { lyrics: vip, party: vip && Number(viewportWidth) >= 1024 };
 }
 
+// Cor principal do site (benefício VIP): lista fechada de temas. O roxo é
+// o padrão atual do Ritmixel; a página de rádio não usa tema (cor própria).
+export const DEFAULT_THEME_COLOR = 'roxo';
+export const THEME_COLORS = [
+  { id: 'roxo', name: 'Roxo', swatch: '#db00c9' },
+  { id: 'azul', name: 'Azul', swatch: '#2f7bff' },
+  { id: 'verde', name: 'Verde', swatch: '#22c55e' },
+  { id: 'laranja', name: 'Laranja', swatch: '#f97316' },
+  { id: 'vermelho', name: 'Vermelho', swatch: '#ef4444' },
+  { id: 'rosa', name: 'Rosa', swatch: '#ec4899' },
+  { id: 'ciano', name: 'Ciano', swatch: '#06b6d4' },
+  { id: 'dourado', name: 'Dourado', swatch: '#f59e0b' },
+];
+const THEME_COLOR_ID_SET = new Set(THEME_COLORS.map((theme) => theme.id));
+
+export function isThemeColor(value) {
+  return THEME_COLOR_ID_SET.has(String(value || ''));
+}
+
+export function sanitizeThemeColor(value) {
+  return isThemeColor(value) ? String(value) : DEFAULT_THEME_COLOR;
+}
+
+// Tema que vale na tela: só VIP aplica a cor salva; sem badge (ou visitante)
+// volta ao roxo padrão, mesmo com uma escolha guardada no perfil.
+export function effectiveThemeColor(profile) {
+  return isVip(profile) ? sanitizeThemeColor(profile?.themeColor) : DEFAULT_THEME_COLOR;
+}
+
 export function isSpecialAvatarId(avatarId) {
   return SPECIAL_AVATAR_ID_SET.has(String(avatarId || ''));
 }

@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="./js/theme-boot.js"></script>
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body class="player-page">
@@ -270,6 +271,12 @@
               <p class="display-name-count" id="display-name-count">0/20</p>
               <p class="tool-status" id="display-name-status" role="status" aria-live="polite"></p>
             </form>
+            <section class="profile-tool-card theme-color-card" id="theme-color-card" aria-labelledby="theme-color-title">
+              <h3 id="theme-color-title">Cor do site <span class="vip-tag"><svg class="vip-crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 17.5 3 8.8l4.8 3.4L12 5.6l4.2 6.6L21 8.8l-1 8.7Z"/><path d="M4.6 20.4h14.8"/></svg> VIP</span></h3>
+              <p class="theme-color-note" id="theme-color-note">Mudar a cor principal do site é um benefício VIP. A rádio mantém a cor padrão dela.</p>
+              <div class="theme-color-picker" id="theme-color-picker" role="group" aria-label="Escolher a cor principal do site"></div>
+              <p class="tool-status" id="theme-color-status" role="status" aria-live="polite"></p>
+            </section>
           </div>
 
           <form class="favorite-genre-form" id="favorite-genre-form" hidden>

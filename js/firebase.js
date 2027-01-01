@@ -45,7 +45,7 @@ import { serializeCurrentListening, isInvisibleMode } from './current-listening.
 import { isFavoriteGenre } from './favorite-genres.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js';
 import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js';
-import { effectiveAvatar, isSpecialAvatarId, isVip, needsAvatarReset, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js';
+import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js';
 export { isVip, effectiveAvatar };
 import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js';
 import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js';
@@ -158,6 +158,7 @@ function serializeProfile(data, user, ritmixelId) {
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
     favoriteGenre: isFavoriteGenre(data.favoriteGenre) ? data.favoriteGenre : '',
+    themeColor: sanitizeThemeColor(data.themeColor),
     acceptFriendRequests: acceptsFriendRequests(data),
     blockedUsers: sanitizeRitmixelIdList(data.blockedUsers, MAX_BLOCKED_USERS),
     favoriteFriendIds: sanitizeRitmixelIdList(data.favoriteFriendIds, MAX_FAVORITE_FRIENDS),
@@ -485,6 +486,24 @@ export async function saveDisplayName(value) {
   return verdict.name;
 }
 
+// Cor principal do site é benefício VIP: lista fechada de temas, badge
+// conferida no documento dentro da transação. A escolha fica guardada no
+// perfil mesmo se o VIP acabar (só não aplica sem a badge).
+export async function saveThemeColor(value) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para mudar a cor do site.');
+  if (!isThemeColor(value)) throw new Error('Escolha uma cor da lista.');
+  const ritmixelId = await getMyRitmixelId(user);
+  const ref = userDoc(ritmixelId);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error('Seu perfil não foi encontrado.');
+    if (!isVip(snapshot.data())) throw new Error('Mudar a cor do site é um benefício VIP.');
+    transaction.update(ref, { themeColor: value, updatedAt: serverTimestamp() });
+  });
+  return value;
+}
+
 // Música favorita fixada no perfil (pública, objeto fechado validado).
 export async function savePinnedTrack(track) {
   const user = getCurrentUser();
@@ -509,7 +528,7 @@ export async function saveAchievementIds(ids) {
 // Campos que não vão para a tela de perfil público de outra pessoa. A lista
 // de bloqueados só é usada aqui dentro para decidir se o perfil pode abrir.
 function publicProfileView(data, ritmixelId) {
-  const { blockedUsers, favoriteFriendIds, invisibleMode, ...rest } = data || {};
+  const { blockedUsers, favoriteFriendIds, invisibleMode, themeColor, ...rest } = data || {};
   const badgeIds = Array.isArray(data?.badgeIds)
     ? [...new Set(data.badgeIds.filter((id) => PROFILE_BADGES.has(id)))]
     : ['ouvinte'];

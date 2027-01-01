@@ -1,4 +1,5 @@
-import { getCurrentUser, loadOrCreateProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js';
+import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js';
+import { syncThemeFromProfile } from './theme.js';
 import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -93,15 +94,28 @@ async function startArtistRotation() {
   if (artistArts.length > 1) window.setInterval(() => showArtistArt(artistIndex + 1), 6500);
 }
 
+let homeProfileUnsubscribe = null;
+
 async function refreshHome(user) {
+  homeProfileUnsubscribe?.();
+  homeProfileUnsubscribe = null;
   if (!user) {
+    syncThemeFromProfile(null, null);
     renderHome(null);
     return;
   }
   renderHome(user);
   try {
     const profile = await loadOrCreateProfile(user);
-    if (getCurrentUser()?.uid === user.uid) renderHome(user, profile);
+    if (getCurrentUser()?.uid !== user.uid) return;
+    syncThemeFromProfile(profile, user);
+    renderHome(user, profile);
+    // Cor do site segue o perfil em tempo real também no início.
+    homeProfileUnsubscribe = subscribeToOwnProfile(profile.ritmixelId, user, (nextProfile) => {
+      if (getCurrentUser()?.uid !== user.uid) return;
+      syncThemeFromProfile(nextProfile, user);
+      if (nextProfile) renderHome(user, nextProfile);
+    }, () => {});
   } catch (error) {
     console.warn('Não foi possível carregar o perfil para a página inicial.', error);
   }

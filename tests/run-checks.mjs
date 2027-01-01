@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipTrackActionsVisibility } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
@@ -1083,6 +1083,61 @@ check('Fita do ano atual aparece mesmo sem músicas', () => {
   assert.equal(app.includes('ainda estão rebobinando. As músicas deste ano chegam em breve.'), true);
   assert.equal(app.includes('CASSETTE_ARTWORK_FALLBACK'), true);
   assert.equal(app.includes('playableTracks.length === 0 || listener'), true);
+});
+
+check('VIP: cor do site só para VIP, rádio fora do tema', () => {
+  // Lista fechada de 8 cores, roxo é o padrão atual.
+  assert.deepEqual(THEME_COLORS.map((theme) => theme.id),
+    ['roxo', 'azul', 'verde', 'laranja', 'vermelho', 'rosa', 'ciano', 'dourado']);
+  assert.equal(DEFAULT_THEME_COLOR, 'roxo');
+  assert.equal(isThemeColor('azul'), true);
+  assert.equal(isThemeColor('preto'), false);
+  assert.equal(isThemeColor(''), false);
+  assert.equal(sanitizeThemeColor('ciano'), 'ciano');
+  assert.equal(sanitizeThemeColor('invalida'), 'roxo');
+  assert.equal(sanitizeThemeColor(null), 'roxo');
+  // Só VIP aplica a cor salva; sem badge ou visitante volta ao roxo,
+  // mesmo com escolha guardada. Ganhar VIP reaplica a mesma escolha.
+  assert.equal(effectiveThemeColor({ badgeIds: ['vip'], themeColor: 'azul' }), 'azul');
+  assert.equal(effectiveThemeColor({ badgeIds: ['ouvinte'], themeColor: 'azul' }), 'roxo');
+  assert.equal(effectiveThemeColor({ badgeIds: [], themeColor: 'verde' }), 'roxo');
+  assert.equal(effectiveThemeColor(null), 'roxo');
+  assert.equal(effectiveThemeColor({ badgeIds: ['vip'] }), 'roxo');
+  assert.equal(effectiveThemeColor({ badgeIds: ['vip'], themeColor: 'x' }), 'roxo');
+  // CSS: temas por variável, padrão roxo idêntico ao atual e rádio
+  // resetada ao padrão mesmo com tema escolhido.
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.equal(css.includes('--theme: #db00c9;'), true);
+  for (const id of ['azul', 'verde', 'laranja', 'vermelho', 'rosa', 'ciano', 'dourado']) {
+    assert.equal(css.includes(`:root[data-theme-color="${id}"]`), true, id);
+  }
+  assert.equal(css.includes('body.radio-page {'), true);
+  // Boot antes da pintura nas páginas com tema, nunca na rádio.
+  for (const page of ['player.html', 'index.html', 'vip.html', 'termos.html', 'privacidade.html']) {
+    const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    assert.equal(html.includes('js/theme-boot.js'), true, page);
+  }
+  const radio = readFileSync(new URL('../radio.html', import.meta.url), 'utf8');
+  assert.equal(radio.includes('theme-boot'), false);
+  assert.equal(radio.includes('data-theme-color'), false);
+  const radioCss = readFileSync(new URL('../css/radio.css', import.meta.url), 'utf8');
+  assert.equal(radioCss.includes('--theme'), false);
+  // Seletor no perfil bloqueado para não-VIP, benefício na vip.html sem
+  // emoji de coroa padrão, e regras só com badge + lista fechada.
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  assert.equal(player.includes('id="theme-color-picker"'), true);
+  assert.equal(player.includes('Cor do site'), true);
+  const vip = readFileSync(new URL('../vip.html', import.meta.url), 'utf8');
+  assert.equal(vip.includes('Cor do site'), true);
+  assert.equal(vip.includes('vip-theme-dots'), true);
+  assert.equal(vip.includes('👑'), false);
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.equal(rules.includes("function allowedThemeColor(value)"), true);
+  assert.equal(rules.includes("'roxo', 'azul', 'verde', 'laranja', 'vermelho', 'rosa', 'ciano', 'dourado'"), true);
+  assert.equal(rules.includes("hasVipBadge(resource.data)\n              && allowedThemeColor(request.resource.data.themeColor)"), true);
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(app.includes('syncThemeFromProfile(profile, signedInUser)'), true);
+  assert.equal(app.includes("linear-gradient(90deg, var(--theme)"), true);
 });
 
 console.log(`\n${passed} verificações passaram.`);

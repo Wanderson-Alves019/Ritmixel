@@ -111,3 +111,29 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   mesma ordem (Letra → Modo festa) e visual.
 - Ganhar VIP logado mostra os botões sem recarregar; perder o VIP esconde
   os botões e fecha painel de letra/Modo festa abertos.
+
+## Cor do site para VIP (01/01/2027)
+
+- Novo benefício: **Cor do site** no Meu perfil, com 8 cores — Roxo
+  (padrão atual), Azul, Verde, Laranja, Vermelho, Rosa, Ciano e Dourado.
+  Não-VIP vê a opção bloqueada, com selo desenhado e caminho para a
+  `vip.html`, no mesmo padrão do nome e do maguinho especial.
+- Tema por variáveis CSS (`--theme` e família): botões principais, barra
+  de progresso/volume, destaques, bordas, item ativo da barra lateral e
+  foco acompanham a cor. Fundo escuro, textos, capas e cores semânticas
+  (erro, sucesso, reações, dourado VIP) não mudam. O roxo padrão é
+  idêntico ao visual de antes.
+- Vale no player, no início, na página VIP e nas páginas legais. A
+  **rádio não muda**: mantém a cor padrão dela (laranja), mesmo com tema
+  escolhido — `body.radio-page` reseta as variáveis e o boot do tema nem
+  entra na `radio.html`.
+- A escolha salva no perfil (`themeColor`, lista fechada) e vale em
+  qualquer aparelho. Cache local amarrado ao UID aplica a cor antes da
+  primeira pintura, sem vazar o tema para visitante ou outra conta.
+- Perder o VIP volta ao roxo na hora (a escolha guardada não aplica);
+  voltar a ser VIP reaplica. Ganhar VIP logado libera o seletor sem
+  recarregar, seguindo o perfil em tempo real.
+- Regras: `themeColor` só muda com badge `vip` e valor da lista fechada
+  (versão curta do GitHub reconciliada e cópia expandida local coerente,
+  sem inventar `djRooms`). **Pendente:** publicar as regras no Firebase
+  para a gravação da cor valer em produção.
