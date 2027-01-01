@@ -68,18 +68,23 @@ export function sanitizeDjRoomStats(stats) {
 // dos votos atuais da fila; o resto vem dos contadores gravados.
 export function summarizeDjRoomStats(room) {
   const stats = sanitizeDjRoomStats(room?.stats);
-  let mostUsedReaction = null;
-  for (const reaction of DJ_REACTIONS) {
-    const total = stats.reactionCounts[reaction.type];
-    if (total > 0 && (!mostUsedReaction || total > mostUsedReaction.total)) {
-      mostUsedReaction = { type: reaction.type, label: reaction.label, total };
-    }
-  }
+  // Reação mais usada vem dos votos ATUAIS da fila (todas as 8, incluindo
+  // as exclusivas VIP), não dos contadores acumulados: trocar ou retirar
+  // um voto não pode deixar uma reação antiga vencendo no painel.
+  const currentCounts = Object.fromEntries(DJ_REACTIONS.map((reaction) => [reaction.type, 0]));
   let mostReactedTrack = null;
   for (const entry of Array.isArray(room?.queue) ? room.queue : []) {
     const summary = summarizeDjQueueItemReactions(room, djQueueItemKey(entry));
+    for (const reaction of DJ_REACTIONS) currentCounts[reaction.type] += summary.counts[reaction.type];
     if (summary.total > 0 && (!mostReactedTrack || summary.total > mostReactedTrack.total)) {
       mostReactedTrack = { title: entry.title || 'Faixa do YouTube', artist: entry.artist || '', total: summary.total };
+    }
+  }
+  let mostUsedReaction = null;
+  for (const reaction of DJ_REACTIONS) {
+    const total = currentCounts[reaction.type];
+    if (total > 0 && (!mostUsedReaction || total > mostUsedReaction.total)) {
+      mostUsedReaction = { type: reaction.type, label: reaction.label, total };
     }
   }
   return { ...stats, mostUsedReaction, mostReactedTrack };

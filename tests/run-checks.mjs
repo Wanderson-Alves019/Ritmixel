@@ -792,9 +792,28 @@ check('VIP: estatísticas da sala sanitizadas e resumidas', () => {
   assert.equal(stats.peakParticipants, 25);
   assert.equal(stats.reactionCounts.lixo, undefined);
   const summary = summarizeDjRoomStats(room);
-  assert.equal(summary.mostUsedReaction.type, 'coroa');
+  // Mais usada vem dos votos atuais (fogo 2, coroa 1), não do contador
+  // acumulado (coroa 5): trocar/retirar voto não deixa reação antiga vencer.
+  assert.equal(summary.mostUsedReaction.type, 'fogo');
+  assert.equal(summary.mostUsedReaction.total, 2);
   assert.equal(summary.mostReactedTrack.title, 'Música B');
   assert.equal(summary.mostReactedTrack.total, 2);
+  // Cenário do print: voto atual é VIP e o acumulado tinha raiva antiga.
+  const printRoom = {
+    queue: [{ queueId: 'q1', title: 'Acorda Pedrinho' }],
+    queueReactions: { q1: { a: 'fogo' } },
+    stats: { totalReactions: 3, reactionCounts: { raiva: 1, alegre: 1, fogo: 1 } },
+  };
+  assert.equal(summarizeDjRoomStats(printRoom).mostUsedReaction.type, 'fogo');
+  assert.equal(summarizeDjQueueItemReactions(printRoom, 'q1').percentages.fogo, 100);
+});
+
+check('Sala DJ: resumo da fila e barras têm cor para as 8 reações', () => {
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  for (const type of ['alegre', 'triste', 'neutro', 'raiva', 'coroa', 'fogo', 'estrela', 'diamante']) {
+    assert.match(css, new RegExp(`\\.dj-queue-reaction\\[data-reaction="${type}"\\] \\.dj-queue-reaction-icon \\{ stroke:`), `pílula da fila sem cor: ${type}`);
+    assert.match(css, new RegExp(`\\.dj-reaction-bar-row\\[data-reaction="${type}"\\] \\.dj-reaction-bar > i \\{ background:`), `barra sem cor: ${type}`);
+  }
 });
 
 check('VIP: letra LRC parse e linha atual', () => {
