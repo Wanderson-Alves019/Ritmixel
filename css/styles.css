@@ -3505,3 +3505,156 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
   .vip-benefit-card, .vip-special-showcase figure, .vip-detail-card { transition:none; }
   .vip-benefit-card:hover, .vip-special-showcase figure:hover, .vip-detail-card:hover { transform:none; }
 }
+
+/* Cápsula do tempo, passaporte, fita da turma e prateleira de vinis */
+.four-modal { width: min(100%, 680px); max-height: min(88vh, 820px); }
+.four-form { display: grid; gap: 12px; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--theme) 7%, rgba(8, 12, 27, .45)); }
+.four-form label { display: grid; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; min-width: 0; }
+.four-form input[type="url"], .four-form input[type="text"], .four-form select, .four-form textarea {
+  width: 100%; min-width: 0; min-height: 48px; padding: 11px 13px; border: 1px solid var(--line-strong);
+  border-radius: 12px; background: rgba(10, 7, 24, .72); color: var(--text); font-size: 16px;
+}
+.four-form textarea { resize: vertical; line-height: 1.45; }
+.four-form input:focus-visible, .four-form select:focus-visible, .four-form textarea:focus-visible {
+  outline: 2px solid var(--theme-light); outline-offset: 2px;
+}
+.four-check { display: flex !important; align-items: center; gap: 10px; font-weight: 500 !important; cursor: pointer; }
+.four-check input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--theme); }
+.four-check-test { color: var(--muted) !important; font-size: 12px !important; }
+.four-form-inline { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.four-primary {
+  min-height: 48px; padding: 11px 18px; border: 0; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(120deg, var(--theme-deep), var(--theme)); color: #fff; font-weight: 700;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--theme) 35%, transparent);
+}
+.four-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.four-primary:focus-visible, .four-chip-button:focus-visible, .four-ghost:focus-visible, .vinyl-disc:focus-visible, .four-tape-tab:focus-visible {
+  outline: 2px solid #ffcf78; outline-offset: 2px;
+}
+.four-chip-button {
+  min-height: 44px; padding: 9px 14px; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: color-mix(in srgb, var(--theme) 16%, transparent); color: var(--text); font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.four-chip-button.is-voted { background: linear-gradient(120deg, var(--theme-deep), var(--theme)); color: #fff; border-color: transparent; }
+.four-ghost { min-height: 40px; padding: 7px 10px; border: 0; border-radius: 999px; background: transparent; color: #ff9db4; cursor: pointer; font-size: 12px; font-weight: 600; }
+.four-muted { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.four-empty { margin: 0; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 14px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.four-subtitle { margin: 20px 0 10px; font: 600 16px/1.25 var(--font-heading); }
+.four-list { display: grid; gap: 10px; }
+.four-card { padding: 14px; border: 1px solid var(--line); border-radius: 15px; background: rgba(8, 12, 27, .42); min-width: 0; }
+.four-card-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.four-card-head > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.four-card-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.four-card-head small { color: var(--muted); font-size: 11px; }
+.four-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 auto; border-radius: 12px; background: color-mix(in srgb, var(--theme) 18%, transparent); color: var(--theme-light); }
+.four-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.four-tag { padding: 3px 8px; border-radius: 999px; background: rgba(255, 207, 120, .16); color: #ffcf78; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.four-login-notice { display: grid; gap: 12px; padding: 18px; border: 1px dashed var(--line-strong); border-radius: 16px; }
+.four-login-notice p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.four-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.four-track { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.four-track img { width: 72px; height: 54px; flex: 0 0 auto; border-radius: 10px; object-fit: cover; }
+.four-track > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.four-track strong, .four-track small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.four-track small { color: var(--muted); }
+
+/* Cápsula */
+.capsule-card.is-sealed { border-style: dashed; }
+.capsule-card .four-muted { margin-top: 10px; }
+.capsule-card > .four-primary { margin-top: 12px; }
+.four-capsule-opened { display: grid; gap: 12px; margin-top: 12px; animation: capsule-open .7s ease both; }
+.four-capsule-message { margin: 0; padding: 13px 15px; border-left: 3px solid var(--theme-light); border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--theme) 10%, transparent); color: var(--text); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+@keyframes capsule-open { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* Passaporte */
+.passport-section { margin-top: 22px; }
+.passport-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.passport-head > div { display: grid; gap: 2px; }
+.passport-head strong { font: 600 19px/1.2 var(--font-heading); }
+.passport-head small { color: var(--muted); }
+.passport-bar { flex: 1 1 140px; height: 12px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .1); }
+.passport-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--theme-deep), var(--theme-light)); }
+.passport-group { margin-bottom: 14px; }
+.passport-group h4 { margin: 0 0 8px; color: #ffcf78; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.passport-stamps { display: flex; flex-wrap: wrap; gap: 7px; }
+.passport-stamp {
+  padding: 6px 10px; border: 1.5px dashed rgba(157, 163, 189, .4); border-radius: 8px;
+  color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; transform: rotate(-1.2deg);
+}
+.passport-stamp.is-earned {
+  border: 1.5px solid color-mix(in srgb, var(--theme-light) 75%, transparent);
+  background: color-mix(in srgb, var(--theme) 20%, transparent); color: var(--theme-soft);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--theme) 12%, transparent);
+}
+.passport-public p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.passport-public strong { color: var(--text); }
+
+/* Fita da turma */
+.four-tape-tabs { display: grid; gap: 9px; margin-bottom: 16px; }
+.four-tape-tab {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 12px; text-align: left;
+  border: 1px solid var(--line); border-radius: 14px; background: rgba(8, 12, 27, .42); cursor: pointer;
+}
+.four-tape-tab.is-selected { border-color: var(--theme-light); background: color-mix(in srgb, var(--theme) 13%, transparent); }
+.four-tape-tab img { width: 54px; height: 54px; flex: 0 0 auto; border-radius: 9px; object-fit: cover; }
+.four-tape-tab span { display: grid; gap: 2px; min-width: 0; }
+.four-tape-tab strong, .four-tape-tab small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.four-tape-tab small { color: var(--muted); }
+.collab-cover { display: flex; align-items: center; gap: 14px; margin-bottom: 13px; min-width: 0; }
+.collab-cover img { width: 84px; height: 84px; flex: 0 0 auto; border-radius: 13px; object-fit: cover; box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
+.collab-cover > div { display: grid; gap: 4px; min-width: 0; }
+.collab-cover strong { font: 600 19px/1.2 var(--font-heading); overflow-wrap: anywhere; }
+.collab-cover small { color: var(--muted); line-height: 1.45; }
+.collab-participants { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.collab-participant { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.collab-participant img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.collab-participant .four-ghost { min-height: 28px; padding: 2px 6px; font-size: 15px; }
+.collab-entry { display: flex; align-items: center; gap: 12px; }
+.collab-position { flex: 0 0 auto; color: #ffcf78; font: 700 15px var(--font-heading); }
+.collab-entry > img { width: 66px; height: 50px; flex: 0 0 auto; border-radius: 9px; object-fit: cover; }
+.collab-entry-copy { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.collab-entry-copy strong, .collab-entry-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collab-entry-copy small { color: var(--muted); font-size: 11px; }
+.collab-votes { color: var(--theme-soft) !important; font-weight: 600; }
+
+/* Prateleira de vinis */
+.vinyl-shelf-section { margin-top: 22px; }
+.vinyl-shelf { display: flex; align-items: flex-end; gap: 8px; padding: 16px 14px 0; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--theme) 8%, transparent), rgba(8, 12, 27, .35)); overflow: hidden; }
+.vinyl-shelf-maguinho { width: 74px; height: 74px; flex: 0 0 auto; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+.vinyl-shelf-discs {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(92px, 1fr); gap: 12px;
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: thin;
+  border-bottom: 8px solid color-mix(in srgb, var(--theme-deep) 55%, #2a143a);
+}
+.vinyl-disc { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 6px 4px; border: 0; border-radius: 14px; background: transparent; cursor: pointer; text-align: center; }
+.vinyl-disc:hover { background: color-mix(in srgb, var(--theme) 10%, transparent); }
+.vinyl-disc-art {
+  position: relative; display: block; width: 82px; height: 82px; border-radius: 50%;
+  background: repeating-radial-gradient(circle, #17101f 0 3px, #241631 3px 5px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  animation: vinyl-spin 14s linear infinite;
+}
+.vinyl-disc.is-favorite .vinyl-disc-art { box-shadow: 0 0 0 2px #ffcf78, 0 14px 30px rgba(0, 0, 0, .55); }
+.vinyl-disc-art img { position: absolute; inset: 24%; width: 52%; height: 52%; border-radius: 50%; object-fit: cover; }
+.vinyl-disc-art i { position: absolute; inset: 45.5%; border-radius: 50%; background: var(--night); box-shadow: 0 0 0 2px rgba(255, 255, 255, .22); }
+.vinyl-disc strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.vinyl-disc small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+@keyframes vinyl-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 560px) {
+  .four-modal { padding: 24px 16px; }
+  .four-form-inline { grid-template-columns: minmax(0, 1fr); }
+  .four-form-inline .four-primary, .four-form-inline .four-chip-button { width: 100%; }
+  .collab-entry { flex-wrap: wrap; }
+  .collab-entry-copy { flex-basis: calc(100% - 118px); }
+  .vinyl-shelf { padding: 12px 10px 0; }
+  .vinyl-shelf-maguinho { width: 54px; height: 54px; }
+  .vinyl-disc-art { width: 70px; height: 70px; }
+  .vinyl-shelf-discs { grid-auto-columns: 84px; }
+  .four-track img { width: 60px; height: 46px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl-disc-art { animation: none; }
+  .four-capsule-opened { animation: none; }
+}

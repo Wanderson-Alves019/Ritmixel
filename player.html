@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script src="./js/theme-boot.js?v=20270101-6"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20270101-6" />
+    <script src="./js/theme-boot.js?v=20270101-7"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20270101-7" />
   </head>
   <body class="player-page">
     <div class="player-backdrop" aria-hidden="true">
@@ -40,6 +40,8 @@
       <a class="nav-link playlists-nav" href="#playlist-modal" aria-label="Minhas playlists" aria-haspopup="dialog" aria-controls="playlist-modal" aria-expanded="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="12.5" rx="2.2"/><circle cx="8.4" cy="11.6" r="1.9"/><circle cx="15.6" cy="11.6" r="1.9"/><path d="M8.4 11.6h7.2M6.8 18.5l1.6-2.6h7.2l1.6 2.6"/></svg>Playlists</a>
       <a class="nav-link notifications-nav" href="#notifications-section" aria-haspopup="dialog" aria-controls="notifications-modal" aria-expanded="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16.6v-5.2a6 6 0 0 1 12 0v5.2l1.3 2.4H4.7Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>Notificações <span class="notification-badge" id="notification-count" hidden>0</span></a>
       <a class="nav-link friends-nav" href="#friends-section" aria-haspopup="dialog" aria-controls="friends-modal" aria-expanded="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8.6" r="3.2"/><path d="M3.4 19.6c.7-3 2.8-4.6 5.6-4.6s4.9 1.6 5.6 4.6"/><path d="M15.6 5.9a3.2 3.2 0 0 1 0 5.5M17.9 15.4c1.6.7 2.6 2.1 3 4.2"/></svg>Amigos e perfis</a>
+      <a class="nav-link capsule-nav" id="capsule-nav" href="#capsula-do-tempo" aria-haspopup="dialog" aria-controls="capsule-modal" aria-expanded="false" aria-label="Cápsula do tempo musical"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4.2"/><path d="M12 9.8V12l1.6 1.2"/></svg>Cápsula do tempo</a>
+      <a class="nav-link collab-nav" id="collab-nav" href="#fita-da-turma" aria-haspopup="dialog" aria-controls="collab-modal" aria-expanded="false" aria-label="Fita colaborativa do ano"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="12.5" rx="2.2"/><circle cx="8.4" cy="11.6" r="1.9"/><circle cx="15.6" cy="11.6" r="1.9"/><path d="M8.4 11.6h7.2M6.8 18.5l1.6-2.6h7.2l1.6 2.6"/></svg>Fita da turma</a>
       <a class="nav-link warped-vinyl-nav" id="warped-vinyl-nav" href="#vinil-empenado" hidden aria-haspopup="dialog" aria-controls="warped-vinyl-modal" aria-expanded="false" aria-label="Vinil empenado: usuários bloqueados"><svg class="warped-vinyl-disc warped-vinyl-nav-disc" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3c8-1 16 3 21 9 6 7 8 16 6 25-2 10-9 18-18 22-8 3-17 2-24-3C9 50 4 41 5 31 6 20 13 10 23 6c3-1 6-2 9-3Z" fill="#10071d" stroke="#ff72dd" stroke-width="2"/><path d="M32 11c6 0 12 3 16 8 4 6 5 13 3 19-2 7-8 13-15 15-6 2-13 1-18-3-6-4-9-11-8-18 1-8 6-15 13-18 3-1 6-2 9-3Z" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.4"/><path d="M32 18c5 0 9 2 12 6 3 4 4 10 2 15-2 5-6 9-11 11-5 1-10 0-14-3-4-3-7-8-6-14 1-6 5-11 10-13 2-1 5-2 7-2Z" fill="none" stroke="rgba(188,170,255,.45)" stroke-width="1.4"/><circle cx="32" cy="32" r="10" fill="#db00c9"/><circle cx="32" cy="32" r="7.5" fill="#ff72dd" opacity=".55"/><circle cx="32" cy="32" r="2.4" fill="#fff"/><path d="M15 18c5-5 12-8 19-7" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2" stroke-linecap="round"/></svg>Vinil empenado <span class="warped-vinyl-count" id="warped-vinyl-count" hidden>0</span></a>
       <a class="nav-link dj-nav" href="#dj-section" aria-haspopup="dialog" aria-controls="dj-modal" aria-expanded="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 15v-2.6a7.5 7.5 0 0 1 15 0V15"/><rect x="3.4" y="13.8" width="4" height="6.4" rx="1.8"/><rect x="16.6" y="13.8" width="4" height="6.4" rx="1.8"/><path d="M19.6 20.2c-.6 1-1.9 1.6-3.6 1.6h-2.4"/></svg>Sala DJ</a>
       <a class="nav-link shortcuts-nav" id="shortcuts-nav" href="#atalhos" aria-haspopup="dialog" aria-controls="shortcuts-panel" aria-expanded="false" aria-label="Atalhos de teclado"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.8" y="6.5" width="18.4" height="11" rx="2.2"/><path d="M6 10h.01M9.3 10h.01M12.6 10h.01M15.9 10h.01M18.6 10h.01M6 13.4h.01M18.6 13.4h.01M9.3 13.8h5.4"/></svg>Atalhos</a>
@@ -246,6 +248,11 @@
           <section class="listening-card profile-now-playing" id="profile-now-playing" hidden aria-live="polite" aria-label="Música que você está ouvindo">
             <div class="listening-card-heading"><div class="listening-title-group"><span class="listening-icon">♫</span><div><span class="section-kicker">SUA FREQUÊNCIA</span><h3>Ouvindo agora</h3></div></div><span class="listening-live-indicator"><i class="listening-dot is-active"></i> AO VIVO</span></div>
             <div class="profile-now-playing-track" id="profile-now-playing-track"></div>
+          </section>
+
+          <section class="vinyl-shelf-section" aria-labelledby="vinyl-shelf-title">
+            <div class="profile-section-heading"><span class="section-kicker">SUA COLEÇÃO</span><h3 id="vinyl-shelf-title">Prateleira de vinis</h3><p>Seus artistas mais ouvidos, girando na prateleira. Toque num vinil para adicionar a música mais ouvida dele na fila.</p></div>
+            <div id="vinyl-shelf-body"><p class="four-empty">Entre com Google para montar sua prateleira de vinis.</p></div>
           </section>
 
           <section class="profile-badges-section" aria-labelledby="profile-badges-title">
@@ -535,6 +542,10 @@
           <div class="profile-section-heading"><h3 id="achievements-title">Conquistas e selos</h3><p id="achievements-summary">Suas marcas no Ritmixel.</p></div>
           <div class="achievements-grid" id="achievements-grid"></div>
         </section>
+        <section class="passport-section" aria-labelledby="passport-title">
+          <div class="profile-section-heading"><h3 id="passport-title">Passaporte musical</h3><p>Carimbos de gêneros, países e décadas que você já ouviu.</p></div>
+          <div id="passport-body"><p class="four-empty">Entre com Google para ver seu passaporte musical.</p></div>
+        </section>
       </section>
     </div>
 
@@ -591,6 +602,26 @@
 
     
     <div class="shortcuts-backdrop" id="shortcuts-backdrop" hidden></div>
+    <div class="profile-modal-backdrop" id="capsule-modal" hidden>
+      <section class="notification-modal four-modal panel" role="dialog" aria-modal="true" aria-labelledby="capsule-title" aria-describedby="capsule-description">
+        <button class="profile-modal-close" id="capsule-close" type="button" aria-label="Fechar cápsula do tempo">×</button>
+        <span class="section-kicker">PARA DAQUI A UM ANO</span>
+        <h2 id="capsule-title">Cápsula do tempo musical</h2>
+        <p id="capsule-description">Guarde uma música com um recado para você ou para um amigo. A cápsula fica lacrada e só abre daqui a um ano, com cerimônia e a música entrando na fila.</p>
+        <div id="capsule-content"></div>
+      </section>
+    </div>
+
+    <div class="profile-modal-backdrop" id="collab-modal" hidden>
+      <section class="notification-modal four-modal panel" role="dialog" aria-modal="true" aria-labelledby="collab-title" aria-describedby="collab-description">
+        <button class="profile-modal-close" id="collab-close" type="button" aria-label="Fechar fita da turma">×</button>
+        <span class="section-kicker">A FITA DO ANO, JUNTOS</span>
+        <h2 id="collab-title">Fita colaborativa do ano</h2>
+        <p id="collab-description">Monte com os amigos a fita oficial da turma: cada pessoa indica até 3 músicas, todo mundo vota nas indicações dos outros e o dono encerra gerando a fita na ordem dos votos, com capa e créditos.</p>
+        <div id="collab-content"></div>
+      </section>
+    </div>
+
     <aside class="shortcuts-panel" id="shortcuts-panel" role="dialog" aria-modal="false" aria-labelledby="shortcuts-title" hidden>
       <button class="profile-modal-close" id="shortcuts-close" type="button" aria-label="Fechar atalhos de teclado">×</button>
       <span class="section-kicker">TECLADO NA MÃO</span>
@@ -601,7 +632,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
-    <script type="module" src="./js/app.js?v=20270101-6"></script>
-    <script type="module" src="./js/connectivity.js?v=20270101-6"></script>
+    <script type="module" src="./js/app.js?v=20270101-7"></script>
+    <script type="module" src="./js/connectivity.js?v=20270101-7"></script>
   </body>
 </html>

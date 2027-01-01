@@ -158,7 +158,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=eJEKHdvntPI"
+        "youtube_link": "https://www.youtube.com/watch?v=eJEKHdvntPI",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "Dynamite",
@@ -167,7 +168,8 @@
         ],
         "origem": "Coreia do Sul",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=gdZLi9oWNZg"
+        "youtube_link": "https://www.youtube.com/watch?v=gdZLi9oWNZg",
+        "genero": "K-pop"
       },
       {
         "titulo": "Desce pro Play (pa pa pa)",
@@ -178,7 +180,8 @@
         ],
         "origem": "Brasil / Estados Unidos",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=QRRQwVzMSnI"
+        "youtube_link": "https://www.youtube.com/watch?v=QRRQwVzMSnI",
+        "genero": "Funk"
       },
       {
         "titulo": "Graveto (Ao Vivo)",
@@ -187,7 +190,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=CKtHg1jBREY"
+        "youtube_link": "https://www.youtube.com/watch?v=CKtHg1jBREY",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Levitating",
@@ -196,7 +200,8 @@
         ],
         "origem": "Reino Unido",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=TUVcZfQe-Kw"
+        "youtube_link": "https://www.youtube.com/watch?v=TUVcZfQe-Kw",
+        "genero": "Pop"
       },
       {
         "titulo": "Recairei (Ao Vivo)",
@@ -205,7 +210,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=bKnB-0fSwDA"
+        "youtube_link": "https://www.youtube.com/watch?v=bKnB-0fSwDA",
+        "genero": "Piseiro"
       },
       {
         "titulo": "WAP",
@@ -215,7 +221,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=Wc5IbN4xw70"
+        "youtube_link": "https://www.youtube.com/watch?v=Wc5IbN4xw70",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "Rain On Me",
@@ -225,7 +232,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=AoAm4om0wTs"
+        "youtube_link": "https://www.youtube.com/watch?v=AoAm4om0wTs",
+        "genero": "Pop"
       },
       {
         "titulo": "Me Gusta",
@@ -236,7 +244,8 @@
         ],
         "origem": "Brasil / Estados Unidos / Porto Rico",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=kIbjHtE4fd8"
+        "youtube_link": "https://www.youtube.com/watch?v=kIbjHtE4fd8",
+        "genero": "Funk"
       },
       {
         "titulo": "cardigan",
@@ -245,7 +254,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=K-a8s8OLBSE"
+        "youtube_link": "https://www.youtube.com/watch?v=K-a8s8OLBSE",
+        "genero": "Indie"
       },
       {
         "titulo": "Mood",
@@ -255,7 +265,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=GrAchTdepsU"
+        "youtube_link": "https://www.youtube.com/watch?v=GrAchTdepsU",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "Despedida de Casal",
@@ -266,7 +277,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=ey-8Q92nIVs",
         "data_lancamento": "2020-11-19",
-        "fonte_data": "https://music.apple.com/us/album/despedida-de-casal-single/1540853692"
+        "fonte_data": "https://music.apple.com/us/album/despedida-de-casal-single/1540853692",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Amores e Flores",
@@ -277,7 +289,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=GxQHvoEacRk",
         "data_lancamento": "2020-10-23",
-        "fonte_data": "https://www.youtube.com/watch?v=GxQHvoEacRk"
+        "fonte_data": "https://www.youtube.com/watch?v=GxQHvoEacRk",
+        "genero": "MPB"
       },
       {
         "titulo": "Amor e Fé",
@@ -288,7 +301,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=iZq0u3quAqo",
         "data_lancamento": "2020-08-21",
-        "fonte_data": "https://music.apple.com/us/album/cheiro-do-mato-ac%C3%BAstico-ep/1526849095"
+        "fonte_data": "https://music.apple.com/us/album/cheiro-do-mato-ac%C3%BAstico-ep/1526849095",
+        "genero": "Rap e hip-hop"
       }
     ],
     "2021": [
@@ -299,7 +313,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=_Bjf-iExroI"
+        "youtube_link": "https://www.youtube.com/watch?v=_Bjf-iExroI",
+        "genero": "Pop"
       },
       {
         "titulo": "Stay",
@@ -309,7 +324,8 @@
         ],
         "origem": "Austrália / Canadá",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=kTJczUoc26U"
+        "youtube_link": "https://www.youtube.com/watch?v=kTJczUoc26U",
+        "genero": "Pop"
       },
       {
         "titulo": "good 4 u",
@@ -318,7 +334,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=o6Tf-xcVB_o"
+        "youtube_link": "https://www.youtube.com/watch?v=o6Tf-xcVB_o",
+        "genero": "Pop"
       },
       {
         "titulo": "MONTERO (Call Me By Your Name)",
@@ -327,7 +344,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=NIlz3g3DgCU"
+        "youtube_link": "https://www.youtube.com/watch?v=NIlz3g3DgCU",
+        "genero": "Pop"
       },
       {
         "titulo": "Batom de Cereja (Ao Vivo)",
@@ -336,7 +354,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=ceDbVYpG6ug"
+        "youtube_link": "https://www.youtube.com/watch?v=ceDbVYpG6ug",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Baby Me Atende",
@@ -346,7 +365,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=WoWEBwgeeuo"
+        "youtube_link": "https://www.youtube.com/watch?v=WoWEBwgeeuo",
+        "genero": "Piseiro"
       },
       {
         "titulo": "Ficha Limpa (Ao Vivo)",
@@ -355,7 +375,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=Yj_afeym4EM"
+        "youtube_link": "https://www.youtube.com/watch?v=Yj_afeym4EM",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Morena",
@@ -364,7 +385,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=ZIiQ1jMqhVM"
+        "youtube_link": "https://www.youtube.com/watch?v=ZIiQ1jMqhVM",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Toxic",
@@ -375,7 +397,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=Mvaosumc4hU",
         "data_lancamento": "2021-10-29",
-        "fonte_data": "https://music.apple.com/us/album/toxic-single/1592538954"
+        "fonte_data": "https://music.apple.com/us/album/toxic-single/1592538954",
+        "genero": "Indie"
       },
       {
         "titulo": "Amarelo, azul e branco",
@@ -387,7 +410,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=GtvS897PiyQ",
         "data_lancamento": "2021-01-01",
-        "fonte_data": "https://music.apple.com/us/song/amarelo-azul-e-branco/1544370088"
+        "fonte_data": "https://music.apple.com/us/song/amarelo-azul-e-branco/1544370088",
+        "genero": "MPB"
       },
       {
         "titulo": "Pra Melhorar",
@@ -401,7 +425,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=G3SHN7pmDHE",
         "data_lancamento": "2021-07-01",
         "fonte_data": "https://music.apple.com/us/song/pra-melhorar/1813019788",
-        "observacao": "A faixa aparece no catálogo em 2021; o lançamento como single/impulso promocional posterior pode mostrar outra data. Classificada pela primeira publicação."
+        "observacao": "A faixa aparece no catálogo em 2021; o lançamento como single/impulso promocional posterior pode mostrar outra data. Classificada pela primeira publicação.",
+        "genero": "MPB"
       },
       {
         "titulo": "deja vu",
@@ -413,7 +438,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=cii6ruuycQA",
         "ano_lancamento": 2021,
         "fonte_data": "https://music.apple.com/us/song/1560735548",
-        "data_lancamento": "2021-04-01"
+        "data_lancamento": "2021-04-01",
+        "genero": "Pop"
       },
       {
         "titulo": "Butter",
@@ -425,7 +451,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=WMweEpGlu_U",
         "ano_lancamento": 2021,
         "fonte_data": "https://music.apple.com/us/song/butter/1598666350",
-        "data_lancamento": "2021-05-21"
+        "data_lancamento": "2021-05-21",
+        "genero": "K-pop"
       },
       {
         "titulo": "Meu Pedaço de Pecado",
@@ -437,7 +464,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=H1DEczvTjgE",
         "ano_lancamento": 2021,
         "fonte_data": "https://music.apple.com/bm/album/meu-peda%C3%A7o-de-pecado-single/1669766682",
-        "data_lancamento": "2021-05-28"
+        "data_lancamento": "2021-05-28",
+        "genero": "Piseiro"
       },
       {
         "titulo": "la di die (feat. Jaden Hossler)",
@@ -450,7 +478,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=e0MuToADnt8",
         "ano_lancamento": 2021,
         "fonte_data": "https://music.apple.com/us/album/la-di-die-feat-jaden-hossler-single/1551375713",
-        "data_lancamento": "2021-02-19"
+        "data_lancamento": "2021-02-19",
+        "genero": "Indie"
       },
       {
         "titulo": "Lisboa",
@@ -464,7 +493,8 @@
         "ano_lancamento": 2021,
         "data_lancamento": "2021-01-01",
         "fonte_data": "https://www.youtube.com/watch?v=C-tx27kNNC8",
-        "observacao": "Faixa do álbum COR; o registro do lançamento via Virgin Music Group informa 2021-01-01."
+        "observacao": "Faixa do álbum COR; o registro do lançamento via Virgin Music Group informa 2021-01-01.",
+        "genero": "MPB"
       }
     ],
     "2022": [
@@ -475,7 +505,8 @@
         ],
         "origem": "Reino Unido",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=CjIUVRei27g"
+        "youtube_link": "https://www.youtube.com/watch?v=CjIUVRei27g",
+        "genero": "Pop"
       },
       {
         "titulo": "About Damn Time",
@@ -484,7 +515,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=JsOVJ1PAC6s"
+        "youtube_link": "https://www.youtube.com/watch?v=JsOVJ1PAC6s",
+        "genero": "Soul e R&B"
       },
       {
         "titulo": "Unholy",
@@ -494,7 +526,8 @@
         ],
         "origem": "Reino Unido / Alemanha",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=7QXDnWRy6MI"
+        "youtube_link": "https://www.youtube.com/watch?v=7QXDnWRy6MI",
+        "genero": "Pop"
       },
       {
         "titulo": "Me Porto Bonito",
@@ -504,7 +537,8 @@
         ],
         "origem": "Porto Rico",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=BeihlMOalMI"
+        "youtube_link": "https://www.youtube.com/watch?v=BeihlMOalMI",
+        "genero": "Reggaeton"
       },
       {
         "titulo": "I'm Good (Blue)",
@@ -514,7 +548,8 @@
         ],
         "origem": "França / Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=n3PDEYtPsuY"
+        "youtube_link": "https://www.youtube.com/watch?v=n3PDEYtPsuY",
+        "genero": "Eletrônica"
       },
       {
         "titulo": "Dançarina",
@@ -524,7 +559,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=I_gwjhvXxzM"
+        "youtube_link": "https://www.youtube.com/watch?v=I_gwjhvXxzM",
+        "genero": "Funk"
       },
       {
         "titulo": "Malvadão 3",
@@ -535,7 +571,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=i9NOkjmBszo"
+        "youtube_link": "https://www.youtube.com/watch?v=i9NOkjmBszo",
+        "genero": "Trap"
       },
       {
         "titulo": "Pipoco",
@@ -546,7 +583,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=-ATuHExsYMQ"
+        "youtube_link": "https://www.youtube.com/watch?v=-ATuHExsYMQ",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Acorda Pedrinho",
@@ -555,7 +593,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=_11H0unpm9Q"
+        "youtube_link": "https://www.youtube.com/watch?v=_11H0unpm9Q",
+        "genero": "Indie"
       },
       {
         "titulo": "Dengo",
@@ -564,7 +603,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=mqYjyQG11GQ"
+        "youtube_link": "https://www.youtube.com/watch?v=mqYjyQG11GQ",
+        "genero": "Piseiro"
       },
       {
         "titulo": "Kill Bill",
@@ -573,7 +613,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=SQnc1QibapQ"
+        "youtube_link": "https://www.youtube.com/watch?v=SQnc1QibapQ",
+        "genero": "Soul e R&B"
       },
       {
         "titulo": "Calm Down",
@@ -583,7 +624,8 @@
         ],
         "origem": "Nigéria / Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=WcIcVapfqXw"
+        "youtube_link": "https://www.youtube.com/watch?v=WcIcVapfqXw",
+        "genero": "Afrobeat"
       },
       {
         "titulo": "I Ain’t Worried",
@@ -594,7 +636,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=mNEUkkoUoIA",
         "data_lancamento": "2022-05-13",
-        "fonte_data": "https://music.apple.com/us/song/1621817894"
+        "fonte_data": "https://music.apple.com/us/song/1621817894",
+        "genero": "Pop"
       },
       {
         "titulo": "Light Switch",
@@ -605,7 +648,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=WFsAon_TWPQ",
         "data_lancamento": "2022-01-20",
-        "fonte_data": "https://music.apple.com/us/song/1633318329"
+        "fonte_data": "https://music.apple.com/us/song/1633318329",
+        "genero": "Pop"
       },
       {
         "titulo": "die first",
@@ -616,7 +660,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=Bgm2naUtoJo",
         "data_lancamento": "2022-06-24",
-        "fonte_data": "https://music.apple.com/us/album/die-first-single/1625179103"
+        "fonte_data": "https://music.apple.com/us/album/die-first-single/1625179103",
+        "genero": "Indie"
       },
       {
         "titulo": "Todo Seu (Ao Vivo)",
@@ -627,7 +672,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=lyHNzNMSZyw",
         "data_lancamento": "2022-05-05",
-        "fonte_data": "https://music.apple.com/br/album/todo-seu-ao-vivo-single/1620247332"
+        "fonte_data": "https://music.apple.com/br/album/todo-seu-ao-vivo-single/1620247332",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Understand",
@@ -639,7 +685,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=T2fjQrsKbAM",
         "ano_lancamento": 2022,
         "fonte_data": "https://music.apple.com/us/song/1614745610",
-        "data_lancamento": "2022-05-06"
+        "data_lancamento": "2022-05-06",
+        "genero": "Indie"
       },
       {
         "titulo": "IDGAF",
@@ -653,7 +700,8 @@
         "ano_lancamento": 2022,
         "data_lancamento": "2022-03-18",
         "fonte_data": "https://www.universalmusic.ca/2022/03/18/boywithuke-teams-up-with-blackbear-on-new-single-idgaf-accompanied-by-official-video/",
-        "observacao": "A gravadora Universal Music Canada anunciou o single em 18 mar. 2022; uma ficha Apple Music consultada exibia uma data posterior, então prevaleceu o comunicado contemporâneo da gravadora."
+        "observacao": "A gravadora Universal Music Canada anunciou o single em 18 mar. 2022; uma ficha Apple Music consultada exibia uma data posterior, então prevaleceu o comunicado contemporâneo da gravadora.",
+        "genero": "Indie"
       }
     ],
     "2023": [
@@ -664,7 +712,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=G7KNmW9a75Y"
+        "youtube_link": "https://www.youtube.com/watch?v=G7KNmW9a75Y",
+        "genero": "Pop"
       },
       {
         "titulo": "Seven (feat. Latto)",
@@ -674,7 +723,8 @@
         ],
         "origem": "Coreia do Sul / Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=QU9c0053UAU"
+        "youtube_link": "https://www.youtube.com/watch?v=QU9c0053UAU",
+        "genero": "K-pop"
       },
       {
         "titulo": "Cupid",
@@ -683,7 +733,8 @@
         ],
         "origem": "Coreia do Sul",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=Qc7_zRjH808"
+        "youtube_link": "https://www.youtube.com/watch?v=Qc7_zRjH808",
+        "genero": "K-pop"
       },
       {
         "titulo": "Nosso Quadro",
@@ -692,7 +743,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=jh00qOGBj8s"
+        "youtube_link": "https://www.youtube.com/watch?v=jh00qOGBj8s",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Leão (Decretos Reais)",
@@ -701,7 +753,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=xF2y-hTGhOw"
+        "youtube_link": "https://www.youtube.com/watch?v=xF2y-hTGhOw",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Erro Gostoso (Ao Vivo)",
@@ -710,7 +763,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=shlFgg6jKZA"
+        "youtube_link": "https://www.youtube.com/watch?v=shlFgg6jKZA",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Tá OK",
@@ -720,7 +774,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=Ttrt3F-rmhA"
+        "youtube_link": "https://www.youtube.com/watch?v=Ttrt3F-rmhA",
+        "genero": "Funk"
       },
       {
         "titulo": "Zona de Perigo",
@@ -729,7 +784,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=mfVFZoJ_TcE"
+        "youtube_link": "https://www.youtube.com/watch?v=mfVFZoJ_TcE",
+        "genero": "Axé"
       },
       {
         "titulo": "vampire",
@@ -741,7 +797,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=RlPNh_PBZb4",
         "ano_lancamento": 2023,
         "fonte_data": "https://music.apple.com/us/song/1694386830",
-        "data_lancamento": "2023-06-30"
+        "data_lancamento": "2023-06-30",
+        "genero": "Pop"
       }
     ],
     "2024": [
@@ -752,7 +809,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=eVli-tstM5E"
+        "youtube_link": "https://www.youtube.com/watch?v=eVli-tstM5E",
+        "genero": "Pop"
       },
       {
         "titulo": "Beautiful Things",
@@ -761,7 +819,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=PAl0KhPsUNw"
+        "youtube_link": "https://www.youtube.com/watch?v=PAl0KhPsUNw",
+        "genero": "Pop"
       },
       {
         "titulo": "BIRDS OF A FEATHER",
@@ -770,7 +829,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=ZFUANtR97L0"
+        "youtube_link": "https://www.youtube.com/watch?v=ZFUANtR97L0",
+        "genero": "Indie"
       },
       {
         "titulo": "Gata Only",
@@ -780,7 +840,8 @@
         ],
         "origem": "Chile",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=OCax_oKVzco"
+        "youtube_link": "https://www.youtube.com/watch?v=OCax_oKVzco",
+        "genero": "Reggaeton"
       },
       {
         "titulo": "APT.",
@@ -790,7 +851,8 @@
         ],
         "origem": "Coreia do Sul / Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=i_SsnRdgitA"
+        "youtube_link": "https://www.youtube.com/watch?v=i_SsnRdgitA",
+        "genero": "K-pop"
       },
       {
         "titulo": "Gosta de Rua",
@@ -799,7 +861,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=ZsN_0_6yEXk"
+        "youtube_link": "https://www.youtube.com/watch?v=ZsN_0_6yEXk",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Macetando",
@@ -809,7 +872,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=A__lNe6s7eI"
+        "youtube_link": "https://www.youtube.com/watch?v=A__lNe6s7eI",
+        "genero": "Axé"
       },
       {
         "titulo": "Escrito nas Estrelas (Ao Vivo)",
@@ -818,7 +882,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=Jy62vqvcDFI"
+        "youtube_link": "https://www.youtube.com/watch?v=Jy62vqvcDFI",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Coração Partido (Corazón Partío) (Ao Vivo)",
@@ -827,7 +892,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=F597qf-fZIo"
+        "youtube_link": "https://www.youtube.com/watch?v=F597qf-fZIo",
+        "genero": "Pagode"
       },
       {
         "titulo": "Die With A Smile",
@@ -837,7 +903,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=2Py-vVdF0is"
+        "youtube_link": "https://www.youtube.com/watch?v=2Py-vVdF0is",
+        "genero": "Pop"
       },
       {
         "titulo": "luther",
@@ -847,7 +914,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=l0wJqJT3gh8"
+        "youtube_link": "https://www.youtube.com/watch?v=l0wJqJT3gh8",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "back to friends",
@@ -856,7 +924,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=fOQ_-gZsnYQ"
+        "youtube_link": "https://www.youtube.com/watch?v=fOQ_-gZsnYQ",
+        "genero": "Indie"
       },
       {
         "titulo": "Apaga Apaga Apaga (Ao Vivo)",
@@ -865,7 +934,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=WLhMxtuZr70"
+        "youtube_link": "https://www.youtube.com/watch?v=WLhMxtuZr70",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "I Had Some Help",
@@ -877,7 +947,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=4QIZE708gJ4",
         "data_lancamento": "2024-05-10",
-        "fonte_data": "https://music.apple.com/us/album/i-had-some-help-feat-morgan-wallen-single/1744439045"
+        "fonte_data": "https://music.apple.com/us/album/i-had-some-help-feat-morgan-wallen-single/1744439045",
+        "genero": "Country"
       },
       {
         "titulo": "LIFETIMES",
@@ -888,7 +959,8 @@
         "mercado_destaque": "global",
         "youtube_link": "https://www.youtube.com/watch?v=vRkSjkGkhbE",
         "data_lancamento": "2024-08-08",
-        "fonte_data": "https://music.apple.com/us/song/lifetimes/1784833705"
+        "fonte_data": "https://music.apple.com/us/song/lifetimes/1784833705",
+        "genero": "Eletrônica"
       }
     ],
     "2025": [
@@ -899,7 +971,8 @@
         ],
         "origem": "Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=u2ah9tWTkmk"
+        "youtube_link": "https://www.youtube.com/watch?v=u2ah9tWTkmk",
+        "genero": "Pop"
       },
       {
         "titulo": "DtMF",
@@ -908,7 +981,8 @@
         ],
         "origem": "Porto Rico",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=v9T_MGfzq7I"
+        "youtube_link": "https://www.youtube.com/watch?v=v9T_MGfzq7I",
+        "genero": "Música latina"
       },
       {
         "titulo": "Golden",
@@ -920,7 +994,8 @@
         ],
         "origem": "Coreia do Sul / Estados Unidos",
         "mercado_destaque": "global",
-        "youtube_link": "https://www.youtube.com/watch?v=aDkTdnOomcs"
+        "youtube_link": "https://www.youtube.com/watch?v=aDkTdnOomcs",
+        "genero": "K-pop"
       },
       {
         "titulo": "Tubarões (Ao Vivo)",
@@ -929,7 +1004,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=10XarNSkw0s"
+        "youtube_link": "https://www.youtube.com/watch?v=10XarNSkw0s",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "P do Pecado (Ao Vivo)",
@@ -939,7 +1015,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=XC5LRrEV414"
+        "youtube_link": "https://www.youtube.com/watch?v=XC5LRrEV414",
+        "genero": "Pagode"
       },
       {
         "titulo": "Fui Mlk",
@@ -951,7 +1028,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=qmHlAD3qOUU"
+        "youtube_link": "https://www.youtube.com/watch?v=qmHlAD3qOUU",
+        "genero": "Funk"
       },
       {
         "titulo": "Cópia Proibida",
@@ -960,7 +1038,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=KgOHOREvPdk"
+        "youtube_link": "https://www.youtube.com/watch?v=KgOHOREvPdk",
+        "genero": "Arrocha"
       },
       {
         "titulo": "Posso Até Não Te Dar Flores",
@@ -973,7 +1052,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=bKJW7RReQwA"
+        "youtube_link": "https://www.youtube.com/watch?v=bKJW7RReQwA",
+        "genero": "Funk"
       },
       {
         "titulo": "Diário de um Cafajeste",
@@ -985,7 +1065,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=rnNV-IUhPEQ"
+        "youtube_link": "https://www.youtube.com/watch?v=rnNV-IUhPEQ",
+        "genero": "Funk"
       },
       {
         "titulo": "Eu Te Seguro (Ao Vivo)",
@@ -994,7 +1075,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=0sLdkuTkBQo"
+        "youtube_link": "https://www.youtube.com/watch?v=0sLdkuTkBQo",
+        "genero": "Sertanejo"
       }
     ],
     "2026": [
@@ -1008,7 +1090,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=J0HkF9E0KPA"
+        "youtube_link": "https://www.youtube.com/watch?v=J0HkF9E0KPA",
+        "genero": "Funk"
       },
       {
         "titulo": "Carnívoro",
@@ -1020,7 +1103,8 @@
         ],
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
-        "youtube_link": "https://www.youtube.com/watch?v=hToGSAFPwds"
+        "youtube_link": "https://www.youtube.com/watch?v=hToGSAFPwds",
+        "genero": "Funk"
       },
       {
         "titulo": "Touch & Go",
@@ -1030,7 +1114,8 @@
         "origem": "Brasil",
         "mercado_destaque": "Brasil",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=7wPjv8wWdpA"
+        "youtube_link": "https://www.youtube.com/watch?v=7wPjv8wWdpA",
+        "genero": "Pop"
       },
       {
         "titulo": "Go Easy",
@@ -1040,7 +1125,8 @@
         "origem": "Reino Unido",
         "mercado_destaque": "internacional",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=JFqqToGJ5q8"
+        "youtube_link": "https://www.youtube.com/watch?v=JFqqToGJ5q8",
+        "genero": "Pop"
       },
       {
         "titulo": "Starting from Zero (feat. Michael McDonald)",
@@ -1051,7 +1137,8 @@
         "origem": "França / Estados Unidos",
         "mercado_destaque": "internacional",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=hYvK824FQK8"
+        "youtube_link": "https://www.youtube.com/watch?v=hYvK824FQK8",
+        "genero": "Eletrônica"
       },
       {
         "titulo": "Crazy for You",
@@ -1061,7 +1148,8 @@
         "origem": "Estados Unidos",
         "mercado_destaque": "internacional",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=52PUF6bqAxA"
+        "youtube_link": "https://www.youtube.com/watch?v=52PUF6bqAxA",
+        "genero": "Indie"
       },
       {
         "titulo": "Flower in a Hurricane (feat. Tame Impala, SZA, King Gizzard & The Lizard Wizard)",
@@ -1074,7 +1162,8 @@
         "origem": "França / Austrália / Estados Unidos",
         "mercado_destaque": "internacional",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=D91NbRl07OY"
+        "youtube_link": "https://www.youtube.com/watch?v=D91NbRl07OY",
+        "genero": "Eletrônica"
       },
       {
         "titulo": "RHYNO",
@@ -1084,7 +1173,8 @@
         "origem": "Estados Unidos",
         "mercado_destaque": "internacional",
         "album_origem": "Grand Theft Auto VI: The Album (2026)",
-        "youtube_link": "https://www.youtube.com/watch?v=3Ev1PQEm7ns"
+        "youtube_link": "https://www.youtube.com/watch?v=3Ev1PQEm7ns",
+        "genero": "Trap"
       },
       {
         "titulo": "Dai Dai",
@@ -1097,7 +1187,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=fcnDmrtj6Sk",
         "data_lancamento": "2026-05-15",
         "fonte_data": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/shakira-and-burna-boy-dai-dai-the-official-song",
-        "observacao": "Anunciada pela FIFA como canção oficial da Copa do Mundo FIFA 2026."
+        "observacao": "Anunciada pela FIFA como canção oficial da Copa do Mundo FIFA 2026.",
+        "genero": "Afrobeat"
       },
       {
         "titulo": "BATE COXA",
@@ -1113,7 +1204,8 @@
         "data_lancamento": "2026-11-26",
         "fonte_data": "https://music.apple.com/us/album/bate-coxa-single/6835719422",
         "titulo_solicitado": "Batendo Coxa",
-        "observacao": "Título oficial do single é “BATE COXA” (sem “ndo”); data e créditos conforme Apple Music. Popularidade como hit não foi confirmada por chart independente."
+        "observacao": "Título oficial do single é “BATE COXA” (sem “ndo”); data e créditos conforme Apple Music. Popularidade como hit não foi confirmada por chart independente.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha dos Amigos 1.0 (Especial)",
@@ -1127,7 +1219,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=XluflVMFfYc",
         "data_lancamento": "2026-11-11",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha dos Amigos 2.0 (Especial)",
@@ -1141,7 +1234,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=LfKZTO1HyPU",
         "data_lancamento": "2026-11-11",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha dos Amigos 3.0 (Especial)",
@@ -1155,7 +1249,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=Vw2bmBv0CuE",
         "data_lancamento": "2026-11-11",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 011",
@@ -1169,7 +1264,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=im45iuYwIZg",
         "data_lancamento": "2026-11-25",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha dos Amigos 4.0",
@@ -1183,7 +1279,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=HIiHZtyg1JU",
         "data_lancamento": "2026-12-04",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 062",
@@ -1197,7 +1294,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=JBl3zhHpnzo",
         "data_lancamento": "2026-12-10",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha dos Amigos: Verão AgroPlay",
@@ -1211,7 +1309,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=J1IzMlgkjSw",
         "data_lancamento": "2026-12-15",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 085",
@@ -1225,7 +1324,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=icTqBQJTqIg",
         "data_lancamento": "2026-12-18",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 081",
@@ -1239,7 +1339,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=5A7XP6tBM2k",
         "data_lancamento": "2026-12-22",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 071",
@@ -1253,7 +1354,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=4PVFVCd8n5s",
         "data_lancamento": "2026-12-24",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 085, Vol. 2",
@@ -1267,7 +1369,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=4YuKuQdcGNg",
         "data_lancamento": "2026-12-29",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       },
       {
         "titulo": "Resenha 021",
@@ -1281,7 +1384,8 @@
         "mercado_destaque": "Brasil",
         "youtube_link": "https://www.youtube.com/watch?v=-1H9jDAVdP0",
         "data_lancamento": "2026-12-31",
-        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026.",
+        "genero": "Funk"
       }
     ],
     "2010-2019": [
@@ -1296,7 +1400,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=pRpeEdMmmQ0",
         "ano_lancamento": 2010,
         "fonte_data": "https://music.apple.com/us/song/waka-waka-this-time-for-africa-the-official-2010-fifa/371784883",
-        "data_lancamento": "2010-05-07"
+        "data_lancamento": "2010-05-07",
+        "genero": "Pop"
       },
       {
         "titulo": "Can't Remember to Forget You",
@@ -1309,7 +1414,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=o3mP3mJDL2k",
         "ano_lancamento": 2014,
         "fonte_data": "https://music.apple.com/us/song/cant-remember-to-forget-you-feat-rihanna/1771099087",
-        "data_lancamento": "2014-01-13"
+        "data_lancamento": "2014-01-13",
+        "genero": "Pop"
       },
       {
         "titulo": "What Do You Mean?",
@@ -1321,7 +1427,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=DK_0jXPuIr0",
         "ano_lancamento": 2015,
         "fonte_data": "https://music.apple.com/us/song/what-do-you-mean/1049603176",
-        "data_lancamento": "2015-08-28"
+        "data_lancamento": "2015-08-28",
+        "genero": "Pop"
       },
       {
         "titulo": "Love Yourself",
@@ -1333,7 +1440,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=oyEuk8j8imI",
         "ano_lancamento": 2015,
         "fonte_data": "https://music.apple.com/us/song/love-yourself/1440829613",
-        "data_lancamento": "2015-11-09"
+        "data_lancamento": "2015-11-09",
+        "genero": "Pop"
       },
       {
         "titulo": "Boy With Luv",
@@ -1346,7 +1454,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=XsX3ATc3FbA",
         "ano_lancamento": 2019,
         "fonte_data": "https://music.apple.com/us/album/map-of-the-soul-persona/1599171924",
-        "data_lancamento": "2019-04-12"
+        "data_lancamento": "2019-04-12",
+        "genero": "K-pop"
       },
       {
         "titulo": "Circles",
@@ -1358,7 +1467,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=wXhTHyIgQ_U",
         "ano_lancamento": 2019,
         "fonte_data": "https://music.apple.com/us/song/1477880561",
-        "data_lancamento": "2019-08-30"
+        "data_lancamento": "2019-08-30",
+        "genero": "Pop"
       },
       {
         "titulo": "Just the Way You Are",
@@ -1370,7 +1480,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=LjhCEhWiKXk",
         "ano_lancamento": 2010,
         "fonte_data": "https://music.apple.com/qa/album/just-the-way-you-are-single/401562020",
-        "data_lancamento": "2010-11-12"
+        "data_lancamento": "2010-11-12",
+        "genero": "Pop"
       },
       {
         "titulo": "Sosseguei",
@@ -1382,7 +1493,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=vZcjAmfkemk",
         "ano_lancamento": 2015,
         "fonte_data": "https://music.apple.com/py/album/sosseguei-single/1051125561",
-        "data_lancamento": "2015-10-23"
+        "data_lancamento": "2015-10-23",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Impressionando os Anjos (Ao Vivo)",
@@ -1394,7 +1506,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=TK_j5NhE7Jg",
         "ano_lancamento": 2016,
         "fonte_data": "https://music.apple.com/br/song/impressionando-os-anjos-ao-vivo/1559802225",
-        "data_lancamento": "2016-10-20"
+        "data_lancamento": "2016-10-20",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Infiel (Ao Vivo)",
@@ -1406,7 +1519,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=eCyMh-mZ1B0",
         "ano_lancamento": 2015,
         "fonte_data": "https://music.apple.com/us/music-video/infiel-ao-vivo/1831133845",
-        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento."
+        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento.",
+        "genero": "Sertanejo"
       },
       {
         "titulo": "Firework",
@@ -1418,7 +1532,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=QGJuMBdaqIw",
         "ano_lancamento": 2010,
         "fonte_data": "https://music.apple.com/us/song/1571198902",
-        "data_lancamento": "2010-08-24"
+        "data_lancamento": "2010-08-24",
+        "genero": "Pop"
       },
       {
         "titulo": "Counting Stars",
@@ -1430,7 +1545,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=hT_nvWreIhg",
         "ano_lancamento": 2013,
         "fonte_data": "https://music.apple.com/us/song/1440854619",
-        "data_lancamento": "2013-06-14"
+        "data_lancamento": "2013-06-14",
+        "genero": "Pop"
       },
       {
         "titulo": "Love Runs Out",
@@ -1442,7 +1558,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=0OWj0CiM8WU",
         "ano_lancamento": 2014,
         "fonte_data": "https://music.apple.com/id/song/1440854367",
-        "data_lancamento": "2014-04-14"
+        "data_lancamento": "2014-04-14",
+        "genero": "Pop"
       },
       {
         "titulo": "Titanium (feat. Sia)",
@@ -1455,7 +1572,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=JRfuAukYTKg",
         "ano_lancamento": 2011,
         "fonte_data": "https://music.apple.com/us/song/693226464",
-        "data_lancamento": "2011-08-08"
+        "data_lancamento": "2011-08-08",
+        "genero": "Eletrônica"
       },
       {
         "titulo": "Attention",
@@ -1467,7 +1585,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=nfs8NYg7yQM",
         "ano_lancamento": 2017,
         "fonte_data": "https://music.apple.com/us/song/attention/1293229677",
-        "data_lancamento": "2017-04-21"
+        "data_lancamento": "2017-04-21",
+        "genero": "Pop"
       },
       {
         "titulo": "We Don't Talk Anymore (feat. Selena Gomez)",
@@ -1480,7 +1599,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=3AtDnEC4zak",
         "ano_lancamento": 2016,
         "fonte_data": "https://music.apple.com/us/song/we-dont-talk-anymore-feat-selena-gomez/1031416185",
-        "data_lancamento": "2016-01-29"
+        "data_lancamento": "2016-01-29",
+        "genero": "Pop"
       },
       {
         "titulo": "Lembranças",
@@ -1492,7 +1612,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=Q7Sg5K8y8nI",
         "ano_lancamento": 2016,
         "fonte_data": "https://music.apple.com/us/song/lembran%C3%A7as/1142965520",
-        "data_lancamento": "2016-09-02"
+        "data_lancamento": "2016-09-02",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "Coração de Aço",
@@ -1504,7 +1625,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=pdFLuRQd0wQ",
         "ano_lancamento": 2017,
         "fonte_data": "https://music.apple.com/us/album/cora%C3%A7%C3%A3o-de-a%C3%A7o-single/1261035256",
-        "data_lancamento": "2017-07-20"
+        "data_lancamento": "2017-07-20",
+        "genero": "Rap e hip-hop"
       },
       {
         "titulo": "Fica (feat. Matheus & Kauan)",
@@ -1517,7 +1639,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=-QdZ2VtOkhc",
         "ano_lancamento": 2017,
         "fonte_data": "https://music.apple.com/us/album/fica-feat-matheus-kauan-single/1445037567",
-        "data_lancamento": "2017-04-18"
+        "data_lancamento": "2017-04-18",
+        "genero": "MPB"
       },
       {
         "titulo": "Ainda Bem",
@@ -1529,7 +1652,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=t7M89YJAPhM",
         "ano_lancamento": 2011,
         "fonte_data": "https://music.apple.com/us/song/ainda-bem/1511643599",
-        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento."
+        "observacao": "Ano original confirmado; a fonte não permite confirmar com segurança dia e mês do lançamento.",
+        "genero": "MPB"
       },
       {
         "titulo": "SENTADÃO",
@@ -1543,7 +1667,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=xHhQ9nVKra0",
         "ano_lancamento": 2019,
         "fonte_data": "https://music.apple.com/pl/album/sentad%C3%A3o-single/1485751754",
-        "data_lancamento": "2019-11-22"
+        "data_lancamento": "2019-11-22",
+        "genero": "Funk"
       },
       {
         "titulo": "Ouvi Dizer",
@@ -1555,7 +1680,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=vaXCSYva2FM",
         "ano_lancamento": 2018,
         "fonte_data": "https://open.spotify.com/intl-pt/track/1qCLx3nX25NuhfPjM5E1qV",
-        "observacao": "Ano 2018 confirmado pelo catálogo Spotify e pelo vídeo oficial da Universal Music; sem dia/mês por divergência entre páginas de catálogo."
+        "observacao": "Ano 2018 confirmado pelo catálogo Spotify e pelo vídeo oficial da Universal Music; sem dia/mês por divergência entre páginas de catálogo.",
+        "genero": "MPB"
       },
       {
         "titulo": "31/12",
@@ -1567,7 +1693,8 @@
         "youtube_link": "https://www.youtube.com/watch?v=Uv7oK2r-yyE",
         "ano_lancamento": 2015,
         "data_lancamento": "2015-03-16",
-        "fonte_data": "https://music.apple.com/gr/song/31-12/971393830"
+        "fonte_data": "https://music.apple.com/gr/song/31-12/971393830",
+        "genero": "Sertanejo"
       }
     ]
   }

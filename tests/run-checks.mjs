@@ -16,6 +16,7 @@ import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
+import { capsuleOpensAt, capsuleSlotId, capsuleState, canVoteCollabEntry, collabEntrySlotId, derivePassport, deriveVinylShelf, freeCapsuleSlot, freeCollabSlot, passportUniverse, rankCollabEntries, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from '../js/social-features-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
 let passed = 0;
@@ -1437,6 +1438,118 @@ check('aviso de amizade visível: inline junto ao formulário e toast no topo', 
   assert.ok(app.includes("status.setAttribute('aria-live'"));
   assert.ok(app.includes("elements.toast.setAttribute('role', isError ? 'alert' : 'status')"));
   assert.equal(app.includes('elements.socialStatus.textContent'), false);
+});
+
+check('cápsula do tempo: lacrada, pronta e aberta pela data', () => {
+  const now = new Date('2027-01-01T12:00:00');
+  const opens = capsuleOpensAt(now);
+  assert.equal(opens.getFullYear(), 2028);
+  assert.equal(opens.getMonth(), 0);
+  assert.equal(opens.getDate(), 1);
+  assert.equal(capsuleOpensAt(now, { test: true }).getTime() - now.getTime(), 60000);
+  assert.equal(capsuleState({ opensAt: opens, openedAt: null }, now), 'sealed');
+  assert.equal(capsuleState({ opensAt: now, openedAt: null }, now), 'ready');
+  assert.equal(capsuleState({ opensAt: now, openedAt: now }, now), 'opened');
+  assert.equal(capsuleState({ opensAt: { toDate: () => opens }, openedAt: null }, now), 'sealed');
+  // Slots determinísticos limitam pendentes por par.
+  const sender = 'RIT-AAAAAA'; const recipient = 'RIT-BBBBBB';
+  assert.equal(capsuleSlotId(sender, recipient, 0), `${sender}__${recipient}__0`);
+  assert.equal(freeCapsuleSlot([capsuleSlotId(sender, recipient, 0)], sender, recipient), 1);
+  assert.equal(freeCapsuleSlot([0, 1, 2, 3, 4].map((slot) => capsuleSlotId(sender, recipient, slot)), sender, recipient), -1);
+  assert.equal(validateCapsuleMessage('  oi futuro  '), 'oi futuro');
+  assert.equal(validateCapsuleMessage('x'.repeat(400)).length, 280);
+  assert.equal(sanitizeFeatureTrack({ videoId: 'abcdefghijk', title: 'T', artist: 'A' }).source,
+    'https://www.youtube.com/watch?v=abcdefghijk');
+  assert.equal(sanitizeFeatureTrack({ videoId: 'curto' }), null);
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(player.includes('id="capsule-nav"') && player.includes('id="capsule-modal"'));
+  // Lacre nas regras: conteúdo só depois da data para quem recebe.
+  assert.ok(rules.includes('match /timeCapsules/{capsuleId}'));
+  assert.ok(rules.includes('request.time >= capsuleEnvelope(capsuleId).opensAt'));
+  assert.ok(rules.includes("duration.value(300, 'd')") && rules.includes("duration.value(5, 'm')"));
+});
+
+check('passaporte musical: carimbos só de fonte conhecida', () => {
+  const catalog = {
+    '2024': [
+      { titulo: 'A', artista: 'X', genero: 'Pop', origem: 'Brasil', ano_lancamento: 2024, youtube_link: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
+      { titulo: 'B', artista: 'Y', genero: 'K-pop', origem: 'Coreia do Sul', ano_lancamento: 2023, youtube_link: 'https://www.youtube.com/watch?v=bbbbbbbbbbb' },
+    ],
+    '1995': [
+      { titulo: 'C', artista: 'Z', genero: 'Rock', origem: 'Reino Unido', ano_lancamento: 1995, youtube_link: 'https://youtu.be/ccccccccccc' },
+    ],
+  };
+  const universe = passportUniverse(catalog);
+  assert.deepEqual(universe.genres, ['K-pop', 'Pop', 'Rock']);
+  assert.deepEqual(universe.decades, ['Anos 1990', 'Anos 2020']);
+  // Ouviu só a faixa A: carimba Pop/Brasil/Anos 2020, nada inventado.
+  const passport = derivePassport({ catalog, listenedVideoIds: ['aaaaaaaaaaa', 'desconhecido1'], favoriteGenre: '', radioSeconds: 0 });
+  const earned = Object.values(passport.groups).flat().filter((stamp) => stamp.earned).map((stamp) => stamp.name);
+  assert.deepEqual(earned.sort(), ['Anos 2020', 'Brasil', 'Pop']);
+  assert.equal(passport.earned, 3);
+  assert.equal(passport.percent, Math.round(3 / passport.total * 100));
+  // Gênero favorito fora do catálogo não carimba; rádio carimba Brasil.
+  const radioPassport = derivePassport({ catalog, listenedVideoIds: [], favoriteGenre: 'Jazz', radioSeconds: 3600 });
+  assert.deepEqual(Object.values(radioPassport.groups).flat().filter((stamp) => stamp.earned).map((stamp) => stamp.name), ['Brasil']);
+  const favoritePassport = derivePassport({ catalog, listenedVideoIds: [], favoriteGenre: 'Rock', radioSeconds: 0 });
+  assert.deepEqual(Object.values(favoritePassport.groups).flat().filter((stamp) => stamp.earned).map((stamp) => stamp.name), ['Rock']);
+  // Catálogo real: toda faixa tem gênero do vocabulário de favoritos.
+  const realCatalog = JSON.parse(readFileSync(new URL('../assets/cassettes/musicas_destaque_2020_2026.json', import.meta.url), 'utf8'));
+  const tracks = Object.values(realCatalog.musicas_por_ano).flat();
+  assert.ok(tracks.length > 100);
+  assert.ok(tracks.every((track) => isFavoriteGenre(track.genero) && track.genero));
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  assert.ok(player.includes('id="passport-body"') && player.includes('Passaporte musical'));
+});
+
+check('fita colaborativa: 3 indicações, voto único e sem voto próprio', () => {
+  const me = 'RIT-AAAAAA'; const friend = 'RIT-BBBBBB'; const other = 'RIT-CCCCCC';
+  assert.equal(collabEntrySlotId(me, 2), `${me}__2`);
+  assert.equal(freeCollabSlot([collabEntrySlotId(me, 0), collabEntrySlotId(me, 1)], me), 2);
+  assert.equal(freeCollabSlot([0, 1, 2].map((slot) => collabEntrySlotId(me, slot)), me), -1);
+  const entries = [
+    { id: `${me}__0`, suggesterId: me, votes: [friend, friend, other], createdAt: 2 },
+    { id: `${friend}__0`, suggesterId: friend, votes: [me, friend], createdAt: 1 },
+    { id: `${other}__0`, suggesterId: other, votes: [], createdAt: 3 },
+  ];
+  const ranked = rankCollabEntries(entries, [me, friend]);
+  // Voto duplicado conta uma vez, voto próprio e de quem saiu não contam.
+  assert.equal(ranked[0].id, `${friend}__0`); // empate: indicação mais antiga primeiro
+  assert.equal(ranked.find((entry) => entry.id === `${me}__0`).voteCount, 1);
+  assert.equal(ranked.find((entry) => entry.id === `${friend}__0`).voteCount, 1);
+  assert.equal(canVoteCollabEntry(entries[0], me, [me, friend]), false);
+  assert.equal(canVoteCollabEntry(entries[1], me, [me, friend]), true);
+  assert.equal(canVoteCollabEntry(entries[1], other, [me, friend]), false);
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(player.includes('id="collab-nav"') && player.includes('id="collab-modal"'));
+  assert.ok(rules.includes('match /collabTapes/{tapeId}'));
+  assert.ok(rules.includes("entryId.split('__')[1] in ['0', '1', '2']"));
+  assert.ok(rules.includes('resource.data.suggesterId != myRitmixelId()'));
+});
+
+check('prateleira de vinis: artistas ordenados pelas reproduções reais', () => {
+  const shelf = deriveVinylShelf([
+    { videoId: 'aaaaaaaaaaa', title: 'A1', artist: 'Artista A', count: 3 },
+    { videoId: 'bbbbbbbbbbb', title: 'A2', artist: 'Artista A', count: 5 },
+    { videoId: 'ccccccccccc', title: 'B1', artist: 'Artista B', count: 10 },
+    { videoId: 'ddddddddddd', title: 'Sem artista', artist: '', count: 99 },
+    { videoId: 'curto', title: 'Inválida', artist: 'Artista C', count: 50 },
+  ]);
+  assert.deepEqual(shelf.map((artist) => artist.name), ['Artista B', 'Artista A']);
+  assert.equal(shelf[1].count, 8);
+  assert.equal(shelf[1].videoId, 'bbbbbbbbbbb'); // música mais ouvida do artista
+  assert.deepEqual(deriveVinylShelf([]), []);
+  assert.equal(sanitizeVinylShelf({ artists: shelf }).artists.length, 2);
+  assert.equal(sanitizeVinylShelf({ artists: [] }), null);
+  assert.deepEqual(sanitizePassportSummary({ earned: 3, total: 10, percent: 30, genres: 2, countries: 1, decades: 0 }),
+    { earned: 3, total: 10, percent: 30, genres: 2, countries: 1, decades: 0 });
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.ok(player.includes('id="vinyl-shelf-body"'));
+  assert.ok(css.includes('@keyframes vinyl-spin'));
+  assert.ok(css.includes('prefers-reduced-motion'));
 });
 
 check('versão de cache consistente em entradas, imports e JSONs locais', () => {

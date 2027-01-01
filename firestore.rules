@@ -136,6 +136,42 @@ service cloud.firestore {
         'especial-rei-vermelho', 'especial-rei-solar', 'especial-rei-mares'];
     }
 
+    // Faixa fechada dos recursos sociais (cápsula e fita da turma).
+    function validFeatureTrack(value) {
+      return value is map
+        && value.keys().hasOnly(['videoId', 'source', 'title', 'artist', 'thumbnail'])
+        && value.keys().hasAll(['videoId', 'source', 'title', 'artist', 'thumbnail'])
+        && value.videoId is string && value.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && value.source == 'https://www.youtube.com/watch?v=' + value.videoId
+        && value.title is string && value.title.size() > 0 && value.title.size() <= 160
+        && value.artist is string && value.artist.size() <= 120
+        && value.thumbnail is string && value.thumbnail.size() <= 500;
+    }
+    // Prateleira de vinis pública: só artistas mais ouvidos (máx. 6).
+    function validVinylShelf(value) {
+      return value == null || (value is map
+        && value.keys().hasOnly(['artists'])
+        && value.artists is list && value.artists.size() >= 1 && value.artists.size() <= 6);
+    }
+    // Passaporte público: só contagem e porcentagem, sem histórico.
+    function validPassportSummary(value) {
+      return value == null || (value is map
+        && value.keys().hasOnly(['earned', 'total', 'percent', 'genres', 'countries', 'decades'])
+        && value.keys().hasAll(['earned', 'total', 'percent', 'genres', 'countries', 'decades'])
+        && value.earned is number && value.earned >= 0 && value.earned <= 1000
+        && value.total is number && value.total >= 0 && value.total <= 1000
+        && value.percent is number && value.percent >= 0 && value.percent <= 100
+        && value.genres is number && value.genres >= 0 && value.genres <= 1000
+        && value.countries is number && value.countries >= 0 && value.countries <= 1000
+        && value.decades is number && value.decades >= 0 && value.decades <= 1000);
+    }
+    function capsuleEnvelope(capsuleId) {
+      return get(/databases/$(database)/documents/timeCapsules/$(capsuleId)).data;
+    }
+    function collabTapeData(tapeId) {
+      return get(/databases/$(database)/documents/collabTapes/$(tapeId)).data;
+    }
+
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações
     // vivem em users/{ritmixelId}.
     match /authUserIndex/{uid} {
@@ -218,7 +254,7 @@ service cloud.firestore {
             'listenSecondsByYear', 'listenTotalSeconds', 'updatedAt', 'currentListening',
             'termsVersion', 'privacyVersion', 'legalAcceptedAt', 'acceptFriendRequests',
             'blockedUsers', 'favoriteFriendIds', 'invisibleMode',
-            'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom', 'themeColor'
+            'pinnedTrack', 'weeklyTop', 'achievementIds', 'hasUsedDjRoom', 'themeColor', 'vinylShelf', 'passportSummary'
           ])
           && request.resource.data.updatedAt == request.time
           // Nome só muda com badge vip no documento atual, máx. 20.
@@ -235,6 +271,10 @@ service cloud.firestore {
           && (!('themeColor' in request.resource.data.diff(resource.data).affectedKeys())
             || (hasVipBadge(resource.data)
               && allowedThemeColor(request.resource.data.themeColor)))
+          && (!('vinylShelf' in request.resource.data.diff(resource.data).affectedKeys())
+            || validVinylShelf(request.resource.data.vinylShelf))
+          && (!('passportSummary' in request.resource.data.diff(resource.data).affectedKeys())
+            || validPassportSummary(request.resource.data.passportSummary))
           && (!('favoriteGenre' in request.resource.data) || allowedGenre(request.resource.data.favoriteGenre))
           && (!('acceptFriendRequests' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.acceptFriendRequests is bool)
@@ -506,5 +546,182 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/friendRequests/$(resource.data.requestId)).data.status == request.resource.data.status;
       allow delete: if false;
     }
+    // Cápsula do tempo: o envelope diz quem mandou, para quem e quando
+    // abre; música e recado moram no documento filho e quem recebe só lê
+    // depois da data (request.time), mesmo chamando o banco direto.
+    // O ID determinístico remetente__destinatário__slot (0-4) limita a 5
+    // cápsulas pendentes por par.
+    match /timeCapsules/{capsuleId} {
+      allow get, list: if hasAuthIndex()
+        && (myRitmixelId() == resource.data.senderId
+          || myRitmixelId() == resource.data.recipientId);
+      allow create: if hasAuthIndex()
+        && request.resource.data.keys().hasOnly(['senderId', 'recipientId', 'opensAt', 'createdAt', 'openedAt', 'test'])
+        && request.resource.data.senderId == myRitmixelId()
+        && isRitmixelId(request.resource.data.recipientId)
+        && capsuleId.split('__').size() == 3
+        && capsuleId.split('__')[0] == request.resource.data.senderId
+        && capsuleId.split('__')[1] == request.resource.data.recipientId
+        && capsuleId.split('__')[2] in ['0', '1', '2', '3', '4']
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
+        && (request.resource.data.recipientId == myRitmixelId()
+          || (acceptedFriendship(myRitmixelId(), request.resource.data.recipientId)
+            && !blockedBetween(myRitmixelId(), request.resource.data.recipientId)))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.openedAt == null
+        && request.resource.data.test is bool
+        && request.resource.data.opensAt is timestamp
+        && (request.resource.data.test
+          ? (request.resource.data.opensAt > request.time
+            && request.resource.data.opensAt <= request.time + duration.value(5, 'm'))
+          : (request.resource.data.opensAt >= request.time + duration.value(300, 'd')
+            && request.resource.data.opensAt <= request.time + duration.value(400, 'd')));
+      // Abrir: só quem recebe, só depois da data, só marca openedAt.
+      allow update: if hasAuthIndex()
+        && myRitmixelId() == resource.data.recipientId
+        && resource.data.openedAt == null
+        && request.time >= resource.data.opensAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedAt'])
+        && request.resource.data.openedAt == request.time;
+      // Apagar leva envelope e conteúdo juntos: cápsula para si antes de
+      // abrir, ou quem recebeu depois de abrir (libera o slot).
+      allow delete: if hasAuthIndex()
+        && !existsAfter(/databases/$(database)/documents/timeCapsules/$(capsuleId)/content/payload)
+        && ((resource.data.senderId == resource.data.recipientId
+            && myRitmixelId() == resource.data.senderId
+            && resource.data.openedAt == null)
+          || (myRitmixelId() == resource.data.recipientId
+            && resource.data.openedAt != null));
+
+      match /content/{contentId} {
+        allow get: if hasAuthIndex()
+          && contentId == 'payload'
+          && (myRitmixelId() == resource.data.senderId
+            || (myRitmixelId() == resource.data.recipientId
+              && request.time >= capsuleEnvelope(capsuleId).opensAt));
+        allow list: if false;
+        allow create: if hasAuthIndex()
+          && contentId == 'payload'
+          && request.resource.data.keys().hasOnly(['senderId', 'recipientId', 'track', 'message', 'createdAt'])
+          && request.resource.data.senderId == myRitmixelId()
+          && isRitmixelId(request.resource.data.recipientId)
+          && existsAfter(/databases/$(database)/documents/timeCapsules/$(capsuleId))
+          && getAfter(/databases/$(database)/documents/timeCapsules/$(capsuleId)).data.senderId == request.resource.data.senderId
+          && getAfter(/databases/$(database)/documents/timeCapsules/$(capsuleId)).data.recipientId == request.resource.data.recipientId
+          && validFeatureTrack(request.resource.data.track)
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 280
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if hasAuthIndex()
+          && contentId == 'payload'
+          && !existsAfter(/databases/$(database)/documents/timeCapsules/$(capsuleId))
+          && (myRitmixelId() == resource.data.senderId
+            || myRitmixelId() == resource.data.recipientId);
+      }
+    }
+
+    // Fita colaborativa do ano: só participantes leem; só o dono convida,
+    // remove e encerra; participante pode sair. Indicações têm ID
+    // determinístico dono__slot (0-2): no máximo 3 por pessoa. Voto só
+    // adiciona/remove o próprio ID e nunca na própria indicação.
+    match /collabTapes/{tapeId} {
+      allow get, list: if hasAuthIndex()
+        && resource.data.participantIds.hasAny([myRitmixelId()]);
+      allow create: if hasAuthIndex()
+        && request.resource.data.keys().hasOnly(['ownerId', 'year', 'title', 'participantIds', 'status', 'createdAt', 'updatedAt', 'closedAt'])
+        && request.resource.data.ownerId == myRitmixelId()
+        && request.resource.data.year == request.time.year()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.participantIds == [myRitmixelId()]
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.closedAt == null;
+      allow update: if hasAuthIndex()
+        && resource.data.participantIds.hasAny([myRitmixelId()])
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['participantIds', 'status', 'updatedAt', 'closedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() >= 1
+        && request.resource.data.participantIds.size() <= 20
+        && request.resource.data.participantIds.hasAny([resource.data.ownerId])
+        && (
+          // Dono convida um amigo por vez (amizade aceita, sem bloqueio).
+          (myRitmixelId() == resource.data.ownerId
+            && resource.data.status == 'open'
+            && request.resource.data.status == 'open'
+            && request.resource.data.closedAt == resource.data.closedAt
+            && request.resource.data.participantIds.hasAll(resource.data.participantIds)
+            && request.resource.data.participantIds.size() == resource.data.participantIds.size() + 1
+            && request.resource.data.participantIds.removeAll(resource.data.participantIds).size() == 1
+            && isRitmixelId(request.resource.data.participantIds.removeAll(resource.data.participantIds)[0])
+            && acceptedFriendship(resource.data.ownerId,
+              request.resource.data.participantIds.removeAll(resource.data.participantIds)[0])
+            && !blockedBetween(resource.data.ownerId,
+              request.resource.data.participantIds.removeAll(resource.data.participantIds)[0]))
+          // Dono remove um participante (nunca a si mesmo).
+          || (myRitmixelId() == resource.data.ownerId
+            && resource.data.status == 'open'
+            && request.resource.data.status == 'open'
+            && request.resource.data.closedAt == resource.data.closedAt
+            && resource.data.participantIds.hasAll(request.resource.data.participantIds)
+            && request.resource.data.participantIds.size() == resource.data.participantIds.size() - 1)
+          // Participante sai da fita (o dono não sai da própria fita).
+          || (myRitmixelId() != resource.data.ownerId
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.closedAt == resource.data.closedAt
+            && !request.resource.data.participantIds.hasAny([myRitmixelId()])
+            && resource.data.participantIds.hasAll(request.resource.data.participantIds)
+            && request.resource.data.participantIds.size() == resource.data.participantIds.size() - 1)
+          // Dono encerra: participantes ficam, status fecha com a hora.
+          || (myRitmixelId() == resource.data.ownerId
+            && resource.data.status == 'open'
+            && request.resource.data.status == 'closed'
+            && request.resource.data.participantIds == resource.data.participantIds
+            && request.resource.data.closedAt == request.time)
+        );
+      allow delete: if false;
+
+      match /entries/{entryId} {
+        allow get, list: if hasAuthIndex()
+          && collabTapeData(tapeId).participantIds.hasAny([myRitmixelId()]);
+        allow create: if hasAuthIndex()
+          && collabTapeData(tapeId).status == 'open'
+          && collabTapeData(tapeId).participantIds.hasAny([myRitmixelId()])
+          && (myRitmixelId() == collabTapeData(tapeId).ownerId
+            || !blockedBetween(myRitmixelId(), collabTapeData(tapeId).ownerId))
+          && request.resource.data.keys().hasOnly(['suggesterId', 'track', 'votes', 'createdAt', 'updatedAt'])
+          && request.resource.data.suggesterId == myRitmixelId()
+          && entryId.split('__').size() == 2
+          && entryId.split('__')[0] == myRitmixelId()
+          && entryId.split('__')[1] in ['0', '1', '2']
+          && validFeatureTrack(request.resource.data.track)
+          && request.resource.data.votes == []
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if hasAuthIndex()
+          && collabTapeData(tapeId).status == 'open'
+          && collabTapeData(tapeId).participantIds.hasAny([myRitmixelId()])
+          && resource.data.suggesterId != myRitmixelId()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.votes is list
+          && request.resource.data.votes.size() <= 20
+          && request.resource.data.votes.removeAll(resource.data.votes).size() <= 1
+          && resource.data.votes.removeAll(request.resource.data.votes).size() <= 1
+          && (request.resource.data.votes.removeAll(resource.data.votes).size() == 0
+            || request.resource.data.votes.removeAll(resource.data.votes)[0] == myRitmixelId())
+          && (resource.data.votes.removeAll(request.resource.data.votes).size() == 0
+            || resource.data.votes.removeAll(request.resource.data.votes)[0] == myRitmixelId());
+        allow delete: if hasAuthIndex()
+          && collabTapeData(tapeId).status == 'open'
+          && resource.data.suggesterId == myRitmixelId();
+      }
+    }
+
   }
 }

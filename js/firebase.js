@@ -31,25 +31,26 @@ import {
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-6';
-import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-6';
-import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-6';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-7';
+import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-7';
+import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-7';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
   canAddPlaylistItem,
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
-} from './playlist-policy.js?v=20270101-6';
-import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-6';
-import { isFavoriteGenre } from './favorite-genres.js?v=20270101-6';
-import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-6';
-import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-6';
-import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-6';
+} from './playlist-policy.js?v=20270101-7';
+import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-7';
+import { isFavoriteGenre } from './favorite-genres.js?v=20270101-7';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-7';
+import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-7';
+import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-7';
 export { isVip, effectiveAvatar };
-import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-6';
-import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-6';
-import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-6';
+import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-7';
+import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-7';
+import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-7';
+import { CAPSULE_PENDING_RECEIVED_LIMIT, capsuleOpensAt, capsuleSlotId, collabEntrySlotId, freeCapsuleSlot, freeCollabSlot, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from './social-features-policy.js?v=20270101-7';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -171,6 +172,8 @@ function serializeProfile(data, user, ritmixelId) {
     achievementIds: sanitizeAchievementIds(data.achievementIds),
     hasUsedDjRoom: data.hasUsedDjRoom === true || Boolean(data.djRoomId),
     currentListening: serializeCurrentListening(data.currentListening),
+    vinylShelf: sanitizeVinylShelf(data.vinylShelf),
+    passportSummary: sanitizePassportSummary(data.passportSummary),
   };
 }
 
@@ -1872,6 +1875,329 @@ export async function removeSavedRitmixelPlaylist(saveId) {
   if (!user) throw new Error('Entre com Google para remover playlists salvas.');
   const ownerId = await getMyRitmixelId(user);
   await deleteDoc(savedPlaylistDoc(ownerId, saveId));
+}
+
+// --- Cápsula do tempo, fita colaborativa, passaporte e prateleira ------
+// Cápsula: o envelope (quem mandou, para quem, quando abre) fica em
+// timeCapsules/{id}; música e recado ficam no documento filho
+// content/payload, que as regras só liberam para quem recebe depois da
+// data de abertura. Esconder na tela não bastaria.
+// Fita colaborativa: collabTapes/{id} + entries/{dono__slot}; o slot
+// determinístico garante no máximo 3 indicações por pessoa nas regras.
+
+const capsuleDoc = (capsuleId) => doc(db, 'timeCapsules', capsuleId);
+const capsuleContentDoc = (capsuleId) => doc(db, 'timeCapsules', capsuleId, 'content', 'payload');
+const collabTapeDoc = (tapeId) => doc(db, 'collabTapes', tapeId);
+const collabEntriesCollection = (tapeId) => collection(db, 'collabTapes', tapeId, 'entries');
+const collabEntryDoc = (tapeId, entryId) => doc(db, 'collabTapes', tapeId, 'entries', entryId);
+
+function serializeCapsule(snapshot) {
+  const data = snapshot.data() || {};
+  return {
+    id: snapshot.id,
+    senderId: data.senderId || '',
+    recipientId: data.recipientId || '',
+    opensAt: data.opensAt || null,
+    createdAt: data.createdAt || null,
+    openedAt: data.openedAt || null,
+    test: data.test === true,
+  };
+}
+
+export async function createTimeCapsule({ recipientId, track, message = '', test = false } = {}) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para criar uma cápsula do tempo.');
+  const senderId = await getMyRitmixelId(user);
+  const recipient = String(recipientId || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(recipient)) throw new Error('Escolha para quem a cápsula vai.');
+  const cleanTrack = sanitizeFeatureTrack(track);
+  if (!cleanTrack) throw new Error('Cole um link válido de vídeo do YouTube ou use a música atual.');
+  const cleanMessage = validateCapsuleMessage(message);
+  const opensAt = capsuleOpensAt(new Date(), { test: test === true });
+  if (!opensAt) throw new Error('Não foi possível definir a data de abertura.');
+
+  // Limites anti-spam: no máximo 5 pendentes por par (slots) e 20
+  // pendentes recebidas por pessoa (conferido aqui; as regras garantem
+  // amizade, bloqueio e o limite por par).
+  const [sentSnapshot, receivedSnapshot] = await Promise.all([
+    getDocs(query(collection(db, 'timeCapsules'), where('senderId', '==', senderId), where('recipientId', '==', recipient))),
+    getDocs(query(collection(db, 'timeCapsules'), where('recipientId', '==', recipient))),
+  ]);
+  const pendingReceived = receivedSnapshot.docs.filter((item) => !item.data().openedAt).length;
+  if (recipient !== senderId && pendingReceived >= CAPSULE_PENDING_RECEIVED_LIMIT) {
+    throw new Error('Essa pessoa já tem muitas cápsulas esperando para abrir. Tente de novo depois.');
+  }
+  const slot = freeCapsuleSlot(sentSnapshot.docs.map((item) => item.id), senderId, recipient);
+  if (slot < 0) throw new Error('Você já tem 5 cápsulas pendentes para essa pessoa. Espere uma abrir.');
+  const capsuleId = capsuleSlotId(senderId, recipient, slot);
+
+  const batch = writeBatch(db);
+  batch.set(capsuleDoc(capsuleId), {
+    senderId,
+    recipientId: recipient,
+    opensAt,
+    createdAt: serverTimestamp(),
+    openedAt: null,
+    test: test === true,
+  });
+  batch.set(capsuleContentDoc(capsuleId), {
+    senderId,
+    recipientId: recipient,
+    track: cleanTrack,
+    message: cleanMessage,
+    createdAt: serverTimestamp(),
+  });
+  await batch.commit();
+  return { id: capsuleId, opensAt };
+}
+
+export async function loadTimeCapsules() {
+  const user = getCurrentUser();
+  if (!user) return { received: [], sent: [] };
+  const myId = await getMyRitmixelId(user);
+  const [receivedSnapshot, sentSnapshot] = await Promise.all([
+    getDocs(query(collection(db, 'timeCapsules'), where('recipientId', '==', myId))),
+    getDocs(query(collection(db, 'timeCapsules'), where('senderId', '==', myId))),
+  ]);
+  const sortByOpen = (a, b) => (a.opensAt?.toMillis?.() || 0) - (b.opensAt?.toMillis?.() || 0);
+  return {
+    received: receivedSnapshot.docs.map(serializeCapsule).sort(sortByOpen),
+    sent: sentSnapshot.docs.map(serializeCapsule).filter((item) => item.recipientId !== myId).sort(sortByOpen),
+  };
+}
+
+// Busca o conteúdo e marca a abertura. Antes da data, as regras negam a
+// leitura do conteúdo para quem recebe, mesmo chamando direto.
+export async function openTimeCapsule(capsuleId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para abrir sua cápsula.');
+  const myId = await getMyRitmixelId(user);
+  const envelopeSnapshot = await getDoc(capsuleDoc(capsuleId));
+  if (!envelopeSnapshot.exists()) throw new Error('Essa cápsula não existe mais.');
+  const envelope = serializeCapsule(envelopeSnapshot);
+  if (envelope.recipientId !== myId && envelope.senderId !== myId) {
+    throw new Error('Essa cápsula não é sua.');
+  }
+  const contentSnapshot = await getDoc(capsuleContentDoc(capsuleId));
+  if (!contentSnapshot.exists()) throw new Error('O conteúdo dessa cápsula não foi encontrado.');
+  const content = contentSnapshot.data();
+  if (envelope.recipientId === myId && !envelope.openedAt) {
+    await updateDoc(capsuleDoc(capsuleId), { openedAt: serverTimestamp() }).catch(() => {});
+  }
+  return {
+    ...envelope,
+    track: sanitizeFeatureTrack(content.track),
+    message: validateCapsuleMessage(content.message),
+  };
+}
+
+export async function deleteTimeCapsule(capsuleId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para apagar a cápsula.');
+  const batch = writeBatch(db);
+  batch.delete(capsuleContentDoc(capsuleId));
+  batch.delete(capsuleDoc(capsuleId));
+  await batch.commit();
+}
+
+
+// Cápsulas abertas num ano, para a retrospectiva citar. Só títulos e quem
+// mandou; o recado continua só na cápsula.
+export async function loadOpenedCapsulesForYear(year) {
+  const user = getCurrentUser();
+  if (!user) return [];
+  const myId = await getMyRitmixelId(user);
+  const snapshot = await getDocs(query(collection(db, 'timeCapsules'), where('recipientId', '==', myId)));
+  const opened = snapshot.docs.map(serializeCapsule).filter((capsule) => {
+    const openedAt = capsule.openedAt?.toDate?.();
+    return openedAt && openedAt.getFullYear() === Number(year);
+  });
+  const result = [];
+  for (const capsule of opened) {
+    try {
+      const content = await getDoc(capsuleContentDoc(capsule.id));
+      const track = sanitizeFeatureTrack(content.data()?.track);
+      result.push({ senderId: capsule.senderId, title: track?.title || '', artist: track?.artist || '' });
+    } catch { /* sem conteúdo legível, a retrospectiva só não cita essa */ }
+  }
+  return result;
+}
+
+function serializeCollabTape(snapshot) {
+  const data = snapshot.data() || {};
+  return {
+    id: snapshot.id,
+    ownerId: data.ownerId || '',
+    year: Number(data.year) || new Date().getFullYear(),
+    title: String(data.title || 'Fita da turma').slice(0, 60),
+    participantIds: Array.isArray(data.participantIds) ? data.participantIds.filter((id) => RITMIXEL_ID_PATTERN.test(id)) : [],
+    status: data.status === 'closed' ? 'closed' : 'open',
+    createdAt: data.createdAt || null,
+    updatedAt: data.updatedAt || null,
+    closedAt: data.closedAt || null,
+  };
+}
+
+export async function createCollabTape(title = '') {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para criar a fita da turma.');
+  const ownerId = await getMyRitmixelId(user);
+  const year = new Date().getFullYear();
+  const ref = doc(collection(db, 'collabTapes'));
+  await setDoc(ref, {
+    ownerId,
+    year,
+    title: String(title || `Fita da turma ${year}`).trim().slice(0, 60) || `Fita da turma ${year}`,
+    participantIds: [ownerId],
+    status: 'open',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    closedAt: null,
+  });
+  return ref.id;
+}
+
+export async function loadCollabTapes() {
+  const user = getCurrentUser();
+  if (!user) return [];
+  const myId = await getMyRitmixelId(user);
+  const snapshot = await getDocs(query(
+    collection(db, 'collabTapes'),
+    where('participantIds', 'array-contains', myId),
+  ));
+  return snapshot.docs.map(serializeCollabTape)
+    .sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+}
+
+export async function loadCollabEntries(tapeId) {
+  const snapshot = await getDocs(collabEntriesCollection(tapeId));
+  return snapshot.docs.map((item) => {
+    const data = item.data() || {};
+    return {
+      id: item.id,
+      suggesterId: data.suggesterId || '',
+      track: sanitizeFeatureTrack(data.track),
+      votes: Array.isArray(data.votes) ? data.votes.filter((id) => RITMIXEL_ID_PATTERN.test(id)) : [],
+      createdAt: data.createdAt || null,
+    };
+  }).filter((entry) => entry.track);
+}
+
+export async function inviteToCollabTape(tapeId, friendId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para convidar para a fita.');
+  const target = String(friendId || '').trim().toUpperCase();
+  if (!RITMIXEL_ID_PATTERN.test(target)) throw new Error('Escolha um amigo para convidar.');
+  await updateDoc(collabTapeDoc(tapeId), {
+    participantIds: arrayUnion(target),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeFromCollabTape(tapeId, participantId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para sair da fita.');
+  const target = String(participantId || '').trim().toUpperCase();
+  await updateDoc(collabTapeDoc(tapeId), {
+    participantIds: arrayRemove(target),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function closeCollabTape(tapeId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para encerrar a fita.');
+  await updateDoc(collabTapeDoc(tapeId), {
+    status: 'closed',
+    closedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function addCollabEntry(tapeId, track) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para indicar uma música.');
+  const myId = await getMyRitmixelId(user);
+  const cleanTrack = sanitizeFeatureTrack(track);
+  if (!cleanTrack) throw new Error('Cole um link válido de vídeo do YouTube ou use a música atual.');
+  const entries = await loadCollabEntries(tapeId);
+  if (entries.some((entry) => entry.track.videoId === cleanTrack.videoId)) {
+    throw new Error('Essa música já foi indicada nessa fita.');
+  }
+  const slot = freeCollabSlot(entries.map((entry) => entry.id), myId);
+  if (slot < 0) throw new Error('Você já indicou suas 3 músicas nessa fita.');
+  const entryId = collabEntrySlotId(myId, slot);
+  await setDoc(collabEntryDoc(tapeId, entryId), {
+    suggesterId: myId,
+    track: cleanTrack,
+    votes: [],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return entryId;
+}
+
+export async function removeCollabEntry(tapeId, entryId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para retirar a indicação.');
+  await deleteDoc(collabEntryDoc(tapeId, entryId));
+}
+
+export async function voteCollabEntry(tapeId, entryId, vote) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para votar.');
+  const myId = await getMyRitmixelId(user);
+  await updateDoc(collabEntryDoc(tapeId, entryId), {
+    votes: vote ? arrayUnion(myId) : arrayRemove(myId),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+// Entradas reais para passaporte e prateleira: reproduções de todos os
+// anos guardados e tempo de rádio. Só o dono lê as próprias estatísticas.
+export async function loadListeningCatalogInputs() {
+  const user = getCurrentUser();
+  if (!user) return { tracks: [], radioSeconds: 0 };
+  const ownerId = await getMyRitmixelId(user);
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 8 }, (_, index) => currentYear - index);
+  const [statsSnapshots, radioSnapshots] = await Promise.all([
+    Promise.all(years.map((year) => getDoc(listeningStatsDoc(ownerId, year)).catch(() => null))),
+    Promise.all(years.map((year) => getDoc(radioStatsDoc(ownerId, year)).catch(() => null))),
+  ]);
+  const byVideo = new Map();
+  for (const snapshot of statsSnapshots) {
+    if (!snapshot?.exists()) continue;
+    const data = snapshot.data();
+    for (const [videoId, rawCount] of Object.entries(data.trackCounts || {})) {
+      const count = Math.max(0, Math.floor(Number(rawCount) || 0));
+      if (!count) continue;
+      const info = data.trackInfo?.[videoId] || {};
+      const current = byVideo.get(videoId) || { videoId, count: 0, title: '', artist: '' };
+      current.count += count;
+      if (!current.title && info.title) current.title = String(info.title);
+      if (!current.artist && info.artist) current.artist = String(info.artist);
+      byVideo.set(videoId, current);
+    }
+  }
+  const radioSeconds = radioSnapshots.reduce((sum, snapshot) => (
+    sum + (snapshot?.exists() ? Math.max(0, Number(snapshot.data().totalSeconds) || 0) : 0)
+  ), 0);
+  return { tracks: [...byVideo.values()], radioSeconds };
+}
+
+// Resumos públicos enxutos no perfil: prateleira (artistas mais ouvidos)
+// e passaporte (só contagem/porcentagem, sem histórico detalhado).
+export async function saveProfileShowcase({ vinylShelf, passportSummary } = {}) {
+  const user = getCurrentUser();
+  if (!user) return false;
+  const ownerId = await getMyRitmixelId(user);
+  await updateDoc(userDoc(ownerId), {
+    vinylShelf: sanitizeVinylShelf(vinylShelf),
+    passportSummary: sanitizePassportSummary(passportSummary),
+    updatedAt: serverTimestamp(),
+  });
+  return true;
 }
 
 function createSubscriptionScope(onError) {

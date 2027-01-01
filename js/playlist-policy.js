@@ -6,7 +6,7 @@
 // playlist-4..playlist-9 continuam reconhecidos), CUSTOM_PLAYLIST_ITEM_LIMIT
 // itens por playlist comum e FAVORITE_PLAYLIST_ITEM_LIMIT em Favoritos.
 
-import { sanitizeQueueEntries, sanitizePlaybackEntry } from './playback-policy.js?v=20270101-6';
+import { sanitizeQueueEntries, sanitizePlaybackEntry } from './playback-policy.js?v=20270101-7';
 
 export const MAX_CUSTOM_PLAYLISTS = 3;
 export const CUSTOM_PLAYLIST_ITEM_LIMIT = 30;

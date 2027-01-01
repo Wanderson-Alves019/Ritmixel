@@ -20,7 +20,7 @@ import {
   saveLocalRadioPrefs,
   isVip,
   resolveRadioSleepMinutes,
-} from './radio-data.js?v=20270101-6';
+} from './radio-data.js?v=20270101-7';
 
 const ART_BY_COLOR = {
   laranja: './assets/radio/radio-laranja.svg',

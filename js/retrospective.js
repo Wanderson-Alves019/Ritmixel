@@ -1,6 +1,6 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-6';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-6';
-import { summarizeRadioStats } from './features-policy.js?v=20270101-6';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-7';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-7';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-7';
 import {
   RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
   forcedRetrospectiveVideoFps, nextRetrospectiveVideoFps, pickRetrospectiveVideoFormat,
@@ -9,8 +9,8 @@ import {
   retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec,
   retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs,
   retrospectiveVideoEstimatedBytes, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js?v=20270101-6';
-import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-6';
+} from './vip-policy.js?v=20270101-7';
+import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-7';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -897,7 +897,14 @@ function drawPageThree(context, data) {
       text(context, `Meta atingida: ${badge.criterion}`, 145, 1514 + index * 70, 15, '#c9bdd8', 500);
     });
   }
-  text(context, 'Suas marcas refletem só este ano e links de vídeo individuais.', 100, 1688, 16, '#a99dbb', 500);
+  const capsulesOpened = Array.isArray(data.capsulesOpened) ? data.capsulesOpened : [];
+  if (capsulesOpened.length) {
+    const firstTitle = capsulesOpened.find((capsule) => capsule.title)?.title || '';
+    text(context, `CÁPSULA DO TEMPO · ${capsulesOpened.length} ${capsulesOpened.length === 1 ? 'cápsula aberta' : 'cápsulas abertas'} neste ano`, 100, 1652, 17, '#ffdf9c', 700);
+    if (firstTitle) text(context, fitText(context, `Uma delas guardava “${firstTitle}”.`, 880, 16), 100, 1688, 16, '#c9bdd8', 500);
+  } else {
+    text(context, 'Suas marcas refletem só este ano e links de vídeo individuais.', 100, 1688, 16, '#a99dbb', 500);
+  }
 }
 function drawPageRadio(context, data) {
   const radio = radioSummary(data);
