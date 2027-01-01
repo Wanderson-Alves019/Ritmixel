@@ -1114,6 +1114,174 @@
         "fonte_data": "https://music.apple.com/us/album/bate-coxa-single/6835719422",
         "titulo_solicitado": "Batendo Coxa",
         "observacao": "Título oficial do single é “BATE COXA” (sem “ndo”); data e créditos conforme Apple Music. Popularidade como hit não foi confirmada por chart independente."
+      },
+      {
+        "titulo": "Resenha dos Amigos 1.0 (Especial)",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Iguzin",
+          "DLIMA7",
+          "Davi Motta"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=XluflVMFfYc",
+        "data_lancamento": "2026-11-11",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha dos Amigos 2.0 (Especial)",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Iguzin",
+          "DLIMA7",
+          "Ana Liz"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=LfKZTO1HyPU",
+        "data_lancamento": "2026-11-11",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha dos Amigos 3.0 (Especial)",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Iguzin",
+          "DLIMA7",
+          "Du Love"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=Vw2bmBv0CuE",
+        "data_lancamento": "2026-11-11",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 011",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "MC Livinho",
+          "MC Don Juan",
+          "MC Mari"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=im45iuYwIZg",
+        "data_lancamento": "2026-11-25",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha dos Amigos 4.0",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Luan Pereira",
+          "Zé Vaqueiro",
+          "J. Eskine"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=HIiHZtyg1JU",
+        "data_lancamento": "2026-12-04",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 062",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Humberto & Ronaldo",
+          "MC Livinho",
+          "Panda"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=JBl3zhHpnzo",
+        "data_lancamento": "2026-12-10",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha dos Amigos: Verão AgroPlay",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Ana Castela",
+          "Luan Pereira",
+          "MC Livinho"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=J1IzMlgkjSw",
+        "data_lancamento": "2026-12-15",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 085",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Xand Avião",
+          "Nattan",
+          "Zé Vaqueiro"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=icTqBQJTqIg",
+        "data_lancamento": "2026-12-18",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 081",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "João Gomes",
+          "MC Livinho",
+          "Tarcísio do Acordeon"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=5A7XP6tBM2k",
+        "data_lancamento": "2026-12-22",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 071",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Léo Santana",
+          "MC Don Juan",
+          "MC PH"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=4PVFVCd8n5s",
+        "data_lancamento": "2026-12-24",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 085, Vol. 2",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "MC Livinho",
+          "Xand Avião",
+          "Nattan"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=4YuKuQdcGNg",
+        "data_lancamento": "2026-12-29",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
+      },
+      {
+        "titulo": "Resenha 021",
+        "artistas": [
+          "DG e Batidão Stronda",
+          "Pocah",
+          "Vulgo FK",
+          "MC Rodrigo do CN"
+        ],
+        "origem": "Brasil",
+        "mercado_destaque": "Brasil",
+        "youtube_link": "https://www.youtube.com/watch?v=-1H9jDAVdP0",
+        "data_lancamento": "2026-12-31",
+        "observacao": "Edição da franquia Resenha dos Amigos, de DG e Batidão Stronda, fenômeno do fim de 2026."
       }
     ],
     "2010-2019": [
