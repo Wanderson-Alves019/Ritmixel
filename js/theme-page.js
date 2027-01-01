@@ -1,8 +1,8 @@
 // Página VIP: mantém a cor do site sincronizada com o perfil em tempo real
 // (ganhar VIP aplica a cor salva; perder VIP volta ao roxo na hora). O
 // js/theme-boot.js já aplicou o cache antes da pintura; aqui só confirma.
-import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth } from './firebase.js?v=20270101-1';
-import { syncThemeFromProfile } from './theme.js?v=20270101-1';
+import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth } from './firebase.js?v=20270101-2';
+import { syncThemeFromProfile } from './theme.js?v=20270101-2';
 
 let unsubscribe = null;
 let sequence = 0;

@@ -1,15 +1,19 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-1';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-1';
-import { summarizeRadioStats } from './features-policy.js?v=20270101-1';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-2';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-2';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-2';
 import {
-  RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
-  pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages,
+  RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
+  pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName,
+  retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages,
   retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js?v=20270101-1';
+} from './vip-policy.js?v=20270101-2';
+import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-2';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
 const download = document.querySelector('#retrospective-download');
+const coverAnimationDownload = document.querySelector('#retrospective-cover-animation-download');
+const outroAnimationDownload = document.querySelector('#retrospective-outro-animation-download');
 const gifDownload = document.querySelector('#retrospective-gif-download');
 const videoDownload = document.querySelector('#retrospective-video-download');
 const gifStatus = document.querySelector('#retrospective-gif-status');
@@ -24,16 +28,11 @@ const ART_WIDTH = 1080;
 const ART_HEIGHT = 1920;
 // GIF comum: 540×960. VIP exporta em alta qualidade: PNG 2160×3840
 // (renderizado em 2x, não ampliado) e GIF 720×1280.
-const GIF_WIDTH = 540;
-const GIF_HEIGHT = 960;
-const GIF_PAGE_HOLD = 16;
-const GIF_TRANSITION_FRAMES = 5;
 const PREVIEW_HOLD_MS = 2600;
 const PREVIEW_TRANSITION_MS = 400;
 // Páginas: 3 comuns + rádio (quando há escuta) + até 3 extras VIP com
 // dados reais. Capa + páginas + encerramento são os estágios da prévia/GIF.
 const MAX_PAGE_COUNT = 7;
-const GIF_STAGE_FRAMES = GIF_PAGE_HOLD + GIF_TRANSITION_FRAMES;
 function radioSummary(data = current) {
   return summarizeRadioStats(data?.radio, (Number(data?.minutes) || 0) * 60);
 }
@@ -51,8 +50,7 @@ function pageCount() { return pagePlan().length; }
 function exportSpec() { return retrospectiveExportSpec(current?.vip === true); }
 function outroStage() { return pageCount() + 1; }
 function stageCount() { return outroStage() + 1; }
-function gifFrameCount() { return stageCount() * GIF_STAGE_FRAMES; }
-const GIF_FRAME_DELAY = 80;
+function gifFrameCount(spec = exportSpec()) { return stageCount() * spec.gifStageFrames; }
 const coverCanvas = document.createElement('canvas');
 coverCanvas.width = ART_WIDTH;
 coverCanvas.height = ART_HEIGHT;
@@ -90,6 +88,8 @@ let gifGenerating = false;
 let gifCancelRequested = false;
 let videoGenerating = false;
 let videoCancelRequested = false;
+let artworkGenerating = '';
+let artworkCancelRequested = false;
 const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const mobileNavQuery = window.matchMedia('(max-width: 700px)');
 // Cache dos textos acessíveis: aria-live só é tocado quando o estágio muda.
@@ -188,21 +188,51 @@ function backdrop(context, variant = 0) {
   lower.addColorStop(0, 'rgba(105,106,255,.16)'); lower.addColorStop(1, 'rgba(105,106,255,0)');
   context.fillStyle = lower; context.fillRect(0, 1000, ART_WIDTH, 920);
 }
-function drawCover(context, data) {
+// Arte inicial. Sem progresso, é a capa estática do PNG (idêntica à de
+// sempre). Com progresso 0..1, anima em ciclo fechado: anéis girando,
+// logo pulsando e equalizador embaixo — é a animação salva pelo botão
+// "Salvar animação da abertura" e a que roda na prévia/GIF/MP4.
+function drawCover(context, data, progress = null) {
   backdrop(context, 0);
   const centerX = ART_WIDTH / 2;
+  const animated = Number.isFinite(progress);
+  const phase = animated ? progress * Math.PI * 2 : 0;
   context.save();
   [260, 330, 410].forEach((radius, index) => {
-    context.beginPath(); context.arc(centerX, 820, radius, 0, Math.PI * 2);
-    context.strokeStyle = `rgba(255,131,228,${.18 - index * .035})`; context.lineWidth = 2; context.stroke();
+    const animatedRadius = animated ? radius + Math.sin(phase + index * .9) * 10 : radius;
+    context.beginPath();
+    if (animated) {
+      const direction = index % 2 ? -1 : 1;
+      const start = phase * direction * .16 + index * .55;
+      context.arc(centerX, 820, animatedRadius, start, start + Math.PI * 1.55);
+      context.lineWidth = index === 1 ? 5 : 3;
+      context.lineCap = 'round';
+    } else {
+      context.arc(centerX, 820, animatedRadius, 0, Math.PI * 2);
+      context.lineWidth = 2;
+    }
+    context.strokeStyle = `rgba(255,131,228,${.18 - index * .035})`; context.stroke();
   });
-  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, centerX - 150, 670, 300, 300, 72); context.fill();
-  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, centerX - 126, 694, 252, 252);
-  else text(context, 'R', centerX, 858, 170, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  const pulse = animated ? 1 + Math.sin(phase) * .02 : 1;
+  const bob = animated ? Math.sin(phase) * 7 : 0;
+  context.save();
+  context.translate(centerX, 820 + bob); context.scale(pulse, pulse);
+  context.fillStyle = 'rgba(255,255,255,.96)'; roundedRect(context, -150, -150, 300, 300, 72); context.fill();
+  if (brandLogo.complete && brandLogo.naturalWidth) context.drawImage(brandLogo, -126, -126, 252, 252);
+  else text(context, 'R', 0, 38, 170, '#8b11d4', 700, 'center', '"Space Grotesk", sans-serif');
+  context.restore();
   text(context, fitText(context, `RETROSPECTIVA ${data.year}`, 900, 57, 700, '"Space Grotesk", sans-serif'), centerX, 1120, 57, '#fffaff', 700, 'center', '"Space Grotesk", sans-serif');
   text(context, 'SEU ANO EM MÚSICA', centerX, 1190, 22, '#ff83e4', 700, 'center');
   line(context, centerX - 120, 1240, centerX + 120, 1240, 'rgba(255,255,255,.26)', 2);
   text(context, 'Ritmixel · sua música, seu ritmo.', centerX, 1300, 18, '#c9bdd8', 500, 'center');
+  if (animated) {
+    const bars = [24, 42, 30, 58, 35, 48, 25, 52, 32, 44, 26];
+    bars.forEach((height, index) => {
+      const strength = .5 + .5 * Math.abs(Math.sin(phase + index * .7));
+      context.save(); context.globalAlpha = .55 + strength * .45; context.fillStyle = index % 3 ? '#a58aff' : '#ff83e4';
+      roundedRect(context, centerX - 132 + index * 26, 1420 - height * strength / 2, 9, height * strength, 5); context.fill(); context.restore();
+    });
+  }
   context.restore();
 }
 
@@ -274,32 +304,59 @@ const videoFormat = typeof MediaRecorder !== 'undefined'
   ? pickRetrospectiveVideoFormat((mime) => MediaRecorder.isTypeSupported(mime))
   : null;
 
+// Formato da animação da abertura/encerramento: WebP animado onde o
+// canvas codifica WebP (Chrome/Android/Firefox); Safari não codifica,
+// então lá sai APNG (PNG animado). O rótulo do botão diz o formato real.
+const artworkAnimationFormat = (() => {
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 2; probe.height = 2;
+    return probe.toDataURL('image/webp').startsWith('data:image/webp') ? 'webp' : 'apng';
+  } catch { return 'apng'; }
+})();
+
 function syncDownloadButtons() {
   const ready = retrospectiveState === 'ready';
   const spec = exportSpec();
-  const busy = gifGenerating || videoGenerating;
+  const busy = gifGenerating || videoGenerating || Boolean(artworkGenerating);
   if (download) {
     download.disabled = !ready || busy;
     download.textContent = spec.vip ? 'Salvar PNG em alta qualidade VIP' : 'Salvar imagem PNG';
     download.title = `Exportar a página atual em PNG ${spec.pngWidth} × ${spec.pngHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
   }
+  for (const [button, kind, label] of [
+    [coverAnimationDownload, 'abertura', 'da abertura'],
+    [outroAnimationDownload, 'encerramento', 'do encerramento'],
+  ]) {
+    if (!button) continue;
+    const generatingThis = artworkGenerating === kind;
+    button.disabled = (!ready && !generatingThis)
+      || gifGenerating || videoGenerating || (Boolean(artworkGenerating) && !generatingThis);
+    if (!generatingThis) {
+      const artSpec = retrospectiveArtworkAnimationSpec(spec.vip, artworkAnimationFormat);
+      button.textContent = spec.vip
+        ? `Salvar animação ${label} em alta qualidade VIP (${artSpec.label})`
+        : `Salvar animação ${label} (${artSpec.label})`;
+      button.title = `Salvar só a arte ${label} animada em ${artSpec.label} · ${artSpec.width} × ${artSpec.height} · ${artSpec.fps} fps · em repetição${spec.vip ? ' · alta qualidade VIP' : ''}`;
+    }
+  }
   if (gifDownload) {
-    gifDownload.disabled = (!ready && !gifGenerating) || videoGenerating;
+    gifDownload.disabled = (!ready && !gifGenerating) || videoGenerating || Boolean(artworkGenerating);
     if (!gifGenerating) {
       gifDownload.textContent = spec.vip ? 'Salvar GIF em alta qualidade VIP' : 'Salvar GIF animado';
-      gifDownload.title = `Criar GIF animado ${spec.gifWidth} × ${spec.gifHeight}${spec.vip ? ' (alta qualidade VIP)' : ''}`;
+      gifDownload.title = `Criar GIF animado ${spec.gifWidth} × ${spec.gifHeight} · ${spec.gifFps} fps${spec.vip ? ' (alta qualidade VIP)' : ''}`;
     }
   }
   if (videoDownload) {
-    videoDownload.disabled = (!ready && !videoGenerating) || gifGenerating;
+    videoDownload.disabled = (!ready && !videoGenerating) || gifGenerating || Boolean(artworkGenerating);
     if (!videoGenerating) {
       const label = videoFormat?.label || 'MP4';
-      const videoSpec = retrospectiveVideoSpec(spec.vip);
+      const videoSpec = retrospectiveVideoSpec(spec.vip, { smoothSupported: deviceCanRenderHighResVideo() });
       videoDownload.textContent = spec.vip
         ? `Baixar ${label} em alta qualidade VIP`
         : `Baixar ${label}`;
       videoDownload.title = videoFormat
-        ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height}${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
+        ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height} · ${videoSpec.fps} fps${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
         : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
     }
   }
@@ -399,6 +456,7 @@ export function setRetrospectiveState(state, message = '') {
   if (state !== 'ready') {
     if (gifGenerating) gifCancelRequested = true;
     if (videoGenerating) videoCancelRequested = true;
+    if (artworkGenerating) artworkCancelRequested = true;
     cancelPreviewAnimation();
     drawPlaceholder();
   } else {
@@ -911,6 +969,7 @@ export function drawRetrospective(data = {}) {
   retrospectiveState = hasRealRetrospectiveData(current) ? 'ready' : 'empty';
   if (retrospectiveState !== 'ready' && gifGenerating) gifCancelRequested = true;
   if (retrospectiveState !== 'ready' && videoGenerating) videoCancelRequested = true;
+  if (retrospectiveState !== 'ready' && artworkGenerating) artworkCancelRequested = true;
   if (retrospectiveState === 'ready') retrospectiveStateMessage = '';
   renderAllPages();
   syncDownloadButtons();
@@ -948,10 +1007,12 @@ function playPreviewAnimation(fromStage = visibleStage) {
       // Página parada: opaca e completa, sem fade de entrada dela mesma.
       visibleStage = stage;
       setPreviewStageLabel(stage);
-      if (stage === outroStage()) {
-        drawOutroArtwork(outroContext, current, localTime / PREVIEW_HOLD_MS);
+      if (stage === 0 || stage === outroStage()) {
+        // Abertura e encerramento animados durante a parada.
+        if (stage === 0) drawCover(coverContext, current, localTime / PREVIEW_HOLD_MS);
+        else drawOutroArtwork(outroContext, current, localTime / PREVIEW_HOLD_MS);
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-        ctx.drawImage(outroCanvas, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(stageCanvas(stage), 0, 0, canvas.width, canvas.height);
         lastStaticStage = -1;
       } else if (lastStaticStage !== stage) {
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
@@ -965,6 +1026,7 @@ function playPreviewAnimation(fromStage = visibleStage) {
       const progress = (localTime - PREVIEW_HOLD_MS) / PREVIEW_TRANSITION_MS;
       visibleStage = progress < .5 ? stage : nextStage;
       setPreviewStageLabel(visibleStage);
+      if (nextStage === 0) drawCover(coverContext, current, 0);
       if (nextStage === outroStage()) drawOutroArtwork(outroContext, current, 0);
       drawSoftTransition(ctx, stageCanvas(stage), stageCanvas(nextStage), progress, canvas.width, canvas.height);
       lastStaticStage = -1;
@@ -1000,18 +1062,23 @@ if (retrospectiveModal) {
 }
 function easeInOut(value) { return value < .5 ? 2 * value * value : 1 - ((-2 * value + 2) ** 2) / 2; }
 function drawGifFrame(frameContext, frameCanvas, index, spec = exportSpec()) {
-  const stage = Math.floor(index / GIF_STAGE_FRAMES);
-  const localFrame = index % GIF_STAGE_FRAMES;
+  const stage = Math.floor(index / spec.gifStageFrames);
+  const localFrame = index % spec.gifStageFrames;
   const nextStage = (stage + 1) % stageCount();
-  if (stage === outroStage()) drawOutroArtwork(outroContext, current, localFrame / GIF_STAGE_FRAMES);
+  // Abertura e encerramento animam durante a parada (20 fps); páginas
+  // ficam paradas e só a transição se move.
+  if (stage === 0) drawCover(coverContext, current, localFrame / spec.gifHoldFrames);
+  else if (stage === outroStage()) drawOutroArtwork(outroContext, current, localFrame / spec.gifHoldFrames);
+  if (nextStage === 0) drawCover(coverContext, current, 0);
   else if (nextStage === outroStage()) drawOutroArtwork(outroContext, current, 0);
   const fromCanvas = stageCanvas(stage);
   const nextCanvas = stageCanvas(nextStage);
-  if (localFrame < GIF_PAGE_HOLD) frameContext.drawImage(fromCanvas, 0, 0, spec.gifWidth, spec.gifHeight);
-  else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - GIF_PAGE_HOLD + 1) / GIF_TRANSITION_FRAMES, spec.gifWidth, spec.gifHeight);
+  if (localFrame < spec.gifHoldFrames) frameContext.drawImage(fromCanvas, 0, 0, spec.gifWidth, spec.gifHeight);
+  else drawSoftTransition(frameContext, fromCanvas, nextCanvas, (localFrame - spec.gifHoldFrames + 1) / spec.gifTransitionFrames, spec.gifWidth, spec.gifHeight);
 }
+
 async function downloadAnimatedGif() {
-  if (!canvas || !gifDownload || retrospectiveState !== 'ready' || gifGenerating || videoGenerating) return;
+  if (!canvas || !gifDownload || retrospectiveState !== 'ready' || gifGenerating || videoGenerating || artworkGenerating) return;
   gifGenerating = true;
   gifCancelRequested = false;
   const spec = exportSpec();
@@ -1020,7 +1087,7 @@ async function downloadAnimatedGif() {
   gifDownload.textContent = 'Cancelar GIF';
   gifDownload.disabled = false;
   syncDownloadButtons();
-  if (gifStatus) gifStatus.textContent = `Preparando o GIF${spec.vip ? ' em alta qualidade' : ''} com capa, ${pageCount()} páginas e encerramento… 0/${gifFrameCount()} quadros`;
+  if (gifStatus) gifStatus.textContent = `Preparando o GIF${spec.vip ? ' em alta qualidade' : ''} com capa, ${pageCount()} páginas e encerramento… 0/${gifFrameCount(spec)} quadros a ${spec.gifFps} fps`;
   try {
     await logoReady;
     if (gifCancelRequested) throw new Error('gif-cancelled');
@@ -1028,20 +1095,30 @@ async function downloadAnimatedGif() {
     const frameCanvas = document.createElement('canvas'); frameCanvas.width = spec.gifWidth; frameCanvas.height = spec.gifHeight;
     const frameContext = frameCanvas.getContext('2d', { willReadFrequently: true });
     const encoder = GIFEncoder({ initialCapacity: 1024 * 1024 }); let palette;
-    for (let index = 0; index < gifFrameCount(); index += 1) {
+    // Página parada repete o mesmo quadro 26 vezes: reaproveita o quadro
+    // indexado em vez de quantizar de novo a cada repetição.
+    const staticIndexed = new Map();
+    for (let index = 0; index < gifFrameCount(spec); index += 1) {
       if (gifCancelRequested) throw new Error('gif-cancelled');
-      drawGifFrame(frameContext, frameCanvas, index, spec);
-      const frame = frameContext.getImageData(0, 0, spec.gifWidth, spec.gifHeight);
-      if (!palette) palette = quantize(frame.data, 256, { format: 'rgb565' });
-      const indexed = applyPalette(frame.data, palette, 'rgb565');
-      encoder.writeFrame(indexed, spec.gifWidth, spec.gifHeight, { ...(index === 0 ? { palette, repeat: 0 } : {}), delay: GIF_FRAME_DELAY });
+      const stage = Math.floor(index / spec.gifStageFrames);
+      const localFrame = index % spec.gifStageFrames;
+      const staticKey = localFrame < spec.gifHoldFrames && stage !== 0 && stage !== outroStage()
+        ? `stage-${stage}` : '';
+      let indexed = staticKey ? staticIndexed.get(staticKey) : null;
+      if (!indexed) {
+        drawGifFrame(frameContext, frameCanvas, index, spec);
+        const frame = frameContext.getImageData(0, 0, spec.gifWidth, spec.gifHeight);
+        if (!palette) palette = quantize(frame.data, 256, { format: 'rgb565' });
+        indexed = applyPalette(frame.data, palette, 'rgb565');
+        if (staticKey) staticIndexed.set(staticKey, indexed);
+      }
+      encoder.writeFrame(indexed, spec.gifWidth, spec.gifHeight, { ...(index === 0 ? { palette, repeat: 0 } : {}), delay: spec.gifFrameDelayMs });
       if (gifStatus && (index === 0 || (index + 1) % 5 === 0)) {
-        const stage = Math.floor(index / GIF_STAGE_FRAMES);
         gifStatus.textContent = stage === 0
-          ? `Codificando GIF · capa de abertura · quadro ${index + 1}/${gifFrameCount()}`
+          ? `Codificando GIF · abertura animada · quadro ${index + 1}/${gifFrameCount(spec)}`
           : stage === outroStage()
-            ? `Codificando GIF · encerramento animado · quadro ${index + 1}/${gifFrameCount()}`
-            : `Codificando GIF · página ${stage} de ${pageCount()} · quadro ${index + 1}/${gifFrameCount()}`;
+            ? `Codificando GIF · encerramento animado · quadro ${index + 1}/${gifFrameCount(spec)}`
+            : `Codificando GIF · página ${stage} de ${pageCount()} · quadro ${index + 1}/${gifFrameCount(spec)}`;
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -1049,7 +1126,7 @@ async function downloadAnimatedGif() {
     encoder.finish(); const blob = new Blob([encoder.bytes()], { type: 'image/gif' });
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `ritmixel-retrospectiva-${current.year}${spec.vip ? '-alta-qualidade' : ''}.gif`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (gifStatus) gifStatus.textContent = `GIF${spec.vip ? ' em alta qualidade' : ''} com capa, ${pageCount()} páginas e encerramento salvo · ${spec.gifWidth} × ${spec.gifHeight} · em repetição · ${gifFrameCount()} quadros · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
+    if (gifStatus) gifStatus.textContent = `GIF${spec.vip ? ' em alta qualidade' : ''} com capa, ${pageCount()} páginas e encerramento salvo · ${spec.gifWidth} × ${spec.gifHeight} · ${spec.gifFps} fps · em repetição · ${gifFrameCount(spec)} quadros · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.`;
   } catch (error) {
     if (error?.message === 'gif-cancelled') {
       if (gifStatus) gifStatus.textContent = 'Geração do GIF cancelada.';
@@ -1082,18 +1159,19 @@ function deviceCanRenderHighResVideo() {
 // Desenha um estágio num canvas do tamanho do vídeo. Em 1x reaproveita os
 // canvases já renderizados; em 2x (VIP) redesenha a arte ampliada por
 // escala, nítida, igual ao PNG em alta qualidade.
-function renderVideoStage(targetCanvas, stage, scale, outroProgress = .25) {
+function renderVideoStage(targetCanvas, stage, scale, artworkProgress = .25) {
   const context = targetCanvas.getContext('2d');
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalAlpha = 1;
   context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-  if (scale === 1 && stage !== outroStage()) {
+  if (scale === 1 && stage !== 0 && stage !== outroStage()) {
     context.drawImage(stageCanvas(stage), 0, 0, targetCanvas.width, targetCanvas.height);
     return;
   }
   context.save();
   context.scale(scale, scale);
-  if (stage === outroStage()) drawOutroArtwork(context, current, outroProgress);
+  if (stage === 0) drawCover(context, current, artworkProgress);
+  else if (stage === outroStage()) drawOutroArtwork(context, current, artworkProgress);
   else drawStageArtwork(context, stage, current);
   context.restore();
 }
@@ -1113,7 +1191,7 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
   toCanvas.width = spec.width;
   toCanvas.height = spec.height;
 
-  const stream = frameCanvas.captureStream(RETROSPECTIVE_VIDEO_FPS);
+  const stream = frameCanvas.captureStream(spec.fps);
   let recorder;
   try {
     recorder = new MediaRecorder(stream, {
@@ -1164,8 +1242,8 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
           }
           const progress = (localMs - RETROSPECTIVE_VIDEO_HOLD_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS;
           drawSoftTransition(frameContext, fromCanvas, toCanvas, progress, spec.width, spec.height);
-        } else if (stage === outroStage()) {
-          // Encerramento animado: redesenha as ondas ao longo da parada.
+        } else if (stage === 0 || stage === outroStage()) {
+          // Abertura e encerramento animados: redesenha ao longo da parada.
           renderVideoStage(fromCanvas, stage, spec.scale, localMs / RETROSPECTIVE_VIDEO_HOLD_MS);
           frameContext.setTransform(1, 0, 0, 1, 0, 0);
           frameContext.globalAlpha = 1;
@@ -1198,7 +1276,7 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
 }
 
 async function downloadRetrospectiveVideo() {
-  if (!canvas || !videoDownload || retrospectiveState !== 'ready' || videoGenerating || gifGenerating) return;
+  if (!canvas || !videoDownload || retrospectiveState !== 'ready' || videoGenerating || gifGenerating || artworkGenerating) return;
   if (!videoFormat) {
     if (gifStatus) gifStatus.textContent = 'Este navegador não consegue gerar vídeo da retrospectiva. O PNG e o GIF continuam disponíveis.';
     return;
@@ -1208,7 +1286,8 @@ async function downloadRetrospectiveVideo() {
   const vip = current?.vip === true;
   const year = current.year;
   const pages = pageCount();
-  let spec = retrospectiveVideoSpec(vip, { highResSupported: deviceCanRenderHighResVideo() });
+  const smoothSupported = deviceCanRenderHighResVideo();
+  let spec = retrospectiveVideoSpec(vip, { highResSupported: smoothSupported, smoothSupported });
   let fellBack = vip && !spec.highQuality;
   const originalLabel = videoDownload.textContent;
   videoDownload.disabled = false;
@@ -1220,7 +1299,7 @@ async function downloadRetrospectiveVideo() {
       const where = stage === 0 ? 'capa de abertura'
         : stage === outroStage() ? 'encerramento animado'
           : `página ${stage} de ${pages}`;
-      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${where} · ${percent}%`;
+      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${spec.fps} fps · ${where} · ${percent}%`;
     }
   };
   setProgress(0, 0);
@@ -1235,7 +1314,7 @@ async function downloadRetrospectiveVideo() {
       // VIP em 2160×3840 pode passar do limite do aparelho: tenta de novo
       // em 1080×1920 avisando, em vez de falhar o download inteiro.
       if (!spec.highQuality || error?.message === 'video-cancelled') throw error;
-      spec = retrospectiveVideoSpec(vip, { highResSupported: false });
+      spec = retrospectiveVideoSpec(vip, { highResSupported: false, smoothSupported: false });
       fellBack = true;
       if (gifStatus) gifStatus.textContent = 'Este aparelho não aguentou o vídeo em 2160 × 3840; gerando em 1080 × 1920…';
       blob = await recordRetrospectiveVideo(spec, videoFormat, setProgress);
@@ -1253,7 +1332,7 @@ async function downloadRetrospectiveVideo() {
       const fallbackNote = fellBack
         ? ' Saiu em 1080 × 1920 porque este aparelho não aguentou a alta qualidade.'
         : '';
-      gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}`;
+      gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · ${spec.fps} fps · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}`;
     }
   } catch (error) {
     if (error?.message === 'video-cancelled') {
@@ -1272,6 +1351,92 @@ async function downloadRetrospectiveVideo() {
     else drawPlaceholder();
   }
 }
+// --- Animação só da arte inicial/final (modo PNG) ---
+// Mesma resolução do PNG (VIP em alta qualidade), em ciclo de 2 s:
+// WebP animado onde o canvas codifica WebP, APNG (PNG animado) no
+// Safari. Os quadros são os mesmos desenhos da prévia/GIF/MP4.
+function canvasToBlob(canvasElement, type, quality) {
+  return new Promise((resolve) => canvasElement.toBlob(resolve, type, quality));
+}
+
+async function downloadArtworkAnimation(kind) {
+  const button = kind === 'encerramento' ? outroAnimationDownload : coverAnimationDownload;
+  if (!canvas || !button || retrospectiveState !== 'ready'
+    || artworkGenerating || gifGenerating || videoGenerating) return;
+  artworkGenerating = kind;
+  artworkCancelRequested = false;
+  const vip = current?.vip === true;
+  const year = current.year;
+  const spec = retrospectiveArtworkAnimationSpec(vip, artworkAnimationFormat);
+  const label = kind === 'encerramento' ? 'do encerramento' : 'da abertura';
+  button.disabled = false;
+  syncDownloadButtons();
+  const setProgress = (done) => {
+    const percent = Math.min(100, Math.floor(done / spec.frames * 100));
+    button.textContent = `Cancelar animação · ${percent}%`;
+    if (gifStatus) {
+      gifStatus.textContent = `Gerando animação ${label} em ${spec.label}${spec.vip ? ' em alta qualidade' : ''} · ${spec.width} × ${spec.height} · ${spec.fps} fps · quadro ${done}/${spec.frames}`;
+    }
+  };
+  setProgress(0);
+  try {
+    await logoReady;
+    if (artworkCancelRequested) throw new Error('artwork-cancelled');
+    renderAllPages();
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = spec.width;
+    frameCanvas.height = spec.height;
+    const frameContext = frameCanvas.getContext('2d');
+    if (!frameContext) throw new Error('artwork-canvas-unsupported');
+    const mimeType = spec.format === 'apng' ? 'image/png' : 'image/webp';
+    const frames = [];
+    for (let index = 0; index < spec.frames; index += 1) {
+      if (artworkCancelRequested) throw new Error('artwork-cancelled');
+      frameContext.setTransform(1, 0, 0, 1, 0, 0);
+      frameContext.globalAlpha = 1;
+      frameContext.clearRect(0, 0, spec.width, spec.height);
+      frameContext.save();
+      frameContext.scale(spec.scale, spec.scale);
+      if (kind === 'encerramento') drawOutroArtwork(frameContext, current, index / spec.frames);
+      else drawCover(frameContext, current, index / spec.frames);
+      frameContext.restore();
+      const blob = await canvasToBlob(frameCanvas, mimeType, spec.quality);
+      if (!blob || blob.type !== mimeType) throw new Error('artwork-format-unsupported');
+      frames.push(new Uint8Array(await blob.arrayBuffer()));
+      setProgress(index + 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    if (artworkCancelRequested) throw new Error('artwork-cancelled');
+    const bytes = spec.format === 'apng'
+      ? buildApng(frames, spec.width, spec.height, spec.frameDelayMs)
+      : buildAnimatedWebP(frames, spec.width, spec.height, spec.frameDelayMs);
+    const blob = new Blob([bytes], { type: spec.format === 'apng' ? 'image/png' : 'image/webp' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = retrospectiveArtworkAnimationFileName(year, kind, spec.vip, spec.extension);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (gifStatus) {
+      gifStatus.textContent = `Animação da ${label} salva em ${spec.label}${spec.vip ? ' em alta qualidade' : ''} · ${spec.width} × ${spec.height} · ${spec.fps} fps · em repetição · ${(blob.size / (1024 * 1024)).toFixed(1)} MB. WhatsApp e Instagram podem mostrar parada; para rede social, use o MP4.`;
+    }
+  } catch (error) {
+    if (error?.message === 'artwork-cancelled') {
+      if (gifStatus) gifStatus.textContent = `Geração da animação ${label} cancelada.`;
+    } else {
+      console.error(`Não foi possível gerar a animação ${label} da retrospectiva.`, error);
+      if (gifStatus) gifStatus.textContent = `Não foi possível gerar a animação ${label} neste aparelho. Tente de novo ou use o PNG/GIF/MP4.`;
+    }
+  } finally {
+    artworkGenerating = '';
+    artworkCancelRequested = false;
+    syncDownloadButtons();
+    syncPauseToggle();
+    if (retrospectiveState === 'ready') drawStageOpaque(visibleStage);
+    else drawPlaceholder();
+  }
+}
+
 export function setRetrospectiveYearOptions(years) {
   if (!yearSelect) return;
   const currentYear = new Date().getFullYear();
@@ -1280,7 +1445,7 @@ export function setRetrospectiveYearOptions(years) {
   yearSelect.value = String(values.includes(Number(current.year)) ? current.year : currentYear);
 }
 download?.addEventListener('click', async () => {
-  if (!canvas || retrospectiveState !== 'ready' || gifGenerating || videoGenerating) return;
+  if (!canvas || retrospectiveState !== 'ready' || gifGenerating || videoGenerating || artworkGenerating) return;
   // Exporta o estágio atualmente visível (capa, página ou encerramento),
   // capturado no clique para não mudar durante a espera da logo.
   const stage = visibleStage;
@@ -1313,6 +1478,17 @@ download?.addEventListener('click', async () => {
     if (gifStatus) gifStatus.textContent = 'Não foi possível gerar a imagem PNG. Tente novamente.';
   }
 });
+for (const [button, kind] of [[coverAnimationDownload, 'abertura'], [outroAnimationDownload, 'encerramento']]) {
+  button?.addEventListener('click', () => {
+    if (artworkGenerating === kind) {
+      artworkCancelRequested = true;
+      button.disabled = true;
+      if (gifStatus) gifStatus.textContent = 'Cancelando a geração da animação…';
+      return;
+    }
+    void downloadArtworkAnimation(kind);
+  });
+}
 gifDownload?.addEventListener('click', () => {
   if (gifGenerating) { gifCancelRequested = true; gifDownload.disabled = true; if (gifStatus) gifStatus.textContent = 'Cancelando a geração do GIF…'; return; }
   void downloadAnimatedGif();

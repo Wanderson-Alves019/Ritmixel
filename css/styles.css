@@ -1527,6 +1527,7 @@ body.modal-open { overflow: hidden; }
 .retrospective-actions label { color:#a9a0bc; font-size:11px; }
 .retrospective-actions select,.retrospective-download { min-height:40px; padding:0 13px; border:1px solid var(--line-strong); border-radius:10px; background:#1a1026; color:var(--text); }
 .retrospective-download { background:linear-gradient(135deg,var(--theme-bright),var(--theme-deep)); font-weight:700; cursor:pointer; }
+.retrospective-artwork-download { background:linear-gradient(135deg,#0f766e,#3158a8); }
 .retrospective-gif-download { background:linear-gradient(135deg,#7046e8,#3158a8); }
 .retrospective-video-download { background:linear-gradient(135deg,#e8760f,#c2185b); }
 .retrospective-download:disabled { cursor:progress; opacity:.65; }

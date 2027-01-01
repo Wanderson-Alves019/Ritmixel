@@ -180,3 +180,27 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   curta do GitHub reconciliada e cópia expandida local coerente, sem
   inventar `djRooms`). **Pendente:** publicar as regras no Firebase
   para salvar um dos novos reis valer em produção.
+
+## Retrospectiva: animação da arte e mais frames (01/01/2027)
+
+- No modo PNG, dois botões novos salvam só a animação da arte inicial
+  (**Salvar animação da abertura**) e da arte final (**Salvar animação
+  do encerramento**), em ciclo de 2 s na mesma resolução do PNG
+  (1080×1920; VIP 2160×3840 em alta qualidade). A abertura ganhou
+  animação própria (anéis girando, logo pulsando, equalizador), que
+  também roda na prévia, no GIF e no MP4; o PNG estático não muda.
+- Formato: WebP animado a 20 fps (40 quadros), montado no navegador a
+  partir dos quadros do canvas sem biblioteca nova — arquivo bem menor
+  que APNG/GIF em resolução cheia e aberto na galeria/navegador. Onde o
+  canvas não codifica WebP (Safari), sai APNG (PNG animado) a 12 fps
+  (24 quadros) para o arquivo não explodir; o botão diz o formato real.
+  WhatsApp e Instagram podem achatar os dois para imagem parada; para
+  rede social, o MP4 continua sendo o caminho. Progresso, cancelamento
+  e bloqueio mútuo com PNG/GIF/MP4 no mesmo padrão das outras exportações.
+- GIF: 12,5 → **20 fps** (quadro de 80 → 50 ms; 21 → 34 quadros por
+  estágio, mesma duração de ~1,7 s por estágio). Página parada
+  reaproveita o quadro indexado para não pesar a geração no celular.
+- MP4/WebM: 30 → **60 fps** em aparelho que aguenta (bitrate comum
+  3 → 4,5 Mbps e VIP 8 → 12 Mbps para o movimento não borrar, arquivo
+  ~50% maior); aparelho fraco cai para 30 fps, e VIP sem fôlego para
+  2160×3840 continua caindo para 1080×1920 avisando.

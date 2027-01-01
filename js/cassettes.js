@@ -1,6 +1,6 @@
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-1';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-2';
 
-const CASSETTE_CATALOG_URL = new URL('../assets/cassettes/musicas_destaque_2020_2026.json?v=20270101-1', import.meta.url);
+const CASSETTE_CATALOG_URL = new URL('../assets/cassettes/musicas_destaque_2020_2026.json?v=20270101-2', import.meta.url);
 
 export async function loadCassetteCatalog(fetcher = fetch) {
   const response = await fetcher(CASSETTE_CATALOG_URL);

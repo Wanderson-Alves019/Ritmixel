@@ -12,8 +12,9 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
+import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
@@ -936,10 +937,11 @@ check('VIP: retrospectiva com páginas extras e alta qualidade só VIP', () => {
   assert.deepEqual(retrospectiveExtraPages(data, true).map((page) => page.id),
     ['vip-artist', 'vip-evolution', 'vip-records']);
   assert.deepEqual(retrospectiveExtraPages({}, true), []);
+  const gifSpec = { gifFps: 20, gifFrameDelayMs: 50, gifHoldFrames: 26, gifTransitionFrames: 8, gifStageFrames: 34 };
   assert.deepEqual(retrospectiveExportSpec(false),
-    { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960 });
+    { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960, ...gifSpec });
   assert.deepEqual(retrospectiveExportSpec(true),
-    { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280 });
+    { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280, ...gifSpec });
   const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
   assert.equal(retro.includes('drawVipArtistPage'), true);
   assert.equal(retro.includes('drawVipEvolutionPage'), true);
@@ -1004,12 +1006,15 @@ check('VIP: Letra e Modo festa só aparecem para VIP', () => {
 check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   // Resolução: comum 1080×1920 para todos; VIP 2160×3840 se o aparelho
   // aguentar, senão cai para o comum sem perder o download.
+  assert.equal(RETROSPECTIVE_VIDEO_FPS, 60);
   assert.deepEqual(retrospectiveVideoSpec(false),
-    { vip: false, highQuality: false, width: 1080, height: 1920, scale: 1, videoBitsPerSecond: 3000000 });
+    { vip: false, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 60, videoBitsPerSecond: 4500000 });
   assert.deepEqual(retrospectiveVideoSpec(true),
-    { vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, videoBitsPerSecond: 8000000 });
-  assert.deepEqual(retrospectiveVideoSpec(true, { highResSupported: false }),
-    { vip: true, highQuality: false, width: 1080, height: 1920, scale: 1, videoBitsPerSecond: 3000000 });
+    { vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps: 60, videoBitsPerSecond: 12000000 });
+  // Aparelho fraco: cai resolução e fps sem perder o download.
+  assert.deepEqual(retrospectiveVideoSpec(true, { highResSupported: false, smoothSupported: false }),
+    { vip: true, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 30, videoBitsPerSecond: 3000000 });
+  assert.equal(retrospectiveVideoSpec(false, { smoothSupported: false }).fps, 30);
   // Formato honesto: MP4 primeiro, WebM só se for o que o navegador gera.
   assert.equal(pickRetrospectiveVideoFormat((mime) => mime.startsWith('video/mp4')).extension, 'mp4');
   assert.equal(pickRetrospectiveVideoFormat((mime) => mime.startsWith('video/webm')).extension, 'webm');
@@ -1214,6 +1219,109 @@ check('VIP: opções não aparecem para quem não é VIP', () => {
   }
 });
 
+
+check('Retrospectiva: animação da abertura/encerramento e mais frames', () => {
+  // GIF: 12,5 -> 20 fps, mesma duração por estágio (~1,7 s).
+  assert.equal(RETROSPECTIVE_GIF_FPS, 20);
+  assert.equal(RETROSPECTIVE_GIF_FRAME_DELAY_MS, 50);
+  assert.equal(RETROSPECTIVE_GIF_STAGE_FRAMES, 34);
+  assert.equal(RETROSPECTIVE_GIF_STAGE_FRAMES * RETROSPECTIVE_GIF_FRAME_DELAY_MS, 1700);
+  // Animação da arte: resolução do PNG, VIP em alta qualidade.
+  assert.deepEqual(retrospectiveArtworkAnimationSpec(false, 'webp'), {
+    vip: false, format: 'webp', extension: 'webp', label: 'WebP',
+    width: 1080, height: 1920, scale: 1, fps: 20, durationMs: 2000,
+    frames: 40, frameDelayMs: 50, quality: 0.8,
+  });
+  const vipArt = retrospectiveArtworkAnimationSpec(true, 'webp');
+  assert.equal(vipArt.width, 2160);
+  assert.equal(vipArt.height, 3840);
+  assert.equal(vipArt.scale, 2);
+  // Reserva APNG (Safari): menos quadros para o arquivo não explodir.
+  const apngArt = retrospectiveArtworkAnimationSpec(false, 'apng');
+  assert.equal(apngArt.extension, 'png');
+  assert.equal(apngArt.label, 'PNG animado');
+  assert.equal(apngArt.fps, 12);
+  assert.equal(apngArt.frames, 24);
+  assert.equal(apngArt.frameDelayMs, 1000 / 12);
+  assert.equal(retrospectiveArtworkAnimationFileName(2026, 'abertura', false, 'webp'),
+    'ritmixel-retrospectiva-2026-abertura-animacao.webp');
+  assert.equal(retrospectiveArtworkAnimationFileName(2026, 'encerramento', true, 'png'),
+    'ritmixel-retrospectiva-2026-encerramento-animacao-alta-qualidade.png');
+  assert.equal(retrospectiveArtworkAnimationFileName(2026, 'outro', false, 'exe'),
+    'ritmixel-retrospectiva-2026-abertura-animacao.webp');
+  // Mux WebP: RIFF/WEBP com VP8X, ANIM e um ANMF por quadro.
+  const riffChunk = (type, payload) => {
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, payload.length, true);
+    const parts = [Uint8Array.from(type, (c) => c.charCodeAt(0)), size, payload];
+    if (payload.length % 2) parts.push(Uint8Array.of(0));
+    return Buffer.concat(parts.map((part) => Buffer.from(part)));
+  };
+  const stillWebp = (byte) => {
+    const body = Buffer.concat([Buffer.from('WEBP'), riffChunk('VP8 ', Uint8Array.of(byte, byte, byte))]);
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, body.length, true);
+    return Buffer.concat([Buffer.from('RIFF'), Buffer.from(size), body]);
+  };
+  const animated = buildAnimatedWebP([stillWebp(1), stillWebp(2), stillWebp(3)], 1080, 1920, 50);
+  assert.equal(Buffer.from(animated.subarray(0, 4)).toString(), 'RIFF');
+  assert.equal(Buffer.from(animated.subarray(8, 12)).toString(), 'WEBP');
+  assert.equal(new DataView(animated.buffer, animated.byteOffset).getUint32(4, true), animated.length - 8);
+  const webpTypes = [];
+  for (let offset = 12; offset + 8 <= animated.length;) {
+    const type = Buffer.from(animated.subarray(offset, offset + 4)).toString();
+    const size = new DataView(animated.buffer, animated.byteOffset + offset + 4).getUint32(0, true);
+    webpTypes.push(type);
+    if (type === 'VP8X') {
+      assert.equal(animated[offset + 8] & 0x02, 0x02);
+      const width = animated[offset + 12] | (animated[offset + 13] << 8) | (animated[offset + 14] << 16);
+      assert.equal(width + 1, 1080);
+    }
+    if (type === 'ANMF') {
+      const duration = animated[offset + 8 + 12] | (animated[offset + 8 + 13] << 8) | (animated[offset + 8 + 14] << 16);
+      assert.equal(duration, 50);
+    }
+    offset += 8 + size + (size % 2);
+  }
+  assert.deepEqual(webpTypes, ['VP8X', 'ANIM', 'ANMF', 'ANMF', 'ANMF']);
+  assert.throws(() => buildAnimatedWebP([Uint8Array.of(1, 2, 3)], 10, 10, 50));
+  // Mux APNG: acTL, fcTL por quadro, IDAT no primeiro e fdAT nos demais.
+  const pngChunk = (type, data) => {
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, data.length);
+    return Buffer.concat([Buffer.from(size), Buffer.from(type), Buffer.from(data), Buffer.alloc(4)]);
+  };
+  const stillPng = (byte) => Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', new Uint8Array(13)),
+    pngChunk('IDAT', Uint8Array.of(byte, byte)),
+    pngChunk('IEND', new Uint8Array(0)),
+  ]);
+  const apng = buildApng([stillPng(1), stillPng(2)], 1080, 1920, 83);
+  const pngTypes = [];
+  for (let offset = 8; offset + 8 <= apng.length;) {
+    const size = new DataView(apng.buffer, apng.byteOffset + offset).getUint32(0);
+    const type = Buffer.from(apng.subarray(offset + 4, offset + 8)).toString();
+    pngTypes.push(type);
+    if (type === 'acTL') assert.equal(new DataView(apng.buffer, apng.byteOffset + offset + 8).getUint32(0), 2);
+    offset += 8 + size + 4;
+  }
+  assert.deepEqual(pngTypes, ['IHDR', 'acTL', 'fcTL', 'IDAT', 'fcTL', 'fdAT', 'IEND']);
+  assert.throws(() => buildApng([Uint8Array.of(1, 2, 3)], 10, 10, 83));
+  // Interface: botões da abertura/encerramento e fps novos no código.
+  const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
+  assert.equal(player.includes('id="retrospective-cover-animation-download"'), true);
+  assert.equal(player.includes('id="retrospective-outro-animation-download"'), true);
+  assert.equal(player.includes('Salvar animação da abertura'), true);
+  assert.equal(player.includes('Salvar animação do encerramento'), true);
+  const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
+  assert.equal(retro.includes('buildAnimatedWebP'), true);
+  assert.equal(retro.includes('buildApng'), true);
+  assert.equal(retro.includes('drawCover(coverContext, current, localTime / PREVIEW_HOLD_MS)'), true);
+  assert.equal(retro.includes('delay: spec.gifFrameDelayMs'), true);
+  assert.equal(retro.includes('captureStream(spec.fps)'), true);
+  assert.equal(retro.includes('artworkGenerating'), true);
+});
 
 check('versão de cache consistente em entradas, imports e JSONs locais', () => {
   // Navegador não pode misturar módulo novo com antigo em cache (erro

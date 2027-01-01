@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script src="./js/theme-boot.js?v=20270101-1"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20270101-1" />
+    <script src="./js/theme-boot.js?v=20270101-2"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20270101-2" />
   </head>
   <body class="player-page">
     <div class="player-backdrop" aria-hidden="true">
@@ -362,7 +362,7 @@
         <section class="retrospective-section panel retrospective-dialog" id="retrospective-section" role="dialog" aria-modal="true" aria-labelledby="retrospective-title" aria-describedby="retrospective-description" tabindex="-1">
           <button class="profile-modal-close" id="retrospective-modal-close" type="button" aria-label="Fechar retrospectiva">×</button>
           <div class="retrospective-heading"><div><span class="section-kicker">UM ANO NA SUA FREQUÊNCIA</span><h2 id="retrospective-title">Sua retrospectiva</h2><p id="retrospective-description">Seu tempo de escuta, sua jornada no Ritmixel e as faixas que marcaram o ano.</p></div>
-            <div class="retrospective-actions"><label for="retrospective-year">Ano</label><select id="retrospective-year" aria-label="Ano da retrospectiva"></select><button class="retrospective-download" id="retrospective-download" type="button" disabled>Salvar imagem PNG</button><button class="retrospective-download retrospective-gif-download" id="retrospective-gif-download" type="button" title="Criar GIF animado 540 × 960" disabled>Salvar GIF animado</button><button class="retrospective-download retrospective-video-download" id="retrospective-video-download" type="button" title="Criar vídeo MP4 sem áudio com capa, páginas e encerramento · 1080 × 1920" disabled>Baixar MP4</button></div></div>
+            <div class="retrospective-actions"><label for="retrospective-year">Ano</label><select id="retrospective-year" aria-label="Ano da retrospectiva"></select><button class="retrospective-download" id="retrospective-download" type="button" disabled>Salvar imagem PNG</button><button class="retrospective-download retrospective-artwork-download" id="retrospective-cover-animation-download" type="button" title="Salvar só a arte de abertura animada" disabled>Salvar animação da abertura</button><button class="retrospective-download retrospective-artwork-download" id="retrospective-outro-animation-download" type="button" title="Salvar só a arte de encerramento animada" disabled>Salvar animação do encerramento</button><button class="retrospective-download retrospective-gif-download" id="retrospective-gif-download" type="button" title="Criar GIF animado 540 × 960" disabled>Salvar GIF animado</button><button class="retrospective-download retrospective-video-download" id="retrospective-video-download" type="button" title="Criar vídeo MP4 sem áudio com capa, páginas e encerramento · 1080 × 1920" disabled>Baixar MP4</button></div></div>
           <p class="retrospective-gif-status" id="retrospective-gif-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <p class="retrospective-status" id="retrospective-status" role="status" aria-live="polite">Entre com Google para ver seus dados pessoais.</p>
           <div class="retrospective-canvas-wrap"><canvas id="retrospective-canvas" width="1080" height="1920" aria-label="Página 1 de 3: resumo anual. Arte vertical 9:16 da retrospectiva Ritmixel." aria-describedby="retrospective-canvas-alternative"></canvas></div>
@@ -601,7 +601,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
-    <script type="module" src="./js/app.js?v=20270101-1"></script>
-    <script type="module" src="./js/connectivity.js?v=20270101-1"></script>
+    <script type="module" src="./js/app.js?v=20270101-2"></script>
+    <script type="module" src="./js/connectivity.js?v=20270101-2"></script>
   </body>
 </html>

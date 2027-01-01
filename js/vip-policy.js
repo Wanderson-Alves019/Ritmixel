@@ -341,10 +341,62 @@ export function retrospectiveExtraPages(data = {}, vip = false) {
   return pages;
 }
 
+// GIF a 20 fps (antes 12,5 fps: 21 quadros de 80 ms por estágio). A
+// duração por estágio continua ~1,7 s: 26 quadros de parada (1,3 s) +
+// 8 de transição (0,4 s), com abertura/encerramento animados na parada.
+export const RETROSPECTIVE_GIF_FPS = 20;
+export const RETROSPECTIVE_GIF_FRAME_DELAY_MS = 1000 / RETROSPECTIVE_GIF_FPS;
+export const RETROSPECTIVE_GIF_HOLD_FRAMES = 26;
+export const RETROSPECTIVE_GIF_TRANSITION_FRAMES = 8;
+export const RETROSPECTIVE_GIF_STAGE_FRAMES = RETROSPECTIVE_GIF_HOLD_FRAMES
+  + RETROSPECTIVE_GIF_TRANSITION_FRAMES;
+
 export function retrospectiveExportSpec(vip = false) {
+  const gif = {
+    gifFps: RETROSPECTIVE_GIF_FPS,
+    gifFrameDelayMs: RETROSPECTIVE_GIF_FRAME_DELAY_MS,
+    gifHoldFrames: RETROSPECTIVE_GIF_HOLD_FRAMES,
+    gifTransitionFrames: RETROSPECTIVE_GIF_TRANSITION_FRAMES,
+    gifStageFrames: RETROSPECTIVE_GIF_STAGE_FRAMES,
+  };
   return vip
-    ? { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280 }
-    : { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960 };
+    ? { vip: true, pngWidth: 2160, pngHeight: 3840, pngScale: 2, gifWidth: 720, gifHeight: 1280, ...gif }
+    : { vip: false, pngWidth: 1080, pngHeight: 1920, pngScale: 1, gifWidth: 540, gifHeight: 960, ...gif };
+}
+
+// Animação só da arte inicial (abertura) ou final (encerramento), na
+// mesma resolução do PNG (VIP em alta qualidade). Formato principal:
+// WebP animado, bem menor que APNG/GIF em resolução cheia e aberto na
+// galeria/navegador; onde o canvas não codifica WebP (Safari), sai APNG
+// (PNG animado) com menos quadros para o arquivo não explodir. WhatsApp
+// e Instagram podem achatar os dois para imagem parada; para rede
+// social, o MP4 continua sendo o caminho.
+export function retrospectiveArtworkAnimationSpec(vip = false, format = 'webp') {
+  const base = retrospectiveExportSpec(vip === true);
+  const apng = format === 'apng';
+  const fps = apng ? 12 : 20;
+  const durationMs = 2000;
+  return {
+    vip: base.vip,
+    format: apng ? 'apng' : 'webp',
+    extension: apng ? 'png' : 'webp',
+    label: apng ? 'PNG animado' : 'WebP',
+    width: base.pngWidth,
+    height: base.pngHeight,
+    scale: base.pngScale,
+    fps,
+    durationMs,
+    frames: Math.round(durationMs / 1000 * fps),
+    frameDelayMs: 1000 / fps,
+    quality: base.vip ? 0.85 : 0.8,
+  };
+}
+
+export function retrospectiveArtworkAnimationFileName(year, kind, vip = false, extension = 'webp') {
+  const safeYear = Number.isInteger(Number(year)) ? Number(year) : new Date().getFullYear();
+  const safeKind = kind === 'encerramento' ? 'encerramento' : 'abertura';
+  const safeExtension = extension === 'png' ? 'png' : 'webp';
+  return `ritmixel-retrospectiva-${safeYear}-${safeKind}-animacao${vip ? '-alta-qualidade' : ''}.${safeExtension}`;
 }
 
 // --- Retrospectiva em vídeo (MP4 para todo mundo) ---
@@ -353,18 +405,23 @@ export function retrospectiveExportSpec(vip = false) {
 // Sem áudio: nada de capturar o som do YouTube.
 export const RETROSPECTIVE_VIDEO_HOLD_MS = 2400;
 export const RETROSPECTIVE_VIDEO_TRANSITION_MS = 400;
-export const RETROSPECTIVE_VIDEO_FPS = 30;
+// 60 fps (antes 30) para transição e artes animadas suaves; aparelho
+// fraco cai para 30 fps sem perder o download. Bitrate acompanha o fps
+// para o movimento não borrar: comum 3 → 4,5 Mbps, VIP 8 → 12 Mbps.
+export const RETROSPECTIVE_VIDEO_FPS = 60;
+export const RETROSPECTIVE_VIDEO_FALLBACK_FPS = 30;
 
-export function retrospectiveVideoSpec(vip = false, { highResSupported = true } = {}) {
+export function retrospectiveVideoSpec(vip = false, { highResSupported = true, smoothSupported = true } = {}) {
+  const fps = smoothSupported ? RETROSPECTIVE_VIDEO_FPS : RETROSPECTIVE_VIDEO_FALLBACK_FPS;
   if (vip && highResSupported) {
     return {
-      vip: true, highQuality: true, width: 2160, height: 3840, scale: 2,
-      videoBitsPerSecond: 8_000_000,
+      vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps,
+      videoBitsPerSecond: fps === RETROSPECTIVE_VIDEO_FPS ? 12_000_000 : 8_000_000,
     };
   }
   return {
-    vip: vip === true, highQuality: false, width: 1080, height: 1920, scale: 1,
-    videoBitsPerSecond: 3_000_000,
+    vip: vip === true, highQuality: false, width: 1080, height: 1920, scale: 1, fps,
+    videoBitsPerSecond: fps === RETROSPECTIVE_VIDEO_FPS ? 4_500_000 : 3_000_000,
   };
 }
 
