@@ -8,7 +8,7 @@ import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrac
 import { getProfileBaseColor, loadBadgeCatalog, renderBadges } from './badges.js';
 import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js';
 import { drawRetrospective, setRetrospectiveState, setRetrospectiveVip, setRetrospectiveYearOptions } from './retrospective.js';
-import { loadCassetteCatalog, getCassetteComingYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
+import { loadCassetteCatalog, getCassetteComingYear, getCassetteCurrentYear, getCassetteYears, buildCassetteQueue } from './cassettes.js';
 import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js';
 import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js';
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
@@ -961,7 +961,8 @@ loadBadgeCatalog().then((catalog) => {
 
 const cassetteCatalogPromise = loadCassetteCatalog().then((catalog) => {
   cassetteCatalog = catalog;
-  selectedCassetteYear = getCassetteYears(catalog)[0] || '';
+  const cassetteYears = getCassetteYears(catalog);
+  selectedCassetteYear = cassetteYears.includes(getCassetteCurrentYear()) ? getCassetteCurrentYear() : (cassetteYears[0] || '');
   cassetteCatalogLoading = false;
   renderCassetteModal();
   return catalog;
@@ -2125,6 +2126,9 @@ function cassetteYearLabel(year) {
   return String(year).replace('-', '–');
 }
 
+// Capas existem até 2030; ano além disso cai nesta arte em vez de imagem quebrada.
+const CASSETTE_ARTWORK_FALLBACK = './assets/cassettes/2030.png';
+
 function cassetteArtworkPath(year) {
   return `./assets/cassettes/${encodeURIComponent(year)}.png`;
 }
@@ -2167,11 +2171,13 @@ function renderCassetteModal() {
     elements.cassettesPlayYear.disabled = true;
     return;
   }
-  if (!years.includes(selectedCassetteYear)) selectedCassetteYear = years[0];
+  if (!years.includes(selectedCassetteYear)) {
+    selectedCassetteYear = years.includes(getCassetteCurrentYear()) ? getCassetteCurrentYear() : years[0];
+  }
 
   elements.cassettesYearPicker.innerHTML = comingYearOption + years.map((year) => {
-    const count = cassetteCatalog[year].filter((track) => parseYouTubeLink(track?.youtube_link || '')?.kind === 'video').length;
-    return `<button class="cassette-year-option${year === selectedCassetteYear ? ' is-selected' : ''}" type="button" data-cassette-year="${escapeHtml(year)}" aria-pressed="${year === selectedCassetteYear}"><img src="${escapeHtml(cassetteArtworkPath(year))}" alt="" loading="lazy" /><span><strong>${escapeHtml(cassetteYearLabel(year))}</strong><small>${count} ${count === 1 ? 'faixa' : 'faixas'}</small></span></button>`;
+    const count = (cassetteCatalog[year] || []).filter((track) => parseYouTubeLink(track?.youtube_link || '')?.kind === 'video').length;
+    return `<button class="cassette-year-option${year === selectedCassetteYear ? ' is-selected' : ''}" type="button" data-cassette-year="${escapeHtml(year)}" aria-pressed="${year === selectedCassetteYear}"><img src="${escapeHtml(cassetteArtworkPath(year))}" data-fallback="${CASSETTE_ARTWORK_FALLBACK}" alt="" loading="lazy" /><span><strong>${escapeHtml(cassetteYearLabel(year))}</strong><small>${count} ${count === 1 ? 'faixa' : 'faixas'}</small></span></button>`;
   }).join('');
 
   const tracks = cassetteCatalog[selectedCassetteYear] || [];
@@ -2181,11 +2187,14 @@ function renderCassetteModal() {
   elements.cassettesCover.alt = `Capa das fitas de ${yearLabel}`;
   elements.cassettesYearTitle.textContent = `Fitas de ${yearLabel}`;
   elements.cassettesYearSummary.textContent = `${playableTracks.length} ${playableTracks.length === 1 ? 'música disponível' : 'músicas disponíveis'}`;
-  elements.cassettesStatus.textContent = `${playableTracks.length} ${playableTracks.length === 1 ? 'faixa encontrada' : 'faixas encontradas'} · Favoritos exige login Google.`;
+  const isEmptyCurrentYear = playableTracks.length === 0 && selectedCassetteYear === getCassetteCurrentYear();
+  elements.cassettesStatus.textContent = isEmptyCurrentYear
+    ? `As fitas de ${yearLabel} ainda estão rebobinando.`
+    : `${playableTracks.length} ${playableTracks.length === 1 ? 'faixa encontrada' : 'faixas encontradas'} · Favoritos exige login Google.`;
   elements.cassettesPlayYear.dataset.cassettePlayYear = selectedCassetteYear;
   const visitorLimitReached = !signedInUser && queue.length >= VISITOR_QUEUE_LIMIT;
   elements.cassettesPlayYear.disabled = playableTracks.length === 0 || listener;
-  elements.cassettesPlayYear.title = listener ? 'Somente o DJ pode controlar a fila da sala.' : (!signedInUser && playableTracks.length > VISITOR_QUEUE_LIMIT ? `Visitantes podem manter até ${VISITOR_QUEUE_LIMIT} itens na fila. Entre com Google para tocar a fita inteira.` : 'Tocar esta fita');
+  elements.cassettesPlayYear.title = playableTracks.length === 0 ? `As fitas de ${yearLabel} ainda estão rebobinando.` : listener ? 'Somente o DJ pode controlar a fila da sala.' : (!signedInUser && playableTracks.length > VISITOR_QUEUE_LIMIT ? `Visitantes podem manter até ${VISITOR_QUEUE_LIMIT} itens na fila. Entre com Google para tocar a fita inteira.` : 'Tocar esta fita');
   elements.cassettesTrackList.innerHTML = tracks.map((track, index) => {
     const parsed = parseYouTubeLink(track?.youtube_link || '');
     if (parsed?.kind !== 'video') return '';
@@ -2211,7 +2220,9 @@ function renderCassetteModal() {
     const queueLabel = isQueued ? '✓ Já na fila' : listener ? 'DJ controla' : visitorLimitReached ? 'Limite atingido' : '＋ Adicionar à fila';
     const queueTitle = listener ? 'Somente o DJ pode alterar a fila da sala' : isQueued ? 'Esta música já está na fila' : visitorLimitReached ? `Visitantes podem manter até ${VISITOR_QUEUE_LIMIT} itens na fila. Entre com Google para adicionar mais.` : 'Adicionar esta música à fila';
     return `<article class="cassette-track"><img class="cassette-track-art" src="${escapeHtml(thumbnail)}" data-fallback="${escapeHtml(cassetteArtworkPath(selectedCassetteYear))}" alt="" loading="lazy" /><div class="cassette-track-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(artists || 'Artistas não informados')}</small></div><div class="cassette-track-actions"><button class="cassette-favorite-button${isFavorited ? ' is-favorited' : ''}" type="button" data-cassette-favorite="${index}" aria-pressed="${isFavorited}" title="${escapeHtml(buttonTitle)}" ${disabled ? 'disabled' : ''}>${buttonLabel}</button><button class="cassette-queue-button" type="button" data-cassette-queue="${index}" ${queueDisabled ? 'disabled' : ''} title="${escapeHtml(queueTitle)}">${queueLabel}</button></div></article>`;
-  }).join('') || '<p class="cassette-empty">Não há músicas reproduzíveis neste grupo.</p>';
+  }).join('') || (isEmptyCurrentYear
+    ? `<p class="cassette-empty">↻ As fitas de ${escapeHtml(yearLabel)} ainda estão rebobinando. As músicas deste ano chegam em breve.</p>`
+    : '<p class="cassette-empty">Não há músicas reproduzíveis neste grupo.</p>');
 }
 
 async function favoriteCassetteTrack(track) {
@@ -4187,6 +4198,19 @@ elements.cassettesTrackList.addEventListener('error', (event) => {
     delete image.dataset.fallback;
   }
 }, true);
+// Capa de ano sem arte (ex.: além de 2030) cai na arte reserva, sem imagem quebrada.
+elements.cassettesYearPicker.addEventListener('error', (event) => {
+  const image = event.target;
+  if (image instanceof HTMLImageElement && image.dataset.fallback) {
+    image.src = image.dataset.fallback;
+    delete image.dataset.fallback;
+  }
+}, true);
+elements.cassettesCover.addEventListener('error', () => {
+  if (!elements.cassettesCover.src.endsWith(CASSETTE_ARTWORK_FALLBACK.slice(1))) {
+    elements.cassettesCover.src = CASSETTE_ARTWORK_FALLBACK;
+  }
+});
 
 elements.playlistCreateForm.addEventListener('submit', async (event) => {
   event.preventDefault();

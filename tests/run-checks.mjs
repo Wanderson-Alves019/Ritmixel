@@ -14,6 +14,7 @@ import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFrie
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
 import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
+import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
 let passed = 0;
@@ -996,6 +997,38 @@ check('Letra acompanha sem puxar a tela da página', () => {
   assert.equal(lyrics.includes('focus({ preventScroll: true })'), true);
   const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
   assert.equal(css.includes('.lyrics-follow-button'), true);
+});
+
+check('Fita do ano atual aparece mesmo sem músicas', () => {
+  const track = { titulo: 'Faixa', youtube_link: 'https://youtu.be/dQw4w9WgXcQ' };
+  const catalog = { '2026': [track], '2025': [track], '2024': [] };
+  // Dezembro/2026: 2027 a caminho (rebobinando), ainda não é ano atual.
+  const dez = new Date(2026, 11, 15);
+  assert.equal(getCassetteComingYear(dez), '2027');
+  assert.deepEqual(getCassetteYears(catalog, dez), ['2026', '2025']);
+  // 1º de janeiro/2027: a fita de 2027 aparece selecionável, mesmo vazia,
+  // e o aviso de "a caminho" some até dezembro.
+  const jan = new Date(2027, 0, 1);
+  assert.equal(getCassetteCurrentYear(jan), '2027');
+  assert.equal(getCassetteComingYear(jan), '');
+  assert.deepEqual(getCassetteYears(catalog, jan), ['2027', '2026', '2025']);
+  // Meio do ano sem músicas do ano atual: continua aparecendo.
+  assert.deepEqual(getCassetteYears(catalog, new Date(2027, 5, 15)), ['2027', '2026', '2025']);
+  // Quando músicas de 2027 entram no catálogo, aparece uma vez só, normal.
+  const comMusicas = { ...catalog, '2027': [track] };
+  assert.deepEqual(getCassetteYears(comMusicas, jan), ['2027', '2026', '2025']);
+  // Dezembro/2027: próximo aviso é 2028; 2027 vazio continua na lista.
+  const dez27 = new Date(2027, 11, 20);
+  assert.equal(getCassetteComingYear(dez27), '2028');
+  assert.deepEqual(getCassetteYears(catalog, dez27), ['2027', '2026', '2025']);
+  // Catálogo vazio/inválido: só o ano atual, sem quebrar.
+  assert.deepEqual(getCassetteYears({}, jan), ['2027']);
+  assert.deepEqual(getCassetteYears(null, jan), ['2027']);
+  // Interface: estado vazio simpático, tocar desativado e capa com reserva.
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(app.includes('ainda estão rebobinando. As músicas deste ano chegam em breve.'), true);
+  assert.equal(app.includes('CASSETTE_ARTWORK_FALLBACK'), true);
+  assert.equal(app.includes('playableTracks.length === 0 || listener'), true);
 });
 
 console.log(`\n${passed} verificações passaram.`);

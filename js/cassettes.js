@@ -21,11 +21,26 @@ function yearSortValue(year) {
   return match ? Number(match[0]) : 0;
 }
 
-export function getCassetteYears(catalog = {}) {
-  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) return [];
-  return Object.entries(catalog)
-    .filter(([, tracks]) => Array.isArray(tracks) && tracks.some(validTrackLink))
-    .map(([year]) => year)
+export function getCassetteCurrentYear(date = new Date()) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+  return String(date.getFullYear());
+}
+
+// Anos com músicas no catálogo + SEMPRE o ano atual, mesmo que ele ainda
+// não tenha nenhuma música: em dezembro o ano seguinte aparece como
+// "rebobinando" (getCassetteComingYear) e, quando o ano vira, ele precisa
+// continuar visível como a fita do ano atual em vez de sumir até o
+// catálogo ganhar faixas dele. Anos antigos sem músicas não aparecem.
+export function getCassetteYears(catalog = {}, date = new Date()) {
+  const years = new Set();
+  if (catalog && typeof catalog === 'object' && !Array.isArray(catalog)) {
+    for (const [year, tracks] of Object.entries(catalog)) {
+      if (Array.isArray(tracks) && tracks.some(validTrackLink)) years.add(year);
+    }
+  }
+  const currentYear = getCassetteCurrentYear(date);
+  if (currentYear) years.add(currentYear);
+  return [...years]
     .sort((left, right) => yearSortValue(right) - yearSortValue(left) || left.localeCompare(right, 'pt-BR'));
 }
 
