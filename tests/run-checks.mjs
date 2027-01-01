@@ -1414,6 +1414,31 @@ check('Retrospectiva: animação da abertura/encerramento e mais frames', () => 
   assert.equal(retro.includes('artworkGenerating'), true);
 });
 
+check('aviso de amizade visível: inline junto ao formulário e toast no topo', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const player = read('../player.html');
+  const css = read('../css/styles.css');
+  const app = read('../js/app.js');
+  // Status inline logo após os formulários, antes do restante do painel
+  // (antes ficava depois da lista de amigos, fora da vista).
+  const statusAt = player.indexOf('id="social-status"');
+  assert.ok(statusAt > player.indexOf('id="profile-search-form"'));
+  assert.ok(statusAt < player.indexOf('friends-weekly-top-card'));
+  assert.ok(player.includes('class="social-status" id="social-status" role="status" aria-live="polite"'));
+  assert.equal(player.split('id="social-status"').length - 1, 1);
+  // Toast global no topo, acima dos modais, sem nascer no rodapé.
+  assert.match(css, /\.toast \{ position: fixed; z-index: 300; top: calc\(16px/);
+  assert.equal(/\.toast \{[^}]*bottom:/.test(css), false);
+  assert.ok(css.includes('.social-status:empty { display: none; }'));
+  assert.ok(css.includes('.social-status.is-error'));
+  // Fluxo usa o aviso inline/toast com papel acessível e some sozinho.
+  assert.ok(app.includes('function setSocialStatus('));
+  assert.ok(app.includes("setSocialStatus(`Solicitação enviada para"));
+  assert.ok(app.includes("status.setAttribute('aria-live'"));
+  assert.ok(app.includes("elements.toast.setAttribute('role', isError ? 'alert' : 'status')"));
+  assert.equal(app.includes('elements.socialStatus.textContent'), false);
+});
+
 check('versão de cache consistente em entradas, imports e JSONs locais', () => {
   // Navegador não pode misturar módulo novo com antigo em cache (erro
   // "does not provide an export named ..."): toda entrada HTML, import

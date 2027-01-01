@@ -596,7 +596,7 @@ body.radio-page .radio-topbar {
   .radio-control-main { width: 58px; height: 58px; }
   .radio-volume { grid-area: volume; }
   .radio-volume input[type="range"] { height: 36px; }
-  body.radio-page .toast { bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+  body.radio-page .toast { top: calc(12px + env(safe-area-inset-top, 0px)); }
 }
 
 @media (max-width: 700px) {
@@ -661,7 +661,7 @@ body.radio-page .radio-topbar {
   }
   .radio-fav-button[aria-pressed="true"] { background: rgba(255, 90, 160, .22); }
   body.radio-page { padding-bottom: calc(272px + env(safe-area-inset-bottom, 0px)); }
-  body.radio-page .toast { bottom: calc(280px + env(safe-area-inset-bottom, 0px)); }
+  body.radio-page .toast { top: calc(12px + env(safe-area-inset-top, 0px)); }
   .radio-player {
     /* Cada parte na sua linha: controles e volume dividindo a mesma linha
        espremiam os botões (play oval) e o slider cobria o "próxima". */

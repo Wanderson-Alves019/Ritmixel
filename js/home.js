@@ -1,6 +1,6 @@
-import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js?v=20270101-5';
-import { syncThemeFromProfile } from './theme.js?v=20270101-5';
-import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js?v=20270101-5';
+import { getCurrentUser, loadOrCreateProfile, subscribeToOwnProfile, watchAuth, DEFAULT_AVATAR } from './firebase.js?v=20270101-6';
+import { syncThemeFromProfile } from './theme.js?v=20270101-6';
+import { applyBrandLogo, loadMusicArtCatalog } from './music-art.js?v=20270101-6';
 
 const $ = (selector) => document.querySelector(selector);
 const eyebrow = $('#home-eyebrow');
@@ -21,7 +21,7 @@ let artistArts = [];
 let artistIndex = 0;
 
 function handleFrequencyArtError() {
-  const fallback = frequencyArt.dataset.fallbackSrc || './assets/padrao.gif';
+  const fallback = frequencyArt.dataset.fallbackSrc || './assets/padrao-poster.webp';
   if (!frequencyArt.src.endsWith(fallback.replace('./', '/'))) {
     frequencyArt.src = fallback;
     return;

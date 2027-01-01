@@ -224,9 +224,14 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .footer-brand { color: #e5e0f9; font-size: 22px; }.footer-brand span { color: var(--violet-light); }
 .site-footer > a:last-child { color: #979db5; }
 .site-footer > a:last-child:hover { color: var(--violet-light); }
-.toast { position: fixed; z-index: 60; right: 24px; bottom: 24px; max-width: min(390px, calc(100vw - 32px)); padding: 13px 16px; border: 1px solid color-mix(in srgb, var(--theme-light) 24%, transparent); border-radius: 12px; background: #1b1d36; box-shadow: 0 16px 40px rgba(0, 0, 0, .34); color: #f0edff; font-size: 11px; opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
-.toast.is-visible { opacity: 1; transform: translateY(0); }
-.toast.is-error { border-color: rgba(255, 130, 152, .34); background: #281a2c; }
+/* Aviso global no topo, acima de painéis/modais: embaixo ele sumia
+   atrás do teclado e fora do olhar de quem acabou de tocar num botão. */
+.toast { position: fixed; z-index: 300; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; width: min(430px, calc(100vw - 32px)); padding: 13px 16px 13px 44px; border: 1px solid color-mix(in srgb, var(--theme-light) 24%, transparent); border-radius: 14px; background: rgba(27, 29, 54, .97); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); color: #f0edff; font-size: 13px; font-weight: 600; line-height: 1.45; text-align: left; opacity: 0; pointer-events: none; transform: translate(-50%, -12px); transition: opacity .2s ease, transform .2s ease; }
+.toast::before { position: absolute; top: 50%; left: 14px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(74, 222, 128, .18); color: #4ade80; content: '✓'; font-size: 12px; font-weight: 900; transform: translateY(-50%); }
+.toast.is-error::before { background: rgba(255, 130, 152, .18); color: #ff8298; content: '!'; }
+.toast.is-success { border-color: rgba(74, 222, 128, .4); }
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.toast.is-error { border-color: rgba(255, 130, 152, .5); background: rgba(40, 26, 44, .97); }
 .youtube-api-alert { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 13px 15px; border: 1px solid rgba(255, 130, 152, .38); border-radius: 14px; background: rgba(40, 26, 44, .92); color: #ffe3ea; }
 .youtube-api-alert[hidden] { display: none; }
 .youtube-api-alert p { margin: 0; font-size: 12px; line-height: 1.55; }
@@ -302,7 +307,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .queue-now { display: none; }
   .queue-footer { font-size: 7px; }
   .site-footer { flex-wrap: wrap; justify-content: center; padding-bottom: 78px; text-align: center; }
-  .toast { right: 15px; bottom: 72px; left: 15px; max-width: none; text-align: center; }
+  .toast { top: calc(12px + env(safe-area-inset-top, 0px)); width: calc(100vw - 24px); }
 }
 @media (max-width: 390px) {
   .app-shell { width: calc(100% - 22px); }
@@ -447,7 +452,7 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
   .queue-login-notice { align-items: stretch; flex-direction: column; }
   .queue-login-notice p { font-size: 14px; }
   .queue-login-action { width: 100%; }
-  .toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); font-size: 14px; line-height: 1.5; }
+  .toast { font-size: 14px; line-height: 1.5; }
   .site-footer { padding-bottom: 16px; }
   .site-footer > a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
 }
@@ -601,6 +606,15 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 8px; border: 2px sol
 .dj-reactions-note { margin: 9px 0 0; color: #858ca7; font-size: 9px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .dj-reaction-button, .dj-reaction-bar > i { transition: none; } .dj-reaction-button:hover:not(:disabled) { transform: none; } }
 .tool-status { min-height: 14px; margin: 8px 0 0 !important; color: #b5a6ed !important; font-size: 10px !important; }
+/* Aviso do pedido de amizade logo abaixo dos formulários, onde a
+   pessoa está olhando; some sozinho e não ocupa espaço vazio. */
+.social-status { position: relative; margin: 0; padding: 12px 14px 12px 42px; border: 1px solid rgba(74, 222, 128, .4); border-radius: 12px; background: rgba(20, 44, 34, .55); color: #d9ffe6; font-size: 13px; font-weight: 600; line-height: 1.45; }
+.social-status:empty { display: none; }
+.social-status::before { position: absolute; top: 50%; left: 13px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(74, 222, 128, .18); color: #4ade80; content: '✓'; font-size: 12px; font-weight: 900; transform: translateY(-50%); }
+.social-status.is-error { border-color: rgba(255, 130, 152, .5); background: rgba(52, 22, 34, .6); color: #ffe3ea; }
+.social-status.is-error::before { background: rgba(255, 130, 152, .18); color: #ff8298; content: '!'; }
+.social-status.is-pending { border-color: color-mix(in srgb, var(--theme-light) 35%, transparent); background: rgba(27, 29, 54, .65); color: #e6e0ff; }
+.social-status.is-pending::before { background: color-mix(in srgb, var(--theme) 25%, transparent); color: var(--theme-light); content: '…'; }
 .listening-card { display: grid; gap: 13px; margin: 13px 0 12px; padding: 15px 16px; border: 1px solid rgba(177,170,221,.13); border-radius: 15px; background: linear-gradient(115deg, color-mix(in srgb, var(--theme) 10%, transparent), rgba(14,18,35,.78) 58%, rgba(99,230,166,.045)); }
 .listening-card[hidden] { display: none; }
 .listening-card-heading, .listening-title-group, .listening-live-indicator { display: flex; align-items: center; }
@@ -2420,7 +2434,7 @@ button.retrospective-page-indicator:hover { border-color: color-mix(in srgb, var
   body.mobile-sidebar-open .retrospective-float,
   body.modal-open .retrospective-float { visibility: hidden; }
   .app-shell > main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-  .toast { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .toast { top: calc(12px + env(safe-area-inset-top, 0px)); }
   .retrospective-dialog > .profile-modal-close {
     position: sticky;
     top: 12px;
@@ -2522,7 +2536,7 @@ button.retrospective-page-indicator:hover { border-color: color-mix(in srgb, var
   }
   /* Sem botão flutuante, some o respiro extra do fim da página. */
   .app-shell > main { padding-bottom: 0; }
-  .toast { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+  .toast { top: calc(12px + env(safe-area-inset-top, 0px)); }
   body.mobile-sidebar-open .mobile-player-shortcuts .retrospective-float,
   body.modal-open .mobile-player-shortcuts .retrospective-float {
     visibility: visible;

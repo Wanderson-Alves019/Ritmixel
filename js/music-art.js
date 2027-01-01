@@ -1,8 +1,8 @@
 const FALLBACK_CATALOG = Object.freeze({
   logo: './assets/ritmixel_logo.png',
   queueArtwork: './assets/cade-a-musica.webp',
-  defaultArtwork: './assets/padrao.gif',
-  defaultArtworkFallback: './assets/padrao.gif',
+  defaultArtwork: './assets/padrao.webp',
+  defaultArtworkFallback: './assets/padrao-poster.webp',
   artists: [],
 });
 
@@ -61,7 +61,7 @@ export function applyBrandLogo(catalog, root = document) {
 
 export async function loadMusicArtCatalog() {
   try {
-    const response = await fetch(new URL('../assets/data/music-art.json?v=20270101-5', import.meta.url), { cache: 'no-cache' });
+    const response = await fetch(new URL('../assets/data/music-art.json?v=20270101-6', import.meta.url), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Catálogo indisponível (${response.status})`);
     return validateMusicArtCatalog(await response.json());
   } catch {

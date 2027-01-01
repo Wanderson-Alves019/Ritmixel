@@ -1,23 +1,23 @@
-import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion, saveDisplayName, saveThemeColor, isVip, COMMON_AVATARS, SPECIAL_AVATARS } from './firebase.js?v=20270101-5';
-import { createYouTubePlayer, cueEntry, getCurrentVideoData, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js?v=20270101-5';
-import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270101-5';
-import { METADATA_RETRY_POLICY, cleanMetadataText, entryVideoId, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from './metadata-policy.js?v=20270101-5';
-import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js?v=20270101-5';
-import { canCountListeningTime, isPlayableQueueEntry } from './playback-policy.js?v=20270101-5';
-import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js?v=20270101-5';
-import { getProfileBaseColor, loadBadgeCatalog, renderBadges } from './badges.js?v=20270101-5';
-import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js?v=20270101-5';
-import { drawRetrospective, setRetrospectiveState, setRetrospectiveVip, setRetrospectiveYearOptions } from './retrospective.js?v=20270101-5';
-import { loadCassetteCatalog, getCassetteComingYear, getCassetteCurrentYear, getCassetteYears, buildCassetteQueue } from './cassettes.js?v=20270101-5';
-import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js?v=20270101-5';
-import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js?v=20270101-5';
-import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js?v=20270101-5';
-import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js?v=20270101-5';
-import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js?v=20270101-5';
-import { THEME_COLORS, canSaveDisplayName, canSeekLyrics, effectiveThemeColor, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility } from './vip-policy.js?v=20270101-5';
-import { applyThemeColor, syncThemeFromProfile } from './theme.js?v=20270101-5';
-import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js?v=20270101-5';
-import { calculateRetrospectiveMetrics } from './retrospective-metrics.js?v=20270101-5';
+import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion, saveDisplayName, saveThemeColor, isVip, COMMON_AVATARS, SPECIAL_AVATARS } from './firebase.js?v=20270101-6';
+import { createYouTubePlayer, cueEntry, getCurrentVideoData, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js?v=20270101-6';
+import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270101-6';
+import { METADATA_RETRY_POLICY, cleanMetadataText, entryVideoId, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from './metadata-policy.js?v=20270101-6';
+import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js?v=20270101-6';
+import { canCountListeningTime, isPlayableQueueEntry } from './playback-policy.js?v=20270101-6';
+import { DEFAULT_MUSIC_ARTWORK, applyBrandLogo, loadMusicArtCatalog, resolveTrackArtwork } from './music-art.js?v=20270101-6';
+import { getProfileBaseColor, loadBadgeCatalog, renderBadges } from './badges.js?v=20270101-6';
+import { hasCurrentLegalAcceptance, requestRitmixelConsent, showAccountTransition, hideAccountTransition, TERMS_VERSION, PRIVACY_VERSION } from './account-ui.js?v=20270101-6';
+import { drawRetrospective, setRetrospectiveState, setRetrospectiveVip, setRetrospectiveYearOptions } from './retrospective.js?v=20270101-6';
+import { loadCassetteCatalog, getCassetteComingYear, getCassetteCurrentYear, getCassetteYears, buildCassetteQueue } from './cassettes.js?v=20270101-6';
+import { CUSTOM_PLAYLIST_ITEM_LIMIT, FAVORITE_PLAYLIST_ITEM_LIMIT, MAX_CUSTOM_PLAYLISTS } from './playlist-policy.js?v=20270101-6';
+import { currentListeningAction, isRadioListening, isInvisibleMode } from './current-listening.js?v=20270101-6';
+import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js?v=20270101-6';
+import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js?v=20270101-6';
+import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js?v=20270101-6';
+import { THEME_COLORS, canSaveDisplayName, canSeekLyrics, effectiveThemeColor, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility } from './vip-policy.js?v=20270101-6';
+import { applyThemeColor, syncThemeFromProfile } from './theme.js?v=20270101-6';
+import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js?v=20270101-6';
+import { calculateRetrospectiveMetrics } from './retrospective-metrics.js?v=20270101-6';
 
 const QUEUE_KEY = 'ritmixel.queue.v1';
 const REPEAT_QUEUE_KEY = 'ritmixel.queue.repeat.v1';
@@ -1185,8 +1185,30 @@ function showToast(message, isError = false) {
   window.clearTimeout(toastTimeout);
   elements.toast.textContent = message;
   elements.toast.classList.toggle('is-error', isError);
+  elements.toast.classList.toggle('is-success', !isError);
+  elements.toast.setAttribute('role', isError ? 'alert' : 'status');
+  elements.toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
   elements.toast.classList.add('is-visible');
-  toastTimeout = window.setTimeout(() => elements.toast.classList.remove('is-visible'), 3500);
+  toastTimeout = window.setTimeout(() => elements.toast.classList.remove('is-visible'), isError ? 6000 : 4500);
+}
+
+let socialStatusTimeout = null;
+// Aviso inline do painel de amigos, logo abaixo dos formulários de
+// solicitação/busca: é onde a pessoa está olhando (inclusive com o
+// teclado aberto), diferente do fim da lista onde ele ficava antes.
+function setSocialStatus(message = '', kind = 'success') {
+  window.clearTimeout(socialStatusTimeout);
+  const status = elements.socialStatus;
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-error', kind === 'error');
+  status.classList.toggle('is-pending', kind === 'pending');
+  status.classList.toggle('is-success', kind === 'success' && Boolean(message));
+  status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  status.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
+  if (message && kind !== 'pending') {
+    socialStatusTimeout = window.setTimeout(() => setSocialStatus(''), kind === 'error' ? 8000 : 6000);
+  }
 }
 
 function announce(message) {
@@ -3390,27 +3412,27 @@ elements.friendForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!profile || !signedInUser) return;
   const shortId = elements.friendId.value.trim().toUpperCase();
-  elements.socialStatus.textContent = 'Enviando solicitação…';
+  setSocialStatus('Enviando solicitação…', 'pending');
   try {
     const found = await sendFriendRequest(shortId);
     elements.friendId.value = '';
     syncClearButton(elements.friendId);
-    elements.socialStatus.textContent = `Solicitação enviada para ${found.displayName || 'esse perfil'}.`;
+    setSocialStatus(`Solicitação enviada para ${found.displayName || 'esse perfil'}.`);
   } catch (error) {
-    elements.socialStatus.textContent = error.code === 'permission-denied'
+    setSocialStatus(error.code === 'permission-denied'
       ? 'Não foi possível enviar a solicitação agora. Tente novamente mais tarde.'
-      : error.message || 'Não foi possível enviar a solicitação.';
+      : error.message || 'Não foi possível enviar a solicitação.', 'error');
   }
 });
 
 elements.profileSearchForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const shortId = elements.searchUserId.value.trim().toUpperCase();
-  elements.socialStatus.textContent = 'Buscando perfil…';
+  setSocialStatus('Buscando perfil…', 'pending');
   try {
     await showProfileByShortId(shortId, { returnToFriends: true });
-    elements.socialStatus.textContent = '';
-  } catch (error) { elements.socialStatus.textContent = error.message || 'Não foi possível buscar esse perfil.'; }
+    setSocialStatus('');
+  } catch (error) { setSocialStatus(error.message || 'Não foi possível buscar esse perfil.', 'error'); }
 });
 
 function closeRemoveFriendDialog() {
@@ -3470,7 +3492,6 @@ elements.blockUserConfirm.addEventListener('click', async () => {
       await unblockUser(ritmixelId);
       profile.blockedUsers = (profile.blockedUsers || []).filter((id) => id !== ritmixelId);
       blockedProfilesKey = '';
-      elements.blockedUsersStatus.textContent = `${displayName} foi desbloqueado.`;
       showToast('Usuário desbloqueado.');
     } else {
       await blockUser(ritmixelId);
@@ -3481,7 +3502,6 @@ elements.blockUserConfirm.addEventListener('click', async () => {
       friendSuggestions = friendSuggestions.filter((suggestion) => suggestion.ritmixelId !== ritmixelId);
       blockedProfilesKey = '';
       if (activePublicProfile?.ritmixelId === ritmixelId) closeProfileModal();
-      elements.socialStatus.textContent = `${displayName} foi bloqueado.`;
       showToast('Usuário bloqueado.');
     }
     closeBlockUserDialog();
@@ -3571,7 +3591,6 @@ elements.removeFriendConfirm.addEventListener('click', async () => {
     await removeFriend(ritmixelId);
     if (profile) profile.favoriteFriendIds = (profile.favoriteFriendIds || []).filter((id) => id !== ritmixelId);
     closeRemoveFriendDialog();
-    elements.socialStatus.textContent = `${displayName} foi removido dos seus amigos.`;
     showToast('Amizade removida.');
   } catch (error) {
     elements.removeFriendConfirm.disabled = false;
@@ -3650,11 +3669,10 @@ elements.friendSuggestions?.addEventListener('click', async (event) => {
       const found = await sendFriendRequest(addButton.dataset.addSuggestion);
       friendSuggestions = friendSuggestions.filter((suggestion) => suggestion.ritmixelId !== addButton.dataset.addSuggestion);
       renderFriendSuggestions();
-      elements.socialStatus.textContent = `Solicitação enviada para ${found.displayName || 'esse perfil'}.`;
-      showToast('Solicitação de amizade enviada.');
+      showToast(`Solicitação enviada para ${found.displayName || 'esse perfil'}.`);
     } catch (error) {
       addButton.disabled = false;
-      elements.socialStatus.textContent = error.message || 'Não foi possível enviar a solicitação.';
+      showToast(error.message || 'Não foi possível enviar a solicitação.', true);
     }
     return;
   }

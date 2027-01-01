@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script src="./js/theme-boot.js?v=20270101-5"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=20270101-5" />
+    <script src="./js/theme-boot.js?v=20270101-6"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=20270101-6" />
   </head>
   <body class="player-page">
     <div class="player-backdrop" aria-hidden="true">
@@ -481,6 +481,7 @@
             <label for="search-user-id">Ver perfil por ID</label>
             <div class="id-input-row"><input class="native-clear-input" id="search-user-id" type="search" data-native-clear autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RIT-ABC234" maxlength="10" /><button type="submit">Ver perfil</button></div>
           </form>
+          <p class="social-status" id="social-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <section class="friends-weekly-top-card" aria-labelledby="friends-weekly-top-title">
             <div class="friend-suggestions-heading"><div><span class="section-kicker">NA FREQUÊNCIA DA GALERA</span><h3 id="friends-weekly-top-title">Top da semana dos amigos</h3></div><span class="friend-suggestions-note">Segunda a domingo</span></div>
             <div class="friends-weekly-top-list" id="friends-weekly-top-list"></div>
@@ -495,7 +496,6 @@
             <input class="native-clear-input" id="friend-search-input" type="search" data-native-clear autocomplete="off" placeholder="Nome ou ID do amigo" />
           </div>
           <div class="friend-list" id="friend-list"></div>
-          <p class="tool-status" id="social-status" role="status" aria-live="polite"></p>
         </section>
       </section>
     </div>
@@ -601,7 +601,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="sr-only" id="live-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
-    <script type="module" src="./js/app.js?v=20270101-5"></script>
-    <script type="module" src="./js/connectivity.js?v=20270101-5"></script>
+    <script type="module" src="./js/app.js?v=20270101-6"></script>
+    <script type="module" src="./js/connectivity.js?v=20270101-6"></script>
   </body>
 </html>
