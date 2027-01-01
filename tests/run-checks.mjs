@@ -957,4 +957,25 @@ check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   assert.equal(retro.includes('sem áudio'), true);
 });
 
+check('Letra acompanha sem puxar a tela da página', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('const lyricsCache');
+  const end = app.indexOf('// Modo festa');
+  const lyrics = app.slice(start, end);
+  // Nada de scrollIntoView na letra: ele rola a página junto.
+  assert.equal(lyrics.includes('.scrollIntoView('), false);
+  // Rolagem só no contêiner do painel, respeitando reduced motion.
+  assert.equal(lyrics.includes('container.scrollTo'), true);
+  assert.equal(lyrics.includes("prefers-reduced-motion: reduce"), true);
+  // Rolar o painel na mão pausa; botão retoma; tocar na linha retoma.
+  assert.equal(lyrics.includes("'Acompanhar letra'"), true);
+  assert.equal(lyrics.includes("addEventListener('wheel', pauseLyricsFollowing"), true);
+  assert.equal(lyrics.includes("addEventListener('touchmove', pauseLyricsFollowing"), true);
+  assert.equal(lyrics.includes('setLyricsFollowing(true)'), true);
+  // Fechar devolve o foco sem puxar a página.
+  assert.equal(lyrics.includes('focus({ preventScroll: true })'), true);
+  const css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.equal(css.includes('.lyrics-follow-button'), true);
+});
+
 console.log(`\n${passed} verificações passaram.`);

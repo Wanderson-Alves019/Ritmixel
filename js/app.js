@@ -5041,6 +5041,53 @@ const lyricsCache = new Map();
 let lyricsLines = [];
 let lyricsVideoId = '';
 let lyricsActiveIndex = -2;
+// Acompanhamento da letra: a rolagem automática acontece SÓ dentro do
+// painel (scrollTop do contêiner), nunca na página. Se a pessoa rolar o
+// painel manualmente para ler outra parte, o acompanhamento pausa e um
+// botão discreto "Acompanhar letra" aparece para retomar.
+let lyricsFollowing = true;
+let lyricsFollowButton = null;
+
+function setLyricsFollowing(following) {
+  lyricsFollowing = following;
+  if (lyricsFollowButton) lyricsFollowButton.hidden = following;
+}
+
+function ensureLyricsFollowButton() {
+  if (lyricsFollowButton || !elements.lyricsPanel) return lyricsFollowButton;
+  lyricsFollowButton = document.createElement('button');
+  lyricsFollowButton.type = 'button';
+  lyricsFollowButton.className = 'lyrics-follow-button';
+  lyricsFollowButton.textContent = 'Acompanhar letra';
+  lyricsFollowButton.hidden = true;
+  lyricsFollowButton.addEventListener('click', () => {
+    setLyricsFollowing(true);
+    updateLyricsHighlight(true);
+  });
+  elements.lyricsPanel.append(lyricsFollowButton);
+  return lyricsFollowButton;
+}
+
+function pauseLyricsFollowing() {
+  if (!lyricsFollowing || !lyricsLines.length) return;
+  ensureLyricsFollowButton();
+  setLyricsFollowing(false);
+}
+
+// Rola apenas o contêiner da letra até centralizar a linha atual. Nada de
+// scrollIntoView aqui: ele rola todos os ancestrais, inclusive a página,
+// e puxava a tela do usuário até o painel a cada troca de linha.
+function scrollLyricsLineIntoPanel(node) {
+  const container = elements.lyricsLines;
+  if (!container || !node) return;
+  const containerRect = container.getBoundingClientRect();
+  const nodeRect = node.getBoundingClientRect();
+  const top = container.scrollTop
+    + (nodeRect.top - containerRect.top)
+    - (container.clientHeight - nodeRect.height) / 2;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  container.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? 'auto' : 'smooth' });
+}
 
 async function fetchLyricsCandidate(url, query) {
   const controller = new AbortController();
@@ -5093,6 +5140,7 @@ async function fetchLyrics(entry) {
 function clearLyricsPanel(message = '') {
   lyricsLines = [];
   lyricsActiveIndex = -2;
+  setLyricsFollowing(true);
   if (elements.lyricsLines) elements.lyricsLines.innerHTML = '';
   if (message && elements.lyricsStatus) elements.lyricsStatus.textContent = message;
 }
@@ -5101,6 +5149,7 @@ function renderLyricsLines() {
   elements.lyricsLines.innerHTML = lyricsLines.map((line, index) =>
     `<button class="lyrics-line" type="button" data-lyric-index="${index}" data-lyric-time="${line.time}">${escapeHtml(line.text || '♪')}</button>`).join('');
   lyricsActiveIndex = -2;
+  setLyricsFollowing(true);
   updateLyricsHighlight(true);
 }
 
@@ -5115,7 +5164,7 @@ function updateLyricsHighlight(force = false) {
   lyricsActiveIndex = index;
   elements.lyricsLines.querySelectorAll('.lyrics-line').forEach((node, i) => {
     node.classList.toggle('is-current', i === index);
-    if (i === index) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (i === index && lyricsFollowing) scrollLyricsLineIntoPanel(node);
   });
 }
 
@@ -5179,7 +5228,17 @@ elements.lyricsButton?.addEventListener('click', () => {
 });
 elements.lyricsClose?.addEventListener('click', () => {
   closeLyricsPanel();
-  elements.lyricsButton.focus();
+  // preventScroll: devolver o foco sem puxar a página de volta.
+  elements.lyricsButton.focus({ preventScroll: true });
+});
+// Rolar o painel na mão pausa o acompanhamento automático: a letra para
+// de se mexer enquanto a pessoa lê outra parte, e o botão "Acompanhar
+// letra" retoma. Rolar a página não pausa nada.
+elements.lyricsLines?.addEventListener('wheel', pauseLyricsFollowing, { passive: true });
+elements.lyricsLines?.addEventListener('touchmove', pauseLyricsFollowing, { passive: true });
+elements.lyricsLines?.addEventListener('keydown', (event) => {
+  if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)
+    && !event.target.closest?.('[data-lyric-time]')) pauseLyricsFollowing();
 });
 elements.lyricsLines?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-lyric-time]');
@@ -5187,6 +5246,9 @@ elements.lyricsLines?.addEventListener('click', (event) => {
   if (!button || !entry?.videoId || entry.videoId !== lyricsVideoId) return;
   const player = getPlayer();
   if (player?.seekTo) player.seekTo(Number(button.dataset.lyricTime), true);
+  // Tocar numa linha retoma o acompanhamento automático.
+  setLyricsFollowing(true);
+  window.setTimeout(() => updateLyricsHighlight(true), 350);
 });
 window.setInterval(() => {
   updateLyricsHighlight();
