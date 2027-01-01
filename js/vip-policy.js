@@ -147,6 +147,38 @@ export function currentLyricIndex(lines, seconds) {
   return index;
 }
 
+// --- Letra: anúncio não conta como tempo da música ---
+// Durante anúncio (estado 'ad' ou o player mostrando outro vídeo), a
+// letra espera: nenhuma linha destaca e clique não busca tempo. Quando a
+// faixa de verdade começa, se o relógio do player tiver continuado a
+// contar o anúncio, o deslocamento é descontado para a primeira linha
+// cair no momento certo.
+export function isLyricsAdState({ playbackState = '', entryVideoId = '', playerVideoId = '' } = {}) {
+  if (playbackState === 'ad') return true;
+  return Boolean(entryVideoId && playerVideoId && playerVideoId !== entryVideoId);
+}
+
+// Deslocamento a descontar ao sair do anúncio: só quando o relógio
+// continuou de onde o anúncio parou (tempo atual colado no tempo final
+// do anúncio). Se o relógio zerou para a faixa ou a pessoa retomou de
+// um ponto salvo bem diferente, não desconta nada.
+export function lyricsAdOffsetSeconds({ lastAdTime = 0, currentTime = 0 } = {}) {
+  const ad = Number(lastAdTime) || 0;
+  const current = Number(currentTime) || 0;
+  if (ad < 2 || current < 2) return 0;
+  return Math.abs(current - ad) <= 3 ? ad : 0;
+}
+
+export function lyricsSyncTime(currentTime, offsetSeconds = 0) {
+  const current = Number(currentTime) || 0;
+  const offset = Number(offsetSeconds) || 0;
+  return Math.max(0, current - offset);
+}
+
+export function canSeekLyrics(state = {}) {
+  return !isLyricsAdState(state);
+}
+
 // --- Letra: casamento rigoroso com a faixa e descarte de resposta velha ---
 export function normalizeLyricsText(value) {
   return String(value || '')

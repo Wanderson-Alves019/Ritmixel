@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
@@ -805,6 +805,26 @@ check('VIP: letra LRC parse e linha atual', () => {
   assert.equal(currentLyricIndex(lines, 999), 3);
   assert.deepEqual(cleanLyricsQuery('Artista - Música [Official Video]', 'ArtistaVEVO'), { trackName: 'Música', artistName: 'Artista' });
   assert.deepEqual(cleanLyricsQuery('Música (Official Audio)', 'Canal - Topic'), { trackName: 'Música', artistName: 'Canal' });
+});
+
+check('VIP: letra espera a música começar, sem contar anúncio', () => {
+  // Durante anúncio: sem destaque e clique não busca tempo.
+  assert.equal(isLyricsAdState({ playbackState: 'ad', entryVideoId: 'abc', playerVideoId: 'abc' }), true);
+  assert.equal(isLyricsAdState({ playbackState: 'playing', entryVideoId: 'abc', playerVideoId: 'anuncio' }), true);
+  assert.equal(isLyricsAdState({ playbackState: 'playing', entryVideoId: 'abc', playerVideoId: 'abc' }), false);
+  assert.equal(canSeekLyrics({ playbackState: 'ad', entryVideoId: 'abc', playerVideoId: 'abc' }), false);
+  assert.equal(canSeekLyrics({ playbackState: 'playing', entryVideoId: 'abc', playerVideoId: 'abc' }), true);
+  // Relógio continuou contando o anúncio: deslocamento descontado.
+  assert.equal(lyricsAdOffsetSeconds({ lastAdTime: 15, currentTime: 15.4 }), 15);
+  assert.equal(lyricsSyncTime(20, 15), 5);
+  assert.equal(currentLyricIndex(parseLrc('[00:05]Primeira\n[00:10]Segunda'), lyricsSyncTime(20, 15)), 0);
+  // Relógio zerou para a faixa ou retomou de ponto salvo: sem desconto.
+  assert.equal(lyricsAdOffsetSeconds({ lastAdTime: 15, currentTime: 0.4 }), 0);
+  assert.equal(lyricsAdOffsetSeconds({ lastAdTime: 15, currentTime: 60 }), 0);
+  assert.equal(lyricsSyncTime(3, 15), 0);
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal(app.includes('Aguardando a música começar…'), true);
+  assert.equal(app.includes('lyricsAdActive(entry, player)'), true);
 });
 
 check('VIP: timers de rádio e sugestões em destaque', () => {

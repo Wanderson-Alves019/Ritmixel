@@ -1,5 +1,5 @@
 import { getCurrentUser, loadOrCreateProfile, saveFavoriteGenre, saveAvatar, getPublicProfile, subscribeToOwnProfile, subscribeToPublicProfile, subscribeToFriendProfiles, updateCurrentListening, subscribeToNotifications, sendFriendRequest, answerFriendRequest, removeFriend, blockUser, unblockUser, setFavoriteFriend, loadBlockedUserProfiles, saveAcceptFriendRequests, saveInvisibleMode, markFriendRequestNotification, saveListeningInterval, recordVideoPlayback, loadAnnualListeningStats, loadFriendSuggestions, createDjRoom, joinDjRoom, leaveDjRoom, setDjRoomReference, clearDjRoomReference, updateDjRoom, updateDjQueueMetadata, subscribeToDjRoom, updateDjParticipantListening, updateDjQueueItemReaction, clearDjLegacyReaction, AVATARS, DEFAULT_AVATAR, signInWithGoogle, signOutGoogle, saveLegalAcceptance, watchAuth, loadRitmixelPlaylists, loadSavedRitmixelPlaylists, subscribeToRitmixelPlaylists, subscribeToSavedRitmixelPlaylists, createRitmixelPlaylist, updateRitmixelPlaylist, deleteRitmixelPlaylist, addRitmixelPlaylistItem, updateRitmixelPlaylistItemsMetadata, removeRitmixelPlaylistItem, removeSavedRitmixelPlaylist, subscribeToGlobalVideoRanking, savePinnedTrack, saveAchievementIds, loadWeeklySummary, loadAchievementInputs, loadGlobalVideoRanking, suggestDjTrack, removeDjSuggestion, saveDisplayName, isVip, COMMON_AVATARS, SPECIAL_AVATARS } from './firebase.js';
-import { createYouTubePlayer, cueEntry, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
+import { createYouTubePlayer, cueEntry, getCurrentVideoData, getPlayer, isUnavailableErrorCode, parseYouTubeLink, playEntry } from './youtube-player.js';
 import { fetchYouTubeMetadata } from './youtube-metadata.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, entryVideoId, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from './metadata-policy.js';
 import { canAddDuplicateLink, canAddQueueEntry, isLinkInQueue, trimQueueToVisitorLimit, VISITOR_QUEUE_LIMIT } from './queue-policy.js';
@@ -14,7 +14,7 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { canSaveDisplayName, cleanLyricsQuery, currentLyricIndex, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
+import { canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -5047,6 +5047,26 @@ let lyricsActiveIndex = -2;
 // botão discreto "Acompanhar letra" aparece para retomar.
 let lyricsFollowing = true;
 let lyricsFollowButton = null;
+// Anúncio antes da faixa: a letra espera a música começar. O tempo do
+// anúncio nunca destaca linha, e se o relógio do player continuar
+// contando depois dele, o deslocamento é descontado da sincronia.
+let lyricsWaitingForTrack = false;
+let lyricsLastAdTime = 0;
+let lyricsClockOffset = 0;
+let lyricsOffsetVideoId = '';
+
+function resetLyricsAdWait() {
+  lyricsWaitingForTrack = false;
+  lyricsLastAdTime = 0;
+  lyricsClockOffset = 0;
+  lyricsOffsetVideoId = '';
+  elements.lyricsLines?.classList.remove('is-waiting');
+}
+
+function lyricsAdActive(entry, player) {
+  const playerVideoId = getCurrentVideoData(player)?.video_id || '';
+  return isLyricsAdState({ playbackState, entryVideoId: entry?.videoId || '', playerVideoId });
+}
 
 function setLyricsFollowing(following) {
   lyricsFollowing = following;
@@ -5140,6 +5160,7 @@ async function fetchLyrics(entry) {
 function clearLyricsPanel(message = '') {
   lyricsLines = [];
   lyricsActiveIndex = -2;
+  resetLyricsAdWait();
   setLyricsFollowing(true);
   if (elements.lyricsLines) elements.lyricsLines.innerHTML = '';
   if (message && elements.lyricsStatus) elements.lyricsStatus.textContent = message;
@@ -5159,7 +5180,31 @@ function updateLyricsHighlight(force = false) {
   if (!entry?.videoId || entry.videoId !== lyricsVideoId) return;
   const player = getPlayer();
   const current = Number(player?.getCurrentTime?.() || 0);
-  const index = currentLyricIndex(lyricsLines, current);
+  if (lyricsAdActive(entry, player)) {
+    // Anúncio tocando: a música ainda não começou, então nenhuma linha
+    // destaca e o tempo do anúncio não entra na sincronia.
+    lyricsWaitingForTrack = true;
+    lyricsLastAdTime = current;
+    lyricsActiveIndex = -1;
+    elements.lyricsLines.classList.add('is-waiting');
+    elements.lyricsLines.querySelectorAll('.lyrics-line.is-current')
+      .forEach((node) => node.classList.remove('is-current'));
+    if (elements.lyricsStatus) elements.lyricsStatus.textContent = 'Aguardando a música começar…';
+    return;
+  }
+  if (lyricsWaitingForTrack) {
+    // A faixa de verdade começou: desconta o anúncio se o relógio do
+    // player tiver continuado contando, para não pular versos.
+    lyricsClockOffset = lyricsAdOffsetSeconds({ lastAdTime: lyricsLastAdTime, currentTime: current });
+    lyricsOffsetVideoId = entry.videoId;
+    lyricsWaitingForTrack = false;
+    lyricsLastAdTime = 0;
+    elements.lyricsLines.classList.remove('is-waiting');
+    if (elements.lyricsStatus) elements.lyricsStatus.textContent = 'Toque numa linha para ir até ela.';
+    force = true;
+  }
+  const offset = lyricsOffsetVideoId === entry.videoId ? lyricsClockOffset : 0;
+  const index = currentLyricIndex(lyricsLines, lyricsSyncTime(current, offset));
   if (!force && index === lyricsActiveIndex) return;
   lyricsActiveIndex = index;
   elements.lyricsLines.querySelectorAll('.lyrics-line').forEach((node, i) => {
@@ -5245,7 +5290,14 @@ elements.lyricsLines?.addEventListener('click', (event) => {
   const entry = activeEntry();
   if (!button || !entry?.videoId || entry.videoId !== lyricsVideoId) return;
   const player = getPlayer();
-  if (player?.seekTo) player.seekTo(Number(button.dataset.lyricTime), true);
+  const playerVideoId = getCurrentVideoData(player)?.video_id || '';
+  if (!canSeekLyrics({ playbackState, entryVideoId: entry.videoId, playerVideoId })) {
+    // Durante o anúncio, tocar numa linha não busca tempo errado.
+    if (elements.lyricsStatus) elements.lyricsStatus.textContent = 'Aguardando a música começar…';
+    return;
+  }
+  const offset = lyricsOffsetVideoId === entry.videoId ? lyricsClockOffset : 0;
+  if (player?.seekTo) player.seekTo(Number(button.dataset.lyricTime) + offset, true);
   // Tocar numa linha retoma o acompanhamento automático.
   setLyricsFollowing(true);
   window.setTimeout(() => updateLyricsHighlight(true), 350);
