@@ -14,7 +14,7 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { THEME_COLORS, canSaveDisplayName, canSeekLyrics, effectiveThemeColor, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipTrackActionsVisibility } from './vip-policy.js';
+import { THEME_COLORS, canSaveDisplayName, canSeekLyrics, effectiveThemeColor, cleanLyricsQuery, currentLyricIndex, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility } from './vip-policy.js';
 import { applyThemeColor, syncThemeFromProfile } from './theme.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
@@ -247,6 +247,7 @@ const elements = {
   djSuggestionsCount: $('#dj-suggestions-count'),
   djSuggestionsStatus: $('#dj-suggestions-status'),
   djSuggestionsHostHint: $('#dj-suggestions-host-hint'),
+  specialAvatarSection: $('#special-avatar-section'),
   specialAvatarPicker: $('#special-avatar-picker'),
   specialAvatarNote: $('#special-avatar-note'),
   profileVipCrown: $('#profile-vip-crown'),
@@ -256,6 +257,7 @@ const elements = {
   displayNameCount: $('#display-name-count'),
   displayNameStatus: $('#display-name-status'),
   displayNameNote: $('#display-name-note'),
+  themeColorCard: $('#theme-color-card'),
   themeColorPicker: $('#theme-color-picker'),
   themeColorNote: $('#theme-color-note'),
   themeColorStatus: $('#theme-color-status'),
@@ -612,10 +614,12 @@ function renderDjReactions() {
   elements.djReactionButtons.forEach((button) => {
     const type = button.dataset.djReaction;
     const label = DJ_REACTIONS.find((reaction) => reaction.type === type)?.label || type;
-    const lockedVip = isVipDjReaction(type) && !isVip(profile);
-    button.classList.toggle('is-locked-vip', lockedVip);
-    button.disabled = !target.canReact || djReactionSaving || lockedVip;
-    button.title = lockedVip ? 'Reação exclusiva para VIP' : '';
+    const vipReaction = isVipDjReaction(type);
+    // Botão de reação exclusiva não aparece para quem não é VIP; voto
+    // VIP já dado continua visível no resumo da fila e nas barras.
+    button.hidden = vipReaction && !isVip(profile);
+    button.disabled = !target.canReact || djReactionSaving || (vipReaction && !isVip(profile));
+    button.title = '';
     button.setAttribute('aria-pressed', String(myReaction === type));
     button.setAttribute('aria-label', `Reagir: ${label.toLowerCase()}${isVipDjReaction(type) ? ' (VIP)' : ''} — ${summary.percentages[type]}% (${summary.counts[type]} ${summary.counts[type] === 1 ? 'voto' : 'votos'})`);
     const percent = button.querySelector(`[data-dj-reaction-percent="${type}"]`);
@@ -638,7 +642,9 @@ function renderDjReactions() {
         : 'Uma reação por pessoa em cada música; toque de novo na mesma para retirar. A reação vai para a música que você está ouvindo e some se ela sair da fila.';
   }
   if (elements.djReactionBars) {
-    elements.djReactionBars.innerHTML = DJ_REACTIONS.map((reaction) => {
+    elements.djReactionBars.innerHTML = DJ_REACTIONS
+      .filter((reaction) => !reaction.vip || isVip(profile) || summary.counts[reaction.type] > 0)
+      .map((reaction) => {
       const percent = summary.percentages[reaction.type];
       const count = summary.counts[reaction.type];
       return `<div class="dj-reaction-bar-row" data-reaction="${reaction.type}"><span>${reaction.label}</span><span class="dj-reaction-bar" role="img" aria-label="${reaction.label}: ${percent}%, ${count} ${count === 1 ? 'voto' : 'votos'}"><i style="width:${percent}%"></i></span><output>${percent}% · ${count}</output></div>`;
@@ -1220,25 +1226,25 @@ function renderAvatarPicker() {
   if (!elements.avatarPicker) return;
   const vip = isVip(profile);
   const choice = (avatar) => {
-    const locked = avatar.vip && !vip;
     const selected = profile?.photoURL === avatar.url;
-    return `<button class="avatar-choice${selected ? ' is-selected' : ''}${locked ? ' is-locked-vip' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" data-avatar-vip="${avatar.vip ? 'true' : 'false'}" aria-label="Avatar ${escapeHtml(avatar.name || avatar.id)}${avatar.vip ? ' (VIP)' : ''}${locked ? ' — exclusivo para VIP' : ''}" title="${escapeHtml(avatar.name || avatar.id)}${locked ? ' · exclusivo VIP' : ''}" aria-pressed="${selected}"><img src="${escapeHtml(avatar.url)}" alt="" />${locked ? '<span class="avatar-lock" aria-hidden="true"><svg class="vip-crown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 17.5 3 8.8l4.8 3.4L12 5.6l4.2 6.6L21 8.8l-1 8.7Z"/><path d="M4.6 20.4h14.8"/></svg></span>' : ''}</button>`;
+    return `<button class="avatar-choice${selected ? ' is-selected' : ''}" type="button" data-avatar="${escapeHtml(avatar.url)}" data-avatar-vip="${avatar.vip ? 'true' : 'false'}" aria-label="Avatar ${escapeHtml(avatar.name || avatar.id)}${avatar.vip ? ' (VIP)' : ''}" title="${escapeHtml(avatar.name || avatar.id)}" aria-pressed="${selected}"><img src="${escapeHtml(avatar.url)}" alt="" /></button>`;
   };
   elements.avatarPicker.innerHTML = COMMON_AVATARS.map(choice).join('');
-  if (elements.specialAvatarPicker) elements.specialAvatarPicker.innerHTML = SPECIAL_AVATARS.map(choice).join('');
+  // Maguinhos especiais só aparecem para VIP: sem badge, a seção some
+  // inteira do perfil, sem cadeado nem espaço vazio.
+  if (elements.specialAvatarSection) elements.specialAvatarSection.hidden = !vip;
+  if (elements.specialAvatarPicker) elements.specialAvatarPicker.innerHTML = vip ? SPECIAL_AVATARS.map(choice).join('') : '';
   if (elements.specialAvatarNote) {
-    elements.specialAvatarNote.textContent = vip
-      ? 'Você é VIP: pode escolher qualquer maguinho especial. Se o VIP acabar, o avatar volta ao padrão.'
-      : 'Exclusivos para quem tem a badge VIP. Toque em um para conhecer o VIP.';
+    elements.specialAvatarNote.textContent = 'Você é VIP: pode escolher qualquer maguinho especial. Se o VIP acabar, o avatar volta ao padrão.';
   }
 }
 
-// Cor do site (VIP): bolinhas no Meu perfil, no mesmo padrão do nome e do
-// maguinho especial — não-VIP vê a opção bloqueada com caminho para a
-// página VIP. A rádio não muda: mantém a cor padrão dela.
+// Cor do site (VIP): bolinhas no Meu perfil só para quem é VIP — sem
+// badge, o cartão some do perfil. A rádio não muda: cor padrão dela.
 function renderThemeColorPicker(profileLoaded = Boolean(signedInUser && profile)) {
   if (!elements.themeColorPicker) return;
   const vip = isVip(profile);
+  if (elements.themeColorCard) elements.themeColorCard.hidden = !vip;
   const selected = pendingThemeColor || effectiveThemeColor(profile);
   const key = `${profileLoaded}|${vip}|${selected}|${isSavingThemeColor}`;
   if (key !== themeColorPickerKey) {
@@ -1246,13 +1252,11 @@ function renderThemeColorPicker(profileLoaded = Boolean(signedInUser && profile)
     elements.themeColorPicker.innerHTML = THEME_COLORS.map((theme) => {
       const isSelected = theme.id === selected;
       const disabled = !profileLoaded || !vip || isSavingThemeColor;
-      return `<button class="theme-color-choice${isSelected ? ' is-selected' : ''}" type="button" data-theme-color="${theme.id}" style="--swatch:${theme.swatch}" aria-pressed="${isSelected}" aria-label="Cor ${theme.name}${isSelected ? ' (atual)' : ''}${vip ? '' : ' — exclusiva para VIP'}" ${disabled ? 'disabled' : ''}><span class="theme-swatch" aria-hidden="true">${isSelected ? '✓' : ''}</span><span>${theme.name}</span></button>`;
+      return `<button class="theme-color-choice${isSelected ? ' is-selected' : ''}" type="button" data-theme-color="${theme.id}" style="--swatch:${theme.swatch}" aria-pressed="${isSelected}" aria-label="Cor ${theme.name}${isSelected ? ' (atual)' : ''}" ${disabled ? 'disabled' : ''}><span class="theme-swatch" aria-hidden="true">${isSelected ? '✓' : ''}</span><span>${theme.name}</span></button>`;
     }).join('');
   }
   if (elements.themeColorNote) {
-    elements.themeColorNote.innerHTML = vip
-      ? 'Você é VIP: escolha a cor principal do player, do início e da página VIP. A rádio mantém a cor padrão dela.'
-      : 'Mudar a cor principal do site é um benefício VIP. <a href="./vip.html">Conhecer o VIP</a>';
+    elements.themeColorNote.textContent = 'Você é VIP: escolha a cor principal do player, do início e da página VIP. A rádio mantém a cor padrão dela.';
   }
 }
 
@@ -1695,16 +1699,14 @@ function renderProfile() {
   renderThemeColorPicker(profileLoaded);
   if (elements.displayNameForm) {
     const vip = isVip(profile);
-    elements.displayNameForm.hidden = !profileLoaded;
+    elements.displayNameForm.hidden = !profileLoaded || !vip;
     if (document.activeElement !== elements.displayNameInput) {
       elements.displayNameInput.value = profile?.displayName || '';
     }
     elements.displayNameInput.disabled = !vip;
     syncDisplayNameSaveButton(profileLoaded);
     elements.displayNameCount.textContent = `${[...elements.displayNameInput.value].length}/20`;
-    elements.displayNameNote.textContent = vip
-      ? 'Você é VIP: mude seu nome de exibição quando quiser, com até 20 caracteres.'
-      : 'Mudar o nome de exibição é um benefício VIP, com até 20 caracteres.';
+    elements.displayNameNote.textContent = 'Você é VIP: mude seu nome de exibição quando quiser, com até 20 caracteres.';
   }
   elements.profileEmail.textContent = email || (isLoggedIn ? 'E-mail não disponível' : 'Entre com Google para ver seus dados.');
   elements.profileSync.textContent = !isLoggedIn
@@ -3368,11 +3370,7 @@ elements.friendsLoginAction.addEventListener('click', () => elements.profileLogi
 async function handleAvatarChoice(event) {
   const button = event.target.closest('[data-avatar]');
   if (!button || !profile || !signedInUser) return;
-  if (button.dataset.avatarVip === 'true' && !isVip(profile)) {
-    elements.avatarStatus.textContent = 'Esse maguinho especial é exclusivo para VIP.';
-    window.location.href = './vip.html';
-    return;
-  }
+  if (button.dataset.avatarVip === 'true' && !isVip(profile)) return;
   const url = button.dataset.avatar;
   document.querySelectorAll('[data-avatar]').forEach((item) => { item.disabled = true; });
   elements.avatarStatus.textContent = 'Salvando avatar…';
@@ -5051,7 +5049,11 @@ elements.djSuggestionsList?.addEventListener('click', async (event) => {
 // --- Benefícios VIP: letra sincronizada, modo festa e nome ---
 function renderVipFeatureLocks() {
   const vip = isVip(profile);
-  setRetrospectiveVip(vip);
+  const options = vipOptionsVisibility(profile);
+  setRetrospectiveVip(options.retrospectiveExtras);
+  // Reações exclusivas e estatísticas da sala seguem o perfil em tempo
+  // real: ganhar VIP mostra, perder VIP esconde sem recarregar.
+  if (djRoom) { renderDjReactions(); renderDjStats(); }
   // Letra e Modo festa só aparecem para VIP: sem badge (ou visitante), os
   // botões somem da fileira, sem espaço vazio. Segue o perfil em tempo
   // real: ganhar VIP mostra, perder VIP esconde e fecha o que estiver aberto.
@@ -5075,7 +5077,7 @@ elements.displayNameInput?.addEventListener('input', () => {
 });
 elements.displayNameForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!isVip(profile)) { window.location.href = './vip.html'; return; }
+  if (!isVip(profile)) return;
   const verdict = validateDisplayName(elements.displayNameInput.value);
   if (!verdict.ok) { elements.displayNameStatus.textContent = verdict.reason; return; }
   if (!canSaveDisplayName(verdict.name, profile?.displayName || '', { vip: true, profileLoaded: true, isSaving: isSavingDisplayName })) {
@@ -5100,7 +5102,7 @@ elements.displayNameForm?.addEventListener('submit', async (event) => {
 elements.themeColorPicker?.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-theme-color]');
   if (!button || button.disabled || isSavingThemeColor) return;
-  if (!isVip(profile)) { window.location.href = './vip.html'; return; }
+  if (!isVip(profile)) return;
   const theme = button.dataset.themeColor;
   if (theme === effectiveThemeColor(profile)) return;
   const previous = effectiveThemeColor(profile);

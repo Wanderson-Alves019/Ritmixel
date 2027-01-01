@@ -120,6 +120,9 @@ export const AVATARS = [
   { id: 'especial-rei-natal', name: 'Rei natalino', url: './assets/avatars/maguinho_especial_rei_roupa_natal.svg', vip: true },
   { id: 'especial-rei-pirata', name: 'Rei pirata', url: './assets/avatars/maguinho_especial_rei_roupa_pirata.svg', vip: true },
   { id: 'especial-rei-sombria', name: 'Rei sombrio', url: './assets/avatars/maguinho_especial_rei_roupa_sombria.svg', vip: true },
+  { id: 'especial-rei-vermelho', name: 'Rei vermelho', url: './assets/avatars/maguinho_especial_rei_vermelho.svg', vip: true },
+  { id: 'especial-rei-solar', name: 'Rei solar', url: './assets/avatars/maguinho_especial_rei_solar.svg', vip: true },
+  { id: 'especial-rei-mares', name: 'Rei dos mares', url: './assets/avatars/maguinho_especial_rei_mares.svg', vip: true },
 ];
 export const SPECIAL_AVATARS = AVATARS.filter((avatar) => avatar.vip);
 export const COMMON_AVATARS = AVATARS.filter((avatar) => !avatar.vip);

@@ -680,17 +680,17 @@ function markPreferredSleep() {
   // Perdeu o VIP com timer VIP salvo: volta para uma opção comum.
   const resolved = resolveRadioSleepMinutes(prefs.sleepMinutes, vip);
   if (resolved !== prefs.sleepMinutes) persistPrefs({ sleepMinutes: resolved });
+  // Opções VIP do timer não aparecem para quem não é VIP: sem badge,
+  // só 15/30/60/desativar. Segue o perfil em tempo real.
   for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
     button.classList.toggle('is-preferred', Number(button.dataset.sleepMinutes) === prefs.sleepMinutes && prefs.sleepMinutes > 0);
-    const locked = button.dataset.sleepVip === 'true' && !vip;
-    button.classList.toggle('is-locked-vip', locked);
-    button.setAttribute('aria-label', locked ? `${button.textContent.trim()} — exclusivo para VIP` : button.textContent.trim());
+    button.hidden = button.dataset.sleepVip === 'true' && !vip;
+    button.setAttribute('aria-label', button.textContent.trim());
   }
+  if (timerCustomForm) timerCustomForm.hidden = !vip;
   if (timerCustomMinutes) timerCustomMinutes.disabled = !vip;
   if (timerCustomSubmit) timerCustomSubmit.disabled = !vip;
-  if (timerNote) timerNote.textContent = vip
-    ? 'Você é VIP: todas as opções e o tempo personalizado estão liberados.'
-    : 'Opções com selo VIP são exclusivas para VIP.';
+  if (timerNote) timerNote.textContent = 'Você é VIP: todas as opções e o tempo personalizado estão liberados.';
 }
 function cancelSleepCountdown() {
   window.clearInterval(sleepInterval);
@@ -725,10 +725,7 @@ timerButton.addEventListener('click', () => {
 });
 for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
   button.addEventListener('click', () => {
-    if (button.dataset.sleepVip === 'true' && !isVip(signedInProfile)) {
-      window.location.href = './vip.html';
-      return;
-    }
+    if (button.dataset.sleepVip === 'true' && !isVip(signedInProfile)) return;
     const minutes = Number(button.dataset.sleepMinutes);
     persistPrefs({ sleepMinutes: minutes });
     if (minutes > 0) startSleepCountdown(minutes);
@@ -739,7 +736,7 @@ for (const button of timerDialog.querySelectorAll('[data-sleep-minutes]')) {
 
 timerCustomForm?.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!isVip(signedInProfile)) { window.location.href = './vip.html'; return; }
+  if (!isVip(signedInProfile)) return;
   const minutes = Math.floor(Number(timerCustomMinutes.value));
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) {
     showToast('Digite um tempo entre 1 e 240 minutos.', true);

@@ -136,20 +136,20 @@
     <dialog class="radio-dialog" id="radio-timer-dialog" aria-labelledby="radio-timer-title">
       <h2 id="radio-timer-title">Desligar o rádio automaticamente em:</h2>
       <div class="radio-timer-options">
-        <button type="button" data-sleep-minutes="5" data-sleep-vip="true">5 min VIP</button>
-        <button type="button" data-sleep-minutes="10" data-sleep-vip="true">10 min VIP</button>
+        <button type="button" data-sleep-minutes="5" data-sleep-vip="true" hidden>5 min VIP</button>
+        <button type="button" data-sleep-minutes="10" data-sleep-vip="true" hidden>10 min VIP</button>
         <button type="button" data-sleep-minutes="15">15 minutos</button>
         <button type="button" data-sleep-minutes="30">30 minutos</button>
-        <button type="button" data-sleep-minutes="45" data-sleep-vip="true">45 min VIP</button>
+        <button type="button" data-sleep-minutes="45" data-sleep-vip="true" hidden>45 min VIP</button>
         <button type="button" data-sleep-minutes="60">60 minutos</button>
-        <button type="button" data-sleep-minutes="90" data-sleep-vip="true">90 min VIP</button>
-        <button type="button" data-sleep-minutes="120" data-sleep-vip="true">120 min VIP</button>
+        <button type="button" data-sleep-minutes="90" data-sleep-vip="true" hidden>90 min VIP</button>
+        <button type="button" data-sleep-minutes="120" data-sleep-vip="true" hidden>120 min VIP</button>
         <button type="button" data-sleep-minutes="0">Desativar timer</button>
       </div>
-      <form class="radio-timer-custom" id="radio-timer-custom">
+      <form class="radio-timer-custom" id="radio-timer-custom" hidden>
         <label for="radio-timer-custom-minutes">Tempo personalizado VIP (1–240 min)</label>
         <div class="radio-timer-custom-row"><input id="radio-timer-custom-minutes" type="number" min="1" max="240" step="1" inputmode="numeric" placeholder="Ex.: 25" /><button type="submit" id="radio-timer-custom-submit">Usar VIP</button></div>
-        <p class="radio-timer-note" id="radio-timer-note">Opções com selo VIP são exclusivas para VIP.</p>
+        <p class="radio-timer-note" id="radio-timer-note">Você é VIP: todas as opções e o tempo personalizado estão liberados.</p>
       </form>
       <button class="radio-dialog-close" type="button" data-close-dialog>Fechar</button>
     </dialog>

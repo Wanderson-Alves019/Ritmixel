@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
@@ -598,9 +598,9 @@ check('maguinhos: 30 avatares por famílias de cor, ids únicos e arquivos locai
   const block = firebaseSource.match(/export const AVATARS = \[([\s\S]*?)\n\];/)[1];
   const entries = [...block.matchAll(/\{ id: '([^']+)', name: '([^']+)', url: (?:'([^']+)'|DEFAULT_AVATAR)(, vip: true)? \}/g)]
     .map((m) => ({ id: m[1], name: m[2], url: m[3] || './assets/avatars/maguinho_roxo.png', vip: Boolean(m[4]) }));
-  assert.equal(entries.length, 38);
-  assert.equal(new Set(entries.map((e) => e.id)).size, 38);
-  assert.equal(new Set(entries.map((e) => e.url)).size, 38);
+  assert.equal(entries.length, 41);
+  assert.equal(new Set(entries.map((e) => e.id)).size, 41);
+  assert.equal(new Set(entries.map((e) => e.url)).size, 41);
   const common = entries.filter((e) => !e.vip);
   const special = entries.filter((e) => e.vip);
   assert.equal(common.length, 30);
@@ -727,6 +727,12 @@ check('VIP: avatar especial sem badge volta ao padrão', () => {
   assert.equal(effectiveAvatar(vip, avatars).id, 'especial-galaxia');
   assert.equal(needsAvatarReset(vip), false);
   assert.equal(isSpecialAvatarId('especial-rei-pirata'), true);
+  assert.equal(isSpecialAvatarId('especial-rei-vermelho'), true);
+  assert.equal(isSpecialAvatarId('especial-rei-solar'), true);
+  assert.equal(isSpecialAvatarId('especial-rei-mares'), true);
+  assert.equal(SPECIAL_AVATAR_IDS.length, 11);
+  // Perder o VIP com um dos novos reis volta ao padrão.
+  assert.equal(needsAvatarReset({ avatarId: 'especial-rei-mares', badgeIds: ['ouvinte'] }), true);
   assert.equal(isSpecialAvatarId('roxo'), false);
   // Foto antiga fora do catálogo continua; especial por URL sem badge não.
   assert.equal(effectiveAvatar({ photoURL: 'https://exemplo.com/foto.png', badgeIds: [] }, avatars).url, 'https://exemplo.com/foto.png');
@@ -866,11 +872,11 @@ check('VIP: timers de rádio e sugestões em destaque', () => {
 check('VIP: página, player e rádio têm os benefícios', () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const vip = read('../vip.html');
-  for (const text of ['Maguinhos especiais', 'Galáxia', 'Rei sombrio', '20 caracteres', 'Selo VIP', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'Artista do ano', '2160', 'Reações exclusivas', '25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'timers', 'personalizado']) {
+  for (const text of ['Maguinhos especiais', 'Galáxia', 'Rei sombrio', 'Rei vermelho', 'Rei solar', 'Rei dos mares', '20 caracteres', 'Selo VIP', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'Artista do ano', '2160', 'Reações exclusivas', '25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'timers', 'personalizado']) {
     assert.equal(vip.toLowerCase().includes(text.toLowerCase()) || vip.includes(text), true, `vip.html sem: ${text}`);
   }
   const player = read('../player.html');
-  for (const id of ['special-avatar-picker', 'display-name-input', 'profile-vip-crown', 'lyrics-button', 'party-mode-button', 'dj-stats', 'retrospective-vip-lock']) {
+  for (const id of ['special-avatar-picker', 'display-name-input', 'profile-vip-crown', 'lyrics-button', 'party-mode-button', 'dj-stats']) {
     assert.equal(player.includes(`id="${id}"`), true, `player sem #${id}`);
   }
   for (const reaction of ['coroa', 'fogo', 'estrela', 'diamante']) {
@@ -1122,7 +1128,7 @@ check('VIP: cor do site só para VIP, rádio fora do tema', () => {
   assert.equal(radio.includes('data-theme-color'), false);
   const radioCss = readFileSync(new URL('../css/radio.css', import.meta.url), 'utf8');
   assert.equal(radioCss.includes('--theme'), false);
-  // Seletor no perfil bloqueado para não-VIP, benefício na vip.html sem
+  // Seletor no perfil só para VIP, benefício na vip.html sem
   // emoji de coroa padrão, e regras só com badge + lista fechada.
   const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
   assert.equal(player.includes('id="theme-color-picker"'), true);
@@ -1149,7 +1155,7 @@ check('VIP: página bonita, sem emojis padrão e com todos os benefícios', () =
   assert.equal((vip.match(/class="vip-icon/g) || []).length >= 24, true, 'ícones desenhados na vip.html');
   assert.equal(vip.includes('vip-hero-crown'), true);
   assert.equal(vip.includes('vip-group-icon'), true);
-  for (const text of ['8 maguinhos especiais', 'Nome do seu jeito', 'Selo VIP dourado', 'Cor do site', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'páginas extras', 'MP4', 'Reações exclusivas', 'Sala para 25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'Mais timers para dormir', 'Ativação manual', 'sem pagamento']) {
+  for (const text of ['11 maguinhos especiais', 'Nome do seu jeito', 'Selo VIP dourado', 'Cor do site', 'Letra sincronizada', 'Modo festa', 'Retrospectiva em alta qualidade', 'páginas extras', 'MP4', 'Reações exclusivas', 'Sala para 25 pessoas', 'Estatísticas da sala', 'Perfil em destaque', 'Mais timers para dormir', 'Ativação manual', 'sem pagamento']) {
     assert.equal(vip.toLowerCase().includes(text.toLowerCase()), true, `vip.html sem: ${text}`);
   }
   const css = read('../css/styles.css');
@@ -1157,5 +1163,56 @@ check('VIP: página bonita, sem emojis padrão e com todos os benefícios', () =
   assert.equal(css.includes('@media (prefers-reduced-motion:reduce)'), true);
   assert.equal(css.includes('.vip-benefit-card .vip-benefit-icon'), true);
 });
+
+check('VIP: opções não aparecem para quem não é VIP', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const vip = { badgeIds: ['ouvinte', 'vip'] };
+  const common = { badgeIds: ['ouvinte'] };
+  for (const profile of [null, {}, common]) {
+    assert.deepEqual(Object.values(vipOptionsVisibility(profile)), Array(9).fill(false));
+  }
+  assert.deepEqual(Object.values(vipOptionsVisibility(vip)), Array(9).fill(true));
+  // Player: opções nascem ocultas e o cartão bloqueado da retrospectiva saiu.
+  const player = read('../player.html');
+  for (const id of ['special-avatar-section', 'display-name-form', 'theme-color-card']) {
+    assert.match(player, new RegExp(`id="${id}"[^>]*hidden|hidden[^>]*id="${id}"`), `${id} não nasce oculto`);
+  }
+  for (const reaction of ['coroa', 'fogo', 'estrela', 'diamante']) {
+    assert.equal(player.includes(`data-dj-reaction="${reaction}" hidden`), true, reaction);
+  }
+  assert.equal(player.includes('retrospective-vip-lock'), false);
+  assert.equal(player.includes('is-locked-vip'), false);
+  const app = read('../js/app.js');
+  assert.equal(app.includes('elements.specialAvatarSection.hidden = !vip'), true);
+  assert.equal(app.includes('elements.themeColorCard.hidden = !vip'), true);
+  assert.equal(app.includes('elements.displayNameForm.hidden = !profileLoaded || !vip'), true);
+  assert.equal(app.includes('button.hidden = vipReaction && !isVip(profile)'), true);
+  assert.equal(app.includes('elements.djStats.hidden = !show'), true);
+  assert.equal(app.includes("window.location.href = './vip.html'"), false);
+  // Rádio: timers VIP e personalizado nascem ocultos, só 15/30/60 comuns.
+  const radio = read('../radio.html');
+  assert.equal((radio.match(/data-sleep-vip="true" hidden/g) || []).length, 5);
+  assert.equal(radio.includes('id="radio-timer-custom" hidden'), true);
+  for (const minutes of [15, 30, 60]) {
+    assert.equal(radio.includes(`data-sleep-minutes="${minutes}">`), true);
+  }
+  const radioJs = read('../js/radio.js');
+  assert.equal(radioJs.includes("button.hidden = button.dataset.sleepVip === 'true' && !vip"), true);
+  assert.equal(radioJs.includes('timerCustomForm.hidden = !vip'), true);
+  assert.equal(radioJs.includes("window.location.href = './vip.html'"), false);
+  // O que continua visível: página VIP, item na barra lateral e selo.
+  assert.equal(player.includes('href="./vip.html"'), true);
+  const vipPage = read('../vip.html');
+  assert.equal((vipPage.match(/maguinho_especial_/g) || []).length >= 12, true);
+  for (const name of ['Rei vermelho', 'Rei solar', 'Rei dos mares']) {
+    assert.equal(vipPage.includes(name), true, name);
+  }
+  // Regras conhecem os novos reis.
+  const rules = read('../firestore.rules');
+  for (const id of ['especial-rei-vermelho', 'especial-rei-solar', 'especial-rei-mares']) {
+    assert.equal(rules.includes(id), true, id);
+  }
+});
+
 
 console.log(`\n${passed} verificações passaram.`);

@@ -15,11 +15,33 @@ export const SPECIAL_AVATAR_IDS = [
   'especial-rei-natal',
   'especial-rei-pirata',
   'especial-rei-sombria',
+  'especial-rei-vermelho',
+  'especial-rei-solar',
+  'especial-rei-mares',
 ];
 const SPECIAL_AVATAR_ID_SET = new Set(SPECIAL_AVATAR_IDS);
 
 export function isVip(profile) {
   return Array.isArray(profile?.badgeIds) && profile.badgeIds.includes(VIP_BADGE_ID);
+}
+
+// Lógica geral das opções VIP: quem não tem a badge não vê as opções
+// dentro do app (sem cadeado nem espaço vazio). A descoberta dos
+// benefícios fica na página VIP; selo/avatar/reações de quem é VIP
+// continuam visíveis para todo mundo.
+export function vipOptionsVisibility(profile) {
+  const vip = isVip(profile);
+  return {
+    specialAvatars: vip,
+    displayName: vip,
+    themeColor: vip,
+    lyrics: vip,
+    party: vip,
+    djVipReactions: vip,
+    djStats: vip,
+    radioVipTimers: vip,
+    retrospectiveExtras: vip,
+  };
 }
 
 // Letra e Modo festa só existem na tela para VIP: visitante e logado sem

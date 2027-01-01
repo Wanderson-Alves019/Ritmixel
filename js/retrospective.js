@@ -16,7 +16,6 @@ const gifStatus = document.querySelector('#retrospective-gif-status');
 const yearSelect = document.querySelector('#retrospective-year');
 const canvasAlternative = document.querySelector('#retrospective-canvas-alternative');
 const retrospectiveModal = document.querySelector('#retrospective-modal');
-const retrospectiveVipLock = document.querySelector('#retrospective-vip-lock');
 const pagePrevious = document.querySelector('#retrospective-page-previous');
 const pageNext = document.querySelector('#retrospective-page-next');
 const pageIndicator = document.querySelector('#retrospective-page-indicator');
@@ -305,7 +304,6 @@ function syncDownloadButtons() {
     }
   }
   if (yearSelect) yearSelect.disabled = busy;
-  if (retrospectiveVipLock) retrospectiveVipLock.hidden = spec.vip;
 }
 let pauseToggle = document.querySelector('#retrospective-pause-toggle');
 function syncPauseToggle() {

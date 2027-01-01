@@ -155,3 +155,28 @@ removendo (avatar volta ao padrão e bloqueios retornam).
 - Conteúdo igual: todos os benefícios, explicação de perder o VIP e CTA
   honesto de ativação manual, sem promessa de pagamento. A cor do tema
   VIP continua valendo na página.
+
+## Novos reis e opções VIP só para VIP (01/01/2027)
+
+- Três novos maguinhos especiais: **Rei vermelho**, **Rei solar** e
+  **Rei dos mares** (11 no total), tratados do fundo branco para
+  transparência limpa, otimizados em WebP dentro de SVG de texto como os
+  demais. Entram no seletor do perfil e na vitrine da `vip.html`;
+  perder o VIP volta ao avatar padrão roxo, inclusive com um dos novos.
+- Lógica geral: opção VIP não aparece para quem não tem a badge, sem
+  cadeado nem espaço vazio — seção de maguinhos especiais, mudar nome,
+  cor do site, letra e modo festa, botões de reações exclusivas e
+  estatísticas da Sala DJ, timers VIP e personalizado da rádio (só
+  15/30/60/desativar para os demais) e o cartão de páginas extras/HQ da
+  retrospectiva (removido; exportação comum continua, HQ só muda o
+  rótulo para VIP).
+- Continua visível para todos: a página `vip.html`, o item VIP na barra
+  lateral, o selo no perfil dos outros, maguinhos especiais como avatar
+  de quem usa, reações VIP já votadas no resumo da fila e nas barras, e
+  perfil VIP em destaque nas sugestões.
+- Segue o perfil em tempo real no player e na rádio: ganhar VIP mostra
+  as opções sem recarregar; perder esconde e fecha o que estiver aberto.
+- Regras: lista de avatares especiais ganhou os três novos IDs (versão
+  curta do GitHub reconciliada e cópia expandida local coerente, sem
+  inventar `djRooms`). **Pendente:** publicar as regras no Firebase
+  para salvar um dos novos reis valer em produção.

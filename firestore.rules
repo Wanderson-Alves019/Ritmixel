@@ -132,7 +132,8 @@ service cloud.firestore {
     function isSpecialAvatarId(value) {
       return value in ['especial-galaxia', 'especial-holografico', 'especial-neon',
         'especial-rei-azul', 'especial-rei-druida', 'especial-rei-natal',
-        'especial-rei-pirata', 'especial-rei-sombria'];
+        'especial-rei-pirata', 'especial-rei-sombria',
+        'especial-rei-vermelho', 'especial-rei-solar', 'especial-rei-mares'];
     }
 
     // O único dado associado ao UID é um índice privado de autenticação; perfis e relações

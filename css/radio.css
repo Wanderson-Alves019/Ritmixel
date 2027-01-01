@@ -886,7 +886,6 @@ body.radio-page .radio-topbar {
 .radio-profile-login:disabled { opacity: .6; cursor: wait; }
 
 /* Timers VIP da rádio + selo */
-.radio-timer-options button.is-locked-vip { opacity:.6; border-color:rgba(246,200,91,.45); }
 .radio-timer-custom { margin-top:16px; padding-top:14px; border-top:1px solid rgba(255,255,255,.12); }
 .radio-timer-custom label { display:block; margin-bottom:8px; font-weight:700; font-size:13px; }
 .radio-timer-custom-row { display:flex; gap:8px; }
