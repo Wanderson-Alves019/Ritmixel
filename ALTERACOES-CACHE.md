@@ -18,7 +18,7 @@ página inteira.
 ## A correção
 
 Todos os recursos locais que precisam andar juntos carregam o mesmo
-marcador de versão na URL, hoje `?v=20270101-6`:
+marcador de versão na URL, hoje `?v=20270101-8`:
 
 - scripts e CSS de entrada nas páginas (`index`, `player`, `vip`,
   `radio`, `termos`, `privacidade`), incluindo o `theme-boot.js` que

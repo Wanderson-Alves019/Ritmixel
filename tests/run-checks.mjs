@@ -16,7 +16,7 @@ import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
-import { capsuleOpensAt, capsuleSlotId, capsuleState, canVoteCollabEntry, collabEntrySlotId, derivePassport, deriveVinylShelf, freeCapsuleSlot, freeCollabSlot, passportUniverse, rankCollabEntries, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from '../js/social-features-policy.js';
+import { canDeleteCollabTape, capsuleOpensAt, capsuleSlotId, capsuleState, canVoteCollabEntry, collabEntrySlotId, collabTapeDeletionEntryIds, derivePassport, deriveVinylShelf, freeCapsuleSlot, freeCollabSlot, passportUniverse, rankCollabEntries, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from '../js/social-features-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
 let passed = 0;
@@ -1503,7 +1503,7 @@ check('passaporte musical: carimbos só de fonte conhecida', () => {
   assert.ok(player.includes('id="passport-body"') && player.includes('Passaporte musical'));
 });
 
-check('fita colaborativa: 3 indicações, voto único e sem voto próprio', () => {
+check('fita colaborativa: 3 indicações, voto único, sem voto próprio e só dono exclui', () => {
   const me = 'RIT-AAAAAA'; const friend = 'RIT-BBBBBB'; const other = 'RIT-CCCCCC';
   assert.equal(collabEntrySlotId(me, 2), `${me}__2`);
   assert.equal(freeCollabSlot([collabEntrySlotId(me, 0), collabEntrySlotId(me, 1)], me), 2);
@@ -1521,12 +1521,35 @@ check('fita colaborativa: 3 indicações, voto único e sem voto próprio', () =
   assert.equal(canVoteCollabEntry(entries[0], me, [me, friend]), false);
   assert.equal(canVoteCollabEntry(entries[1], me, [me, friend]), true);
   assert.equal(canVoteCollabEntry(entries[1], other, [me, friend]), false);
+  // Excluir a fita: só o dono, aberta ou encerrada; participante sai,
+  // mas não exclui. A limpeza apaga cada indicação uma vez só.
+  assert.equal(canDeleteCollabTape({ ownerId: me, status: 'open' }, me), true);
+  assert.equal(canDeleteCollabTape({ ownerId: me, status: 'closed' }, me), true);
+  assert.equal(canDeleteCollabTape({ ownerId: me, status: 'open' }, friend), false);
+  assert.equal(canDeleteCollabTape({ ownerId: me, status: 'closed' }, other), false);
+  assert.equal(canDeleteCollabTape(null, me), false);
+  assert.deepEqual(
+    collabTapeDeletionEntryIds([{ id: `${me}__0` }, { id: `${friend}__0` }, { id: `${me}__0` }, { id: '' }, null]),
+    [`${me}__0`, `${friend}__0`],
+  );
+  assert.deepEqual(collabTapeDeletionEntryIds([]), []);
   const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  const fourFeatures = readFileSync(new URL('../js/four-features.js', import.meta.url), 'utf8');
+  const firebase = readFileSync(new URL('../js/firebase.js', import.meta.url), 'utf8');
   assert.ok(player.includes('id="collab-nav"') && player.includes('id="collab-modal"'));
   assert.ok(rules.includes('match /collabTapes/{tapeId}'));
   assert.ok(rules.includes("entryId.split('__')[1] in ['0', '1', '2']"));
   assert.ok(rules.includes('resource.data.suggesterId != myRitmixelId()'));
+  // Botão e confirmação só do dono; lote apaga indicações e a fita.
+  assert.ok(fourFeatures.includes('canDeleteCollabTape(tape, profile().ritmixelId)'));
+  assert.ok(fourFeatures.includes('data-tape-delete-confirm'));
+  assert.ok(fourFeatures.includes('foi excluída pelo dono'));
+  assert.ok(firebase.includes('export async function deleteCollabTape'));
+  assert.ok(firebase.includes('batch.delete(collabTapeDoc(tapeId))'));
+  // Regras: dono exclui a fita; indicação alheia só no lote da exclusão.
+  assert.ok(rules.includes('myRitmixelId() == resource.data.ownerId'));
+  assert.ok(rules.includes('!existsAfter(/databases/$(database)/documents/collabTapes/$(tapeId))'));
 });
 
 check('prateleira de vinis: artistas ordenados pelas reproduções reais', () => {

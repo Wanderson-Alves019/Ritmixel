@@ -8,6 +8,7 @@ import {
   closeCollabTape,
   createCollabTape,
   createTimeCapsule,
+  deleteCollabTape,
   deleteTimeCapsule,
   inviteToCollabTape,
   loadCollabEntries,
@@ -18,9 +19,11 @@ import {
   removeCollabEntry,
   removeFromCollabTape,
   saveProfileShowcase,
+  subscribeCollabTape,
   voteCollabEntry,
-} from './firebase.js?v=20270101-7';
+} from './firebase.js?v=20270101-8';
 import {
+  canDeleteCollabTape,
   canVoteCollabEntry,
   capsuleOpensAt,
   capsuleState,
@@ -29,9 +32,9 @@ import {
   rankCollabEntries,
   sanitizePassportSummary,
   sanitizeVinylShelf,
-} from './social-features-policy.js?v=20270101-7';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-7';
-import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270101-7';
+} from './social-features-policy.js?v=20270101-8';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-8';
+import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270101-8';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -62,6 +65,10 @@ let tapes = [];
 let selectedTapeId = '';
 let tapeEntries = [];
 let tapesLoadedFor = '';
+let tapeWatcherStop = null;
+let watchedTapeId = '';
+let pendingDeleteTapeId = '';
+let deletingTapeId = '';
 let passportData = null;
 let shelfData = [];
 let showcaseLoadedFor = '';
@@ -250,10 +257,45 @@ function renderCollab() {
       <div class="four-actions">
         <button type="button" class="four-primary" data-tape-play ${ranked.length ? '' : 'disabled'}>${tape.status === 'closed' ? 'Tocar a fita da turma' : 'Tocar o ranking atual'}</button>
         ${isOwner && tape.status === 'open' ? '<button type="button" class="four-chip-button" data-tape-close>Encerrar e fechar a fita</button>' : ''}
+        ${canDeleteCollabTape(tape, profile().ritmixelId) ? '<button type="button" class="four-danger-ghost" data-tape-delete>Excluir fita</button>' : ''}
         ${!isOwner ? '<button type="button" class="four-ghost" data-tape-leave>Sair da fita</button>' : ''}
       </div>
+      ${pendingDeleteTapeId === tape.id ? `<section class="collab-delete-confirm" role="alertdialog" aria-labelledby="collab-delete-title" aria-describedby="collab-delete-text">
+        <strong id="collab-delete-title">Excluir esta fita?</strong>
+        <p id="collab-delete-text">Excluir “${escapeHtml(tape.title)}” apaga as indicações e os votos para todo mundo, sem volta. Quem estiver com a fita aberta vai ver o aviso e voltar para a lista.</p>
+        <div class="remove-friend-actions">
+          <button type="button" class="remove-friend-cancel" data-tape-delete-cancel ${deletingTapeId ? 'disabled' : ''}>Cancelar</button>
+          <button type="button" class="remove-friend-confirm" data-tape-delete-confirm ${deletingTapeId ? 'disabled' : ''}>${deletingTapeId ? 'Excluindo…' : 'Excluir para todos'}</button>
+        </div>
+      </section>` : ''}
       <p class="tool-status" id="collab-status" role="status" aria-live="polite"></p>
     </section>` : ''}`;
+}
+
+function stopTapeWatcher() {
+  if (tapeWatcherStop) { try { tapeWatcherStop(); } catch { /* ouvinte já parado */ } }
+  tapeWatcherStop = null;
+  watchedTapeId = '';
+}
+
+// Quem está com a fita aberta percebe se o dono excluir: aviso claro e
+// volta para a lista, sem tela quebrada nem erro feio.
+function watchSelectedTape() {
+  const tapeId = selectedTapeId;
+  if (!tapeId || !profile() || watchedTapeId === tapeId) return;
+  stopTapeWatcher();
+  watchedTapeId = tapeId;
+  tapeWatcherStop = subscribeCollabTape(tapeId, () => {
+    if (deletingTapeId === tapeId || selectedTapeId !== tapeId) return;
+    const gone = tapes.find((tape) => tape.id === tapeId);
+    stopTapeWatcher();
+    tapes = tapes.filter((tape) => tape.id !== tapeId);
+    tapeEntries = [];
+    if (pendingDeleteTapeId === tapeId) pendingDeleteTapeId = '';
+    selectedTapeId = tapes[0]?.id || '';
+    context?.showToast?.(`A fita “${gone?.title || 'da turma'}” foi excluída pelo dono.`, true);
+    void refreshTapes(true);
+  });
 }
 
 async function refreshTapes(force = false) {
@@ -269,6 +311,7 @@ async function refreshTapes(force = false) {
     console.warn('Não foi possível carregar as fitas da turma.', error);
     context?.showToast?.('Não foi possível carregar a fita da turma agora. As regras do Firebase podem ainda não estar publicadas.', true);
   }
+  watchSelectedTape();
   renderCollab();
 }
 
@@ -442,7 +485,9 @@ export function initFourFeatures(nextContext) {
     const tapeSelect = event.target.closest('[data-tape-select]');
     if (tapeSelect) {
       selectedTapeId = tapeSelect.dataset.tapeSelect;
+      pendingDeleteTapeId = '';
       tapeEntries = await loadCollabEntries(selectedTapeId).catch(() => []);
+      watchSelectedTape();
       renderCollab();
       return;
     }
@@ -500,6 +545,47 @@ export function initFourFeatures(nextContext) {
         await refreshTapes(true);
         context?.showToast?.('Você saiu da fita da turma.');
       } catch (error) { setStatus('#collab-status', error.message || 'Não foi possível sair.', true); }
+      return;
+    }
+
+    if (event.target.closest('[data-tape-delete]')) {
+      const tape = tapes.find((item) => item.id === selectedTapeId);
+      if (!canDeleteCollabTape(tape, profile()?.ritmixelId)) return;
+      pendingDeleteTapeId = tape.id;
+      renderCollab();
+      document.querySelector('[data-tape-delete-cancel]')?.focus();
+      return;
+    }
+
+    if (event.target.closest('[data-tape-delete-cancel]')) {
+      pendingDeleteTapeId = '';
+      renderCollab();
+      document.querySelector('[data-tape-delete]')?.focus();
+      return;
+    }
+
+    if (event.target.closest('[data-tape-delete-confirm]')) {
+      const tape = tapes.find((item) => item.id === selectedTapeId);
+      if (!canDeleteCollabTape(tape, profile()?.ritmixelId) || deletingTapeId) return;
+      deletingTapeId = tape.id;
+      renderCollab();
+      try {
+        stopTapeWatcher();
+        await deleteCollabTape(tape.id);
+        tapes = tapes.filter((item) => item.id !== tape.id);
+        tapeEntries = [];
+        pendingDeleteTapeId = '';
+        selectedTapeId = tapes[0]?.id || '';
+        deletingTapeId = '';
+        renderCollab();
+        context?.showToast?.('Fita da turma excluída para todo mundo.');
+        await refreshTapes(true);
+      } catch (error) {
+        deletingTapeId = '';
+        renderCollab();
+        setStatus('#collab-status', error.message || 'Não foi possível excluir a fita. Nada foi apagado; tente de novo.', true);
+        watchSelectedTape();
+      }
       return;
     }
 
@@ -582,10 +668,13 @@ export function refreshFourFeatures({ capsules: refreshCapsuleList = false, tape
     capsules = { received: [], sent: [] };
     capsuleContents = new Map();
     capsulesLoadedFor = '';
+    stopTapeWatcher();
     tapes = [];
     tapeEntries = [];
     tapesLoadedFor = '';
     selectedTapeId = '';
+    pendingDeleteTapeId = '';
+    deletingTapeId = '';
     passportData = null;
     shelfData = [];
     showcaseLoadedFor = '';

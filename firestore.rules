@@ -622,7 +622,8 @@ service cloud.firestore {
     }
 
     // Fita colaborativa do ano: só participantes leem; só o dono convida,
-    // remove e encerra; participante pode sair. Indicações têm ID
+    // remove, encerra e exclui a fita inteira; participante pode sair.
+    // Indicações têm ID
     // determinístico dono__slot (0-2): no máximo 3 por pessoa. Voto só
     // adiciona/remove o próprio ID e nunca na própria indicação.
     match /collabTapes/{tapeId} {
@@ -684,7 +685,10 @@ service cloud.firestore {
             && request.resource.data.participantIds == resource.data.participantIds
             && request.resource.data.closedAt == request.time)
         );
-      allow delete: if false;
+      // Só o dono exclui a fita, aberta ou encerrada. O cliente apaga as
+      // indicações e a fita num lote atômico só.
+      allow delete: if hasAuthIndex()
+        && myRitmixelId() == resource.data.ownerId;
 
       match /entries/{entryId} {
         allow get, list: if hasAuthIndex()
@@ -717,9 +721,15 @@ service cloud.firestore {
             || request.resource.data.votes.removeAll(resource.data.votes)[0] == myRitmixelId())
           && (resource.data.votes.removeAll(request.resource.data.votes).size() == 0
             || resource.data.votes.removeAll(request.resource.data.votes)[0] == myRitmixelId());
+        // Quem indicou retira a própria indicação com a fita aberta. O
+        // dono só apaga indicação dos outros junto com a fita inteira, no
+        // mesmo lote (a fita deixa de existir depois do lote): nada de
+        // apagar a indicação alheia sozinha nem deixar órfã para trás.
         allow delete: if hasAuthIndex()
-          && collabTapeData(tapeId).status == 'open'
-          && resource.data.suggesterId == myRitmixelId();
+          && ((collabTapeData(tapeId).status == 'open'
+              && resource.data.suggesterId == myRitmixelId())
+            || (myRitmixelId() == collabTapeData(tapeId).ownerId
+              && !existsAfter(/databases/$(database)/documents/collabTapes/$(tapeId))));
       }
     }
 

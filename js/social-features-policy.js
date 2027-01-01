@@ -225,6 +225,20 @@ export function canVoteCollabEntry(entry, voterId, participantIds = []) {
   return (participantIds || []).includes(voterId);
 }
 
+// Só o dono exclui a fita da turma, aberta ou encerrada. Participante
+// comum sai da fita, mas nunca exclui a fita dos outros.
+export function canDeleteCollabTape(tape, userId) {
+  return Boolean(tape && RITMIXEL_ID_PATTERN.test(userId || '') && tape.ownerId === userId);
+}
+
+// Ordem da limpeza: todas as indicações (com os votos dentro delas)
+// primeiro e a fita por último, num lote só. Sem duplicar documento.
+export function collabTapeDeletionEntryIds(entries = []) {
+  return [...new Set((Array.isArray(entries) ? entries : [])
+    .map((entry) => String(entry?.id || (typeof entry === 'string' ? entry : '')).trim())
+    .filter(Boolean))];
+}
+
 // --- Prateleira de vinis --------------------------------------------------
 // Artistas mais ouvidos a partir das estatísticas reais de reprodução.
 // Sem artista conhecido, sem vinil inventado.

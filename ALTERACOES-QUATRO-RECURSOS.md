@@ -64,10 +64,18 @@ faixa), `message` e `createdAt`. Só remetente e destinatário leem.
   Não depende da Sala DJ nem mexe na sincronização dela.
 - Dados em `collabTapes/{id}` + `entries/{dono__slot}`. Regras: só
   participantes leem; só o dono convida (amizade aceita, sem bloqueio),
-  remove e encerra; participante pode sair (as indicações dele saem
-  junto se a fita estiver aberta; votos de quem saiu não contam no
-  ranking). O slot determinístico 0–2 garante o limite de 3 indicações
-  nas regras, e a regra de voto só deixa adicionar/remover o próprio ID.
+  remove, encerra e **exclui a fita inteira**; participante pode sair
+  (as indicações dele saem junto se a fita estiver aberta; votos de quem
+  saiu não contam no ranking). O slot determinístico 0–2 garante o
+  limite de 3 indicações nas regras, e a regra de voto só deixa
+  adicionar/remover o próprio ID.
+- **Excluir a fita (só o dono, aberta ou encerrada):** botão "Excluir
+  fita" com confirmação explicando que indicações e votos somem para
+  todo mundo, sem volta. A exclusão apaga todas as indicações e a fita
+  num lote atômico só — se falhar, nada some e não fica documento órfão.
+  Nas regras, indicação dos outros só pode ser apagada pelo dono junto
+  com a fita, no mesmo lote. Quem estiver com a fita aberta vê o aviso
+  de que ela foi excluída pelo dono e volta para a lista.
 
 ## 10. Prateleira de vinis (Meu perfil e perfil público)
 
@@ -109,6 +117,9 @@ faixa), `message` e `createdAt`. Só remetente e destinatário leem.
 3. A cria a fita da turma e convida B; cada um indica até 3 músicas e
    vota nas do outro (tentar a 4ª indicação e votar na própria: a tela e
    as regras barram); A encerra, confere capa/créditos e toca a fita.
+   Depois A exclui a fita (B, com ela aberta, vê o aviso e volta para a
+   lista) e confere que ela sumiu para os dois; B nunca vê o botão de
+   excluir numa fita que não é dele.
 4. A abre Meu perfil e vê a prateleira com os artistas mais ouvidos;
    B vê a mesma prateleira no perfil público de A e adiciona um vinil
    na fila. No celular, conferir que nada estoura a tela.

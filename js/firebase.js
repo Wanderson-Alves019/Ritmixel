@@ -31,26 +31,26 @@ import {
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-7';
-import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-7';
-import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-7';
+import { parseYouTubeLink } from './youtube-player.js?v=20270101-8';
+import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-8';
+import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-8';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
   canAddPlaylistItem,
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
-} from './playlist-policy.js?v=20270101-7';
-import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-7';
-import { isFavoriteGenre } from './favorite-genres.js?v=20270101-7';
-import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-7';
-import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-7';
-import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-7';
+} from './playlist-policy.js?v=20270101-8';
+import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-8';
+import { isFavoriteGenre } from './favorite-genres.js?v=20270101-8';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-8';
+import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-8';
+import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-8';
 export { isVip, effectiveAvatar };
-import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-7';
-import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-7';
-import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-7';
-import { CAPSULE_PENDING_RECEIVED_LIMIT, capsuleOpensAt, capsuleSlotId, collabEntrySlotId, freeCapsuleSlot, freeCollabSlot, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from './social-features-policy.js?v=20270101-7';
+import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-8';
+import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-8';
+import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-8';
+import { CAPSULE_PENDING_RECEIVED_LIMIT, canDeleteCollabTape, capsuleOpensAt, capsuleSlotId, collabEntrySlotId, collabTapeDeletionEntryIds, freeCapsuleSlot, freeCollabSlot, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from './social-features-policy.js?v=20270101-8';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -2112,6 +2112,45 @@ export async function closeCollabTape(tapeId) {
     closedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+// Exclui a fita inteira: todas as indicações (os votos moram dentro
+// delas) e a fita, num lote atômico só. Se o lote falhar, nada some —
+// não fica fita sem indicações nem indicação órfã. Só o dono exclui,
+// aberta ou encerrada; as regras repetem essa trava no servidor.
+export async function deleteCollabTape(tapeId) {
+  const user = getCurrentUser();
+  if (!user) throw new Error('Entre com Google para excluir a fita.');
+  const myId = await getMyRitmixelId(user);
+  const tapeSnapshot = await getDoc(collabTapeDoc(tapeId));
+  if (!tapeSnapshot.exists()) throw new Error('Essa fita já foi excluída.');
+  const tape = serializeCollabTape(tapeSnapshot);
+  if (!canDeleteCollabTape(tape, myId)) {
+    throw new Error('Só o dono pode excluir esta fita.');
+  }
+  const entriesSnapshot = await getDocs(collabEntriesCollection(tapeId));
+  const entryIds = collabTapeDeletionEntryIds(entriesSnapshot.docs);
+  const batch = writeBatch(db);
+  for (const entryId of entryIds) batch.delete(collabEntryDoc(tapeId, entryId));
+  batch.delete(collabTapeDoc(tapeId));
+  await batch.commit();
+  return { id: tapeId, deletedEntries: entryIds.length };
+}
+
+// Avisa quem está com a fita aberta se ela sumir (excluída pelo dono).
+// Depois da exclusão a regra de leitura não encontra mais o documento,
+// então o erro de permissão do ouvinte também conta como "sumiu".
+export function subscribeCollabTape(tapeId, onGone) {
+  if (!tapeId || typeof onGone !== 'function') return () => {};
+  let settled = false;
+  const notifyGone = () => {
+    if (settled) return;
+    settled = true;
+    onGone();
+  };
+  return onSnapshot(collabTapeDoc(tapeId), (snapshot) => {
+    if (!snapshot.exists()) notifyGone();
+  }, () => notifyGone());
 }
 
 export async function addCollabEntry(tapeId, track) {

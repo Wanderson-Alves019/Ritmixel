@@ -61,7 +61,7 @@ export function applyBrandLogo(catalog, root = document) {
 
 export async function loadMusicArtCatalog() {
   try {
-    const response = await fetch(new URL('../assets/data/music-art.json?v=20270101-7', import.meta.url), { cache: 'no-cache' });
+    const response = await fetch(new URL('../assets/data/music-art.json?v=20270101-8', import.meta.url), { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Catálogo indisponível (${response.status})`);
     return validateMusicArtCatalog(await response.json());
   } catch {

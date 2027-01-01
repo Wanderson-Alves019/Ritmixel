@@ -3528,7 +3528,7 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
   box-shadow: 0 8px 24px color-mix(in srgb, var(--theme) 35%, transparent);
 }
 .four-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
-.four-primary:focus-visible, .four-chip-button:focus-visible, .four-ghost:focus-visible, .vinyl-disc:focus-visible, .four-tape-tab:focus-visible {
+.four-primary:focus-visible, .four-chip-button:focus-visible, .four-ghost:focus-visible, .four-danger-ghost:focus-visible, .vinyl-disc:focus-visible, .four-tape-tab:focus-visible {
   outline: 2px solid #ffcf78; outline-offset: 2px;
 }
 .four-chip-button {
@@ -3616,6 +3616,12 @@ body.sidebar-layout-page .page-topbar:not(.vip-topbar):not(.radio-topbar) {
 .collab-entry-copy strong, .collab-entry-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .collab-entry-copy small { color: var(--muted); font-size: 11px; }
 .collab-votes { color: var(--theme-soft) !important; font-weight: 600; }
+.four-danger-ghost { min-height: 44px; padding: 9px 14px; border: 1px solid rgba(255, 120, 140, .4); border-radius: 999px; background: transparent; color: #ff9db4; cursor: pointer; font-weight: 700; }
+.four-danger-ghost:hover { background: rgba(180, 35, 60, .16); }
+.collab-delete-confirm { margin-top: 14px; padding: 16px; border: 1px solid rgba(255, 120, 140, .45); border-radius: 15px; background: rgba(124, 29, 58, .18); }
+.collab-delete-confirm strong { font: 600 16px/1.25 var(--font-heading); }
+.collab-delete-confirm p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.collab-delete-confirm .remove-friend-actions { margin-top: 14px; }
 
 /* Prateleira de vinis */
 .vinyl-shelf-section { margin-top: 22px; }
