@@ -1,13 +1,14 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-2';
-import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-2';
-import { summarizeRadioStats } from './features-policy.js?v=20270101-2';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js?v=20270101-3';
+import { calculateRetrospectiveMetrics, getComparisonValues } from './retrospective-metrics.js?v=20270101-3';
+import { summarizeRadioStats } from './features-policy.js?v=20270101-3';
 import {
   RETROSPECTIVE_VIDEO_HOLD_MS, RETROSPECTIVE_VIDEO_TRANSITION_MS,
-  pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName,
-  retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages,
-  retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec,
-} from './vip-policy.js?v=20270101-2';
-import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-2';
+  nextRetrospectiveVideoFps, pickRetrospectiveVideoFormat, pickRetrospectiveVideoFps,
+  retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec,
+  retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs,
+  retrospectiveVideoEstimatedBytes, retrospectiveVideoFileName, retrospectiveVideoSpec,
+} from './vip-policy.js?v=20270101-3';
+import { buildAnimatedWebP, buildApng } from './animated-image.js?v=20270101-3';
 
 const canvas = document.querySelector('#retrospective-canvas');
 const ctx = canvas?.getContext('2d');
@@ -351,12 +352,12 @@ function syncDownloadButtons() {
     videoDownload.disabled = (!ready && !videoGenerating) || gifGenerating || Boolean(artworkGenerating);
     if (!videoGenerating) {
       const label = videoFormat?.label || 'MP4';
-      const videoSpec = retrospectiveVideoSpec(spec.vip, { smoothSupported: deviceCanRenderHighResVideo() });
+      const videoSpec = retrospectiveVideoSpec(spec.vip, { highResSupported: deviceCanRenderHighResVideo() });
       videoDownload.textContent = spec.vip
         ? `Baixar ${label} em alta qualidade VIP`
         : `Baixar ${label}`;
       videoDownload.title = videoFormat
-        ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height} · ${videoSpec.fps} fps${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
+        ? `Criar vídeo ${label} sem áudio com capa, páginas e encerramento · ${videoSpec.width} × ${videoSpec.height} · até ${videoSpec.fps} fps conforme o aparelho${spec.vip ? ' (alta qualidade VIP, se o aparelho aguentar)' : ''}`
         : 'Este navegador não gera vídeo; PNG e GIF continuam disponíveis.';
     }
   }
@@ -910,17 +911,31 @@ function stageCanvas(stage) {
   if (stage === outroStage()) return outroCanvas;
   return pageCanvases[stage - 1];
 }
-function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, height) {
-  const eased = easeInOut(Math.min(1, Math.max(0, progress)));
+function smootherStep(value) {
+  const clamped = Math.min(1, Math.max(0, value));
+  return clamped * clamped * clamped * (clamped * (clamped * 6 - 15) + 10);
+}
+function drawSoftTransition(context, fromCanvas, toCanvas, progress, width, height, { smooth = false } = {}) {
+  const clamped = Math.min(1, Math.max(0, progress));
+  const eased = smooth ? smootherStep(clamped) : easeInOut(clamped);
   context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, width, height);
-  const drawZoomed = (source, alpha, scale) => {
+  const drawZoomed = (source, alpha, scale, offsetY = 0) => {
     const drawWidth = width * scale, drawHeight = height * scale;
     context.globalAlpha = alpha;
-    context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+    context.drawImage(source, (width - drawWidth) / 2, (height - drawHeight) / 2 + offsetY, drawWidth, drawHeight);
   };
   context.save();
-  drawZoomed(fromCanvas, 1 - eased, 1 + eased * .012);
-  drawZoomed(toCanvas, eased, 1.012 - eased * .012);
+  if (smooth) {
+    // Vídeo: o estágio que sai fica opaco por baixo e o que entra faz
+    // crossfade por cima (sem o mergulho escuro de dois fades ao mesmo
+    // tempo), com leve escala e deslize vertical combinados.
+    const drift = height * .004;
+    drawZoomed(fromCanvas, 1, 1 + eased * .018, -drift * eased);
+    drawZoomed(toCanvas, eased, 1.018 - eased * .018, drift * (1 - eased));
+  } else {
+    drawZoomed(fromCanvas, 1 - eased, 1 + eased * .012);
+    drawZoomed(toCanvas, eased, 1.012 - eased * .012);
+  }
   context.restore();
 }
 function setPreviewStageLabel(stage) {
@@ -1176,6 +1191,75 @@ function renderVideoStage(targetCanvas, stage, scale, artworkProgress = .25) {
   context.restore();
 }
 
+// Mede a cadência real de quadros desenhando na resolução do vídeo
+// (transição suave + redesenho da arte animada, os dois custos da
+// geração). É essa medida, e não a promessa do captureStream, que
+// escolhe o degrau de fps: tela de 60 Hz entrega 60, tela de 90/120 Hz
+// entrega 90/120 se o desenho acompanhar, aparelho fraco cai para
+// 60/30. Sem isso, pedir 120 fps numa tela de 60 Hz só duplicaria
+// quadros e o arquivo continuaria a 60 fps com nome de 120.
+async function measureVideoFrameRate(spec) {
+  const frameCanvas = document.createElement('canvas');
+  frameCanvas.width = spec.width;
+  frameCanvas.height = spec.height;
+  const frameContext = frameCanvas.getContext('2d');
+  const fromCanvas = document.createElement('canvas');
+  fromCanvas.width = spec.width;
+  fromCanvas.height = spec.height;
+  const toCanvas = document.createElement('canvas');
+  toCanvas.width = spec.width;
+  toCanvas.height = spec.height;
+  if (!frameContext) return 30;
+  renderVideoStage(fromCanvas, 0, spec.scale, .25);
+  renderVideoStage(toCanvas, Math.min(1, stageCount() - 1), spec.scale, 0);
+  const probeMs = 650;
+  const warmupMs = 120;
+  return new Promise((resolve, reject) => {
+    let frames = 0;
+    let firstCountedAt = 0;
+    let lastAt = 0;
+    let settled = false;
+    const startedAt = performance.now();
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      const countedMs = lastAt - firstCountedAt;
+      resolve(frames > 1 && countedMs > 0 ? (frames - 1) / (countedMs / 1000) : 30);
+    };
+    // Aba oculta congela o requestAnimationFrame: sem medida confiável,
+    // assume o degrau seguro em vez de travar a geração.
+    const guard = setTimeout(finish, probeMs + 1200);
+    const tick = (now) => {
+      if (settled) return;
+      if (videoCancelRequested) {
+        settled = true;
+        clearTimeout(guard);
+        reject(new Error('video-cancelled'));
+        return;
+      }
+      const elapsed = now - startedAt;
+      if (frames % 2 === 0) {
+        renderVideoStage(fromCanvas, 0, spec.scale, (elapsed % 2000) / 2000);
+        frameContext.setTransform(1, 0, 0, 1, 0, 0);
+        frameContext.globalAlpha = 1;
+        frameContext.drawImage(fromCanvas, 0, 0);
+      } else {
+        drawSoftTransition(frameContext, fromCanvas, toCanvas,
+          (elapsed % RETROSPECTIVE_VIDEO_TRANSITION_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS,
+          spec.width, spec.height, { smooth: true });
+      }
+      if (elapsed >= warmupMs) {
+        if (!firstCountedAt) firstCountedAt = now;
+        frames += 1;
+        lastAt = now;
+      }
+      if (elapsed >= probeMs) { clearTimeout(guard); finish(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 async function recordRetrospectiveVideo(spec, format, onProgress) {
   const stages = stageCount();
   const totalMs = retrospectiveVideoDurationMs(stages);
@@ -1191,16 +1275,24 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
   toCanvas.width = spec.width;
   toCanvas.height = spec.height;
 
-  const stream = frameCanvas.captureStream(spec.fps);
+  // Quadros manuais quando o navegador oferece requestFrame: cada
+  // desenho vira um quadro com o carimbo do momento, então os fps do
+  // arquivo são os fps realmente desenhados. Sem requestFrame (Safari),
+  // o captureStream amostra na taxa pedida.
+  const stream = frameCanvas.captureStream(0);
+  const track = stream.getVideoTracks?.()[0];
+  const manualFrames = typeof track?.requestFrame === 'function';
+  const captureStream = manualFrames ? stream : frameCanvas.captureStream(spec.fps);
+  if (!manualFrames) stream.getTracks().forEach((item) => item.stop());
   let recorder;
   try {
-    recorder = new MediaRecorder(stream, {
+    recorder = new MediaRecorder(captureStream, {
       mimeType: format.mimeType,
       videoBitsPerSecond: spec.videoBitsPerSecond,
     });
   } catch {
     // Alguns navegadores anunciam o formato mas recusam o bitrate/codec.
-    recorder = new MediaRecorder(stream, { mimeType: format.mimeType });
+    recorder = new MediaRecorder(captureStream, { mimeType: format.mimeType });
   }
   const chunks = [];
   recorder.addEventListener('dataavailable', (event) => {
@@ -1216,49 +1308,66 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
   recorder.start(250);
 
   const stageMs = RETROSPECTIVE_VIDEO_HOLD_MS + RETROSPECTIVE_VIDEO_TRANSITION_MS;
+  const minFrameIntervalMs = 1000 / spec.fps * .9;
   let renderedStage = 0;
   let renderedNextStage = -1;
-  let lastDrawnKey = '';
+  let submittedFrames = 0;
+  let firstFrameAt = 0;
+  let lastFrameAt = 0;
+  let stayedVisible = document.visibilityState === 'visible';
   const startedAt = performance.now();
   try {
     await new Promise((resolve, reject) => {
       const tick = (now) => {
         if (videoCancelRequested) { reject(new Error('video-cancelled')); return; }
+        if (document.visibilityState !== 'visible') stayedVisible = false;
         const elapsed = Math.min(now - startedAt, totalMs);
-        const stage = Math.min(stages - 1, Math.floor(elapsed / stageMs));
-        const localMs = elapsed - stage * stageMs;
-        const inTransition = stage < stages - 1 && localMs >= RETROSPECTIVE_VIDEO_HOLD_MS;
-        if (stage !== renderedStage) {
-          renderVideoStage(fromCanvas, stage, spec.scale);
-          renderedStage = stage;
-          renderedNextStage = -1;
-          lastDrawnKey = '';
-        }
-        if (inTransition) {
-          const nextStage = stage + 1;
-          if (nextStage !== renderedNextStage) {
-            renderVideoStage(toCanvas, nextStage, spec.scale, 0);
-            renderedNextStage = nextStage;
+        // Limita o envio ao degrau escolhido: tela de 120 Hz com degrau
+        // de 60 não desenha o dobro à toa nem estoura o codificador.
+        const due = !lastFrameAt || now - lastFrameAt >= minFrameIntervalMs || elapsed >= totalMs;
+        if (due) {
+          const stage = Math.min(stages - 1, Math.floor(elapsed / stageMs));
+          const localMs = elapsed - stage * stageMs;
+          const inTransition = stage < stages - 1 && localMs >= RETROSPECTIVE_VIDEO_HOLD_MS;
+          if (stage !== renderedStage) {
+            renderVideoStage(fromCanvas, stage, spec.scale);
+            renderedStage = stage;
+            renderedNextStage = -1;
           }
-          const progress = (localMs - RETROSPECTIVE_VIDEO_HOLD_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS;
-          drawSoftTransition(frameContext, fromCanvas, toCanvas, progress, spec.width, spec.height);
-        } else if (stage === 0 || stage === outroStage()) {
-          // Abertura e encerramento animados: redesenha ao longo da parada.
-          renderVideoStage(fromCanvas, stage, spec.scale, localMs / RETROSPECTIVE_VIDEO_HOLD_MS);
-          frameContext.setTransform(1, 0, 0, 1, 0, 0);
-          frameContext.globalAlpha = 1;
-          frameContext.drawImage(fromCanvas, 0, 0);
-        } else {
-          const key = `stage-${stage}`;
-          if (key !== lastDrawnKey) {
+          if (inTransition) {
+            const nextStage = stage + 1;
+            if (nextStage !== renderedNextStage) {
+              renderVideoStage(toCanvas, nextStage, spec.scale, 0);
+              renderedNextStage = nextStage;
+            }
+            const progress = (localMs - RETROSPECTIVE_VIDEO_HOLD_MS) / RETROSPECTIVE_VIDEO_TRANSITION_MS;
+            drawSoftTransition(frameContext, fromCanvas, toCanvas, progress, spec.width, spec.height, { smooth: true });
+          } else if (stage === 0 || stage === outroStage()) {
+            // Abertura e encerramento animados: redesenha ao longo da parada.
+            renderVideoStage(fromCanvas, stage, spec.scale, localMs / RETROSPECTIVE_VIDEO_HOLD_MS);
+            frameContext.setTransform(1, 0, 0, 1, 0, 0);
+            frameContext.globalAlpha = 1;
+            frameContext.drawImage(fromCanvas, 0, 0);
+          } else {
             frameContext.setTransform(1, 0, 0, 1, 0, 0);
             frameContext.globalAlpha = 1;
             frameContext.clearRect(0, 0, spec.width, spec.height);
             frameContext.drawImage(fromCanvas, 0, 0);
-            lastDrawnKey = key;
           }
+          if (manualFrames) track.requestFrame();
+          if (!firstFrameAt) firstFrameAt = now;
+          lastFrameAt = now;
+          submittedFrames += 1;
+          // Se mesmo com a sondagem a cadência real desabar (calor,
+          // codificador saturado), aborta cedo e quem chamou tenta o
+          // degrau abaixo, em vez de entregar vídeo picotado.
+          if (stayedVisible && spec.fps > 30 && elapsed >= 2000
+            && submittedFrames / (elapsed / 1000) < spec.fps * .7) {
+            reject(new Error('video-too-slow'));
+            return;
+          }
+          onProgress(elapsed / totalMs, stage);
         }
-        onProgress(elapsed / totalMs, stage);
         if (elapsed >= totalMs) { resolve(); return; }
         requestAnimationFrame(tick);
       };
@@ -1266,13 +1375,16 @@ async function recordRetrospectiveVideo(spec, format, onProgress) {
     });
   } finally {
     if (recorder.state !== 'inactive') recorder.stop();
-    stream.getTracks().forEach((track) => track.stop());
+    captureStream.getTracks().forEach((item) => item.stop());
   }
   await stopped;
   if (videoCancelRequested) throw new Error('video-cancelled');
   const blob = new Blob(chunks, { type: format.mimeType.split(';')[0] });
   if (!blob.size) throw new Error('video-empty');
-  return blob;
+  const measuredFps = submittedFrames > 1 && lastFrameAt > firstFrameAt
+    ? Math.min(spec.fps, Math.round((submittedFrames - 1) / ((lastFrameAt - firstFrameAt) / 1000)))
+    : spec.fps;
+  return { blob, measuredFps };
 }
 
 async function downloadRetrospectiveVideo() {
@@ -1286,9 +1398,12 @@ async function downloadRetrospectiveVideo() {
   const vip = current?.vip === true;
   const year = current.year;
   const pages = pageCount();
-  const smoothSupported = deviceCanRenderHighResVideo();
-  let spec = retrospectiveVideoSpec(vip, { highResSupported: smoothSupported, smoothSupported });
-  let fellBack = vip && !spec.highQuality;
+  const stages = stageCount();
+  let highResSupported = vip && deviceCanRenderHighResVideo();
+  let spec = retrospectiveVideoSpec(vip, { highResSupported });
+  let fellBackResolution = vip && !spec.highQuality;
+  let measuredFps = spec.fps;
+  let fpsReduced = false;
   const originalLabel = videoDownload.textContent;
   videoDownload.disabled = false;
   syncDownloadButtons();
@@ -1299,26 +1414,47 @@ async function downloadRetrospectiveVideo() {
       const where = stage === 0 ? 'capa de abertura'
         : stage === outroStage() ? 'encerramento animado'
           : `página ${stage} de ${pages}`;
-      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${spec.fps} fps · ${where} · ${percent}%`;
+      const estimatedMb = (retrospectiveVideoEstimatedBytes(spec, stages) / (1024 * 1024)).toFixed(1);
+      gifStatus.textContent = `Gerando vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} sem áudio · ${spec.fps} fps · ${where} · ${percent}% · tamanho estimado ~${estimatedMb} MB`;
     }
   };
-  setProgress(0, 0);
   try {
     await logoReady;
     if (videoCancelRequested) throw new Error('video-cancelled');
     renderAllPages();
+    if (gifStatus) gifStatus.textContent = 'Medindo o aparelho para escolher os frames do vídeo…';
+    const cadence = await measureVideoFrameRate(spec);
+    spec = retrospectiveVideoSpec(vip, { highResSupported, fps: pickRetrospectiveVideoFps(cadence) });
+    setProgress(0, 0);
     let blob;
-    try {
-      blob = await recordRetrospectiveVideo(spec, videoFormat, setProgress);
-    } catch (error) {
-      // VIP em 2160×3840 pode passar do limite do aparelho: tenta de novo
-      // em 1080×1920 avisando, em vez de falhar o download inteiro.
-      if (!spec.highQuality || error?.message === 'video-cancelled') throw error;
-      spec = retrospectiveVideoSpec(vip, { highResSupported: false, smoothSupported: false });
-      fellBack = true;
-      if (gifStatus) gifStatus.textContent = 'Este aparelho não aguentou o vídeo em 2160 × 3840; gerando em 1080 × 1920…';
-      blob = await recordRetrospectiveVideo(spec, videoFormat, setProgress);
+    // Cadeia de queda: menos fps primeiro, depois resolução VIP. Cada
+    // tentativa recomeça do zero, então o vídeo nunca sai acelerado,
+    // lento ou picotado por causa da troca de degrau.
+    for (let attempt = 0; attempt < 8 && !blob; attempt += 1) {
+      try {
+        ({ blob, measuredFps } = await recordRetrospectiveVideo(spec, videoFormat, setProgress));
+      } catch (error) {
+        if (error?.message === 'video-cancelled') throw error;
+        const lowerFps = nextRetrospectiveVideoFps(spec.fps);
+        if (lowerFps) {
+          spec = retrospectiveVideoSpec(vip, { highResSupported, fps: lowerFps });
+          fpsReduced = true;
+          if (gifStatus) gifStatus.textContent = `Este aparelho não sustentou os frames pedidos; gerando a ${spec.fps} fps…`;
+          setProgress(0, 0);
+          continue;
+        }
+        if (spec.highQuality) {
+          highResSupported = false;
+          fellBackResolution = true;
+          spec = retrospectiveVideoSpec(vip, { highResSupported, fps: 60 });
+          if (gifStatus) gifStatus.textContent = 'Este aparelho não aguentou o vídeo em 2160 × 3840; gerando em 1080 × 1920…';
+          setProgress(0, 0);
+          continue;
+        }
+        throw error;
+      }
     }
+    if (!blob) throw new Error('video-empty');
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1329,10 +1465,13 @@ async function downloadRetrospectiveVideo() {
       const webmNote = videoFormat.extension === 'webm'
         ? ' Neste aparelho o navegador só gera WebM, então o arquivo saiu em WebM.'
         : '';
-      const fallbackNote = fellBack
+      const fallbackNote = fellBackResolution
         ? ' Saiu em 1080 × 1920 porque este aparelho não aguentou a alta qualidade.'
         : '';
-      gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · ${spec.fps} fps · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}`;
+      const fpsNote = fpsReduced
+        ? ' Os frames foram ajustados ao que o aparelho sustentou, sem acelerar o vídeo.'
+        : '';
+      gifStatus.textContent = `Vídeo ${videoFormat.label}${spec.highQuality ? ' em alta qualidade' : ''} salvo · ${spec.width} × ${spec.height} · ${measuredFps} fps · capa, ${pages} páginas e encerramento · sem áudio · ${(blob.size / (1024 * 1024)).toFixed(1)} MB.${webmNote}${fallbackNote}${fpsNote}`;
     }
   } catch (error) {
     if (error?.message === 'video-cancelled') {

@@ -54,7 +54,7 @@ function registerOfflineFallback() {
   // escopo sobre todas elas. O caminho é resolvido a partir deste módulo
   // (js/connectivity.js), não da página atual, então funciona em qualquer
   // página que carregue este script.
-  const serviceWorkerUrl = new URL('../service-worker.js?v=20270101-2', import.meta.url);
+  const serviceWorkerUrl = new URL('../service-worker.js?v=20270101-3', import.meta.url);
   navigator.serviceWorker.register(serviceWorkerUrl).catch(() => {
     // A falha de registro não bloqueia o uso online; o aviso de conexão continua funcional.
     offlineFallbackRegistered = false;

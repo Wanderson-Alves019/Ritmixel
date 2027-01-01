@@ -204,3 +204,31 @@ removendo (avatar volta ao padrão e bloqueios retornam).
   3 → 4,5 Mbps e VIP 8 → 12 Mbps para o movimento não borrar, arquivo
   ~50% maior); aparelho fraco cai para 30 fps, e VIP sem fôlego para
   2160×3840 continua caindo para 1080×1920 avisando.
+
+## MP4 com mais qualidade, frames e transição suave (01/01/2027)
+
+- Frames por medida real, não por promessa: antes de gravar, o site
+  mede a cadência de quadros desenhando na resolução do vídeo
+  (transição + arte animada) e escolhe o degrau sustentável —
+  **120/90/60/30 fps**. Tela de 60 Hz entrega 60 fps de verdade;
+  tela de 90/120 Hz entrega 90/120 se o desenho acompanhar; aparelho
+  fraco cai para 60/30 sem perder o download. Se a cadência desabar
+  durante a gravação, aborta cedo e tenta o degrau abaixo,
+  recomeçando do zero para o vídeo nunca sair acelerado ou picotado.
+  Os quadros são enviados manualmente (`requestFrame`) quando o
+  navegador oferece, e o status final mostra os fps medidos dos
+  quadros gerados, a resolução e o tamanho real do arquivo.
+- Qualidade: bitrate comum 4,5 → **8 Mbps** em 60 fps (9 em 90,
+  10 em 120) e VIP 12 → **20 Mbps** em 60 fps (22 em 90, 24 em 120),
+  com H.264 High Profile (níveis 5.2/5.1/4.2) quando o navegador
+  oferece. Durante a geração, o status mostra o tamanho estimado;
+  arquivo típico fica maior que o de antes, então compartilhar pode
+  demorar mais e redes sociais podem recomprimir.
+- Transição entre estágios: 400 → **650 ms**, com easing quintic
+  (smootherstep), crossfade com o estágio que sai opaco por baixo
+  (sem o mergulho escuro de dois fades) e leve escala/deslize
+  combinados. A parada encurtou de 2400 para 2200 ms para a duração
+  total ficar praticamente igual (~2,85 s por estágio).
+- GIF, PNG e animação da abertura/encerramento ficam como estavam;
+  conteúdo, dados e páginas extras iguais. VIP sem fôlego para
+  2160×3840 continua caindo para 1080×1920 avisando.

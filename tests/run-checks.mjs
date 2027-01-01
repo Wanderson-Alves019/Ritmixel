@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isLyricsAdState, lyricsAdOffsetSeconds, lyricsSyncTime, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveArtworkAnimationFileName, retrospectiveArtworkAnimationSpec, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, RETROSPECTIVE_GIF_FPS, RETROSPECTIVE_GIF_FRAME_DELAY_MS, RETROSPECTIVE_GIF_STAGE_FRAMES, RETROSPECTIVE_VIDEO_FPS, RETROSPECTIVE_VIDEO_FPS_TIERS, RETROSPECTIVE_VIDEO_TRANSITION_MS, nextRetrospectiveVideoFps, pickRetrospectiveVideoFps, retrospectiveVideoEstimatedBytes, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName, vipOptionsVisibility, vipTrackActionsVisibility, THEME_COLORS, DEFAULT_THEME_COLOR, isThemeColor, sanitizeThemeColor, effectiveThemeColor } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
@@ -1006,41 +1006,79 @@ check('VIP: Letra e Modo festa só aparecem para VIP', () => {
 check('Retrospectiva em MP4 para todo mundo, VIP em alta qualidade', () => {
   // Resolução: comum 1080×1920 para todos; VIP 2160×3840 se o aparelho
   // aguentar, senão cai para o comum sem perder o download.
-  assert.equal(RETROSPECTIVE_VIDEO_FPS, 60);
-  assert.deepEqual(retrospectiveVideoSpec(false),
-    { vip: false, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 60, videoBitsPerSecond: 4500000 });
-  assert.deepEqual(retrospectiveVideoSpec(true),
-    { vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps: 60, videoBitsPerSecond: 12000000 });
+  assert.deepEqual(RETROSPECTIVE_VIDEO_FPS_TIERS, [120, 90, 60, 30]);
+  assert.equal(RETROSPECTIVE_VIDEO_FPS, 120);
+  assert.equal(RETROSPECTIVE_VIDEO_TRANSITION_MS, 650);
+  // Degrau pela cadência medida: tela de 60 Hz entrega 60, não 120
+  // duplicado; 90/120 só com medida que sustenta; fraco cai para 30.
+  assert.equal(pickRetrospectiveVideoFps(121), 120);
+  assert.equal(pickRetrospectiveVideoFps(110), 120);
+  assert.equal(pickRetrospectiveVideoFps(90), 90);
+  assert.equal(pickRetrospectiveVideoFps(60), 60);
+  assert.equal(pickRetrospectiveVideoFps(59), 60);
+  assert.equal(pickRetrospectiveVideoFps(45), 30);
+  assert.equal(pickRetrospectiveVideoFps(0), 30);
+  assert.equal(pickRetrospectiveVideoFps(Number.NaN), 30);
+  // Queda automática degrau a degrau até o piso.
+  assert.equal(nextRetrospectiveVideoFps(120), 90);
+  assert.equal(nextRetrospectiveVideoFps(90), 60);
+  assert.equal(nextRetrospectiveVideoFps(60), 30);
+  assert.equal(nextRetrospectiveVideoFps(30), null);
+  // Bitrate alto por degrau: comum 8 Mbps e VIP 20 Mbps em 60 fps.
+  assert.deepEqual(retrospectiveVideoSpec(false, { fps: 60 }),
+    { vip: false, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 60, videoBitsPerSecond: 8000000 });
+  assert.deepEqual(retrospectiveVideoSpec(false, { fps: 120 }),
+    { vip: false, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 120, videoBitsPerSecond: 10000000 });
+  assert.deepEqual(retrospectiveVideoSpec(true, { fps: 60 }),
+    { vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps: 60, videoBitsPerSecond: 20000000 });
+  assert.deepEqual(retrospectiveVideoSpec(true, { fps: 120 }),
+    { vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps: 120, videoBitsPerSecond: 24000000 });
+  // Pedido fora dos degraus arredonda para baixo, nunca promete acima.
+  assert.equal(retrospectiveVideoSpec(false, { fps: 75 }).fps, 60);
+  assert.equal(retrospectiveVideoSpec(false, { fps: 1000 }).fps, 120);
   // Aparelho fraco: cai resolução e fps sem perder o download.
-  assert.deepEqual(retrospectiveVideoSpec(true, { highResSupported: false, smoothSupported: false }),
-    { vip: true, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 30, videoBitsPerSecond: 3000000 });
+  assert.deepEqual(retrospectiveVideoSpec(true, { highResSupported: false, fps: 30 }),
+    { vip: true, highQuality: false, width: 1080, height: 1920, scale: 1, fps: 30, videoBitsPerSecond: 5000000 });
   assert.equal(retrospectiveVideoSpec(false, { smoothSupported: false }).fps, 30);
-  // Formato honesto: MP4 primeiro, WebM só se for o que o navegador gera.
+  // Tamanho estimado pelo bitrate e pela duração total.
+  const spec60 = retrospectiveVideoSpec(false, { fps: 60 });
+  assert.equal(retrospectiveVideoEstimatedBytes(spec60, 5),
+    Math.round(8000000 * retrospectiveVideoDurationMs(5) / 8000));
+  // Formato honesto: MP4 H.264 High Profile primeiro; WebM só se for o
+  // que o navegador gera.
+  assert.equal(pickRetrospectiveVideoFormat((mime) => mime.includes('avc1.640034')).mimeType,
+    'video/mp4;codecs="avc1.640034"');
   assert.equal(pickRetrospectiveVideoFormat((mime) => mime.startsWith('video/mp4')).extension, 'mp4');
   assert.equal(pickRetrospectiveVideoFormat((mime) => mime.startsWith('video/webm')).extension, 'webm');
   assert.equal(pickRetrospectiveVideoFormat(() => false), null);
   assert.equal(pickRetrospectiveVideoFormat(null), null);
   assert.equal(pickRetrospectiveVideoFormat(() => { throw new Error('x'); }), null);
-  // Duração: ~2,8s por estágio (capa + páginas + encerramento).
-  assert.equal(retrospectiveVideoDurationMs(1), 2400);
-  assert.equal(retrospectiveVideoDurationMs(5), 5 * 2400 + 4 * 400);
-  assert.equal(retrospectiveVideoDurationMs(9), 9 * 2400 + 8 * 400);
+  // Duração: parada de 2200 ms + transição suave de 650 ms por estágio.
+  assert.equal(retrospectiveVideoDurationMs(1), 2200);
+  assert.equal(retrospectiveVideoDurationMs(5), 5 * 2200 + 4 * 650);
+  assert.equal(retrospectiveVideoDurationMs(9), 9 * 2200 + 8 * 650);
   // Nome do arquivo com extensão certa.
   assert.equal(retrospectiveVideoFileName(2026, 'mp4', false), 'ritmixel-retrospectiva-2026.mp4');
   assert.equal(retrospectiveVideoFileName(2026, 'mp4', true), 'ritmixel-retrospectiva-2026-alta-qualidade.mp4');
   assert.equal(retrospectiveVideoFileName(2026, 'webm', false), 'ritmixel-retrospectiva-2026.webm');
   // Botão para todo mundo no player e benefício citado na vip.html sem
-  // prometer MP4 exclusivo.
+  // prometer MP4 exclusivo nem fps que o aparelho não entrega.
   const player = readFileSync(new URL('../player.html', import.meta.url), 'utf8');
   assert.equal(player.includes('id="retrospective-video-download"'), true);
   assert.equal(player.includes('Baixar MP4'), true);
   const vip = readFileSync(new URL('../vip.html', import.meta.url), 'utf8');
   assert.equal(vip.includes('MP4 em alta qualidade'), true);
   assert.equal(vip.includes('o MP4 é para todo mundo'), true);
+  assert.equal(vip.includes('até 120 fps conforme o aparelho'), true);
   const retro = readFileSync(new URL('../js/retrospective.js', import.meta.url), 'utf8');
   assert.equal(retro.includes('captureStream'), true);
+  assert.equal(retro.includes('requestFrame'), true);
+  assert.equal(retro.includes('measureVideoFrameRate'), true);
+  assert.equal(retro.includes('video-too-slow'), true);
+  assert.equal(retro.includes('smootherStep'), true);
   assert.equal(retro.includes('MediaRecorder'), true);
   assert.equal(retro.includes('sem áudio'), true);
+  assert.equal(retro.includes('tamanho estimado'), true);
 });
 
 check('Letra acompanha sem puxar a tela da página', () => {
@@ -1319,7 +1357,7 @@ check('Retrospectiva: animação da abertura/encerramento e mais frames', () => 
   assert.equal(retro.includes('buildApng'), true);
   assert.equal(retro.includes('drawCover(coverContext, current, localTime / PREVIEW_HOLD_MS)'), true);
   assert.equal(retro.includes('delay: spec.gifFrameDelayMs'), true);
-  assert.equal(retro.includes('captureStream(spec.fps)'), true);
+  assert.equal(retro.includes('captureStream(0)'), true);
   assert.equal(retro.includes('artworkGenerating'), true);
 });
 

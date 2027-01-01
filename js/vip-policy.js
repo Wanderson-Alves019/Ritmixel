@@ -403,25 +403,65 @@ export function retrospectiveArtworkAnimationFileName(year, kind, vip = false, e
 // O vídeo é para todos: comum em 1080×1920 e VIP em 2160×3840 quando o
 // aparelho aguenta (senão cai para o comum, avisando na interface).
 // Sem áudio: nada de capturar o som do YouTube.
-export const RETROSPECTIVE_VIDEO_HOLD_MS = 2400;
-export const RETROSPECTIVE_VIDEO_TRANSITION_MS = 400;
-// 60 fps (antes 30) para transição e artes animadas suaves; aparelho
-// fraco cai para 30 fps sem perder o download. Bitrate acompanha o fps
-// para o movimento não borrar: comum 3 → 4,5 Mbps, VIP 8 → 12 Mbps.
-export const RETROSPECTIVE_VIDEO_FPS = 60;
+export const RETROSPECTIVE_VIDEO_HOLD_MS = 2200;
+// Transição mais longa e macia (antes 400 ms): 650 ms de crossfade com
+// easing quintic e leve escala/deslize no vídeo; a parada encurta de
+// 2400 para 2200 ms para a duração total ficar praticamente igual.
+export const RETROSPECTIVE_VIDEO_TRANSITION_MS = 650;
+// Frames: tenta até 120 fps, mas só onde a cadência real medida do
+// aparelho (requestAnimationFrame desenhando na resolução do vídeo)
+// sustenta. Tela de 60 Hz entrega 60 fps de verdade, tela de 90/120 Hz
+// entrega 90/120 se o desenho acompanhar; aparelho fraco cai para
+// 60/30 fps sem perder o download e sem acelerar o vídeo. O status
+// final mostra os fps medidos dos quadros gerados, não uma promessa.
+export const RETROSPECTIVE_VIDEO_FPS_TIERS = [120, 90, 60, 30];
+export const RETROSPECTIVE_VIDEO_FPS = RETROSPECTIVE_VIDEO_FPS_TIERS[0];
 export const RETROSPECTIVE_VIDEO_FALLBACK_FPS = 30;
 
-export function retrospectiveVideoSpec(vip = false, { highResSupported = true, smoothSupported = true } = {}) {
-  const fps = smoothSupported ? RETROSPECTIVE_VIDEO_FPS : RETROSPECTIVE_VIDEO_FALLBACK_FPS;
+export function pickRetrospectiveVideoFps(measuredFps) {
+  const measured = Number(measuredFps) || 0;
+  if (measured >= 110) return 120;
+  if (measured >= 82) return 90;
+  if (measured >= 52) return 60;
+  return 30;
+}
+
+export function nextRetrospectiveVideoFps(fps) {
+  const index = RETROSPECTIVE_VIDEO_FPS_TIERS.indexOf(Number(fps));
+  if (index < 0) return pickRetrospectiveVideoFps(fps);
+  return RETROSPECTIVE_VIDEO_FPS_TIERS[index + 1] ?? null;
+}
+
+function sanitizeRetrospectiveVideoFps(fps, smoothSupported) {
+  if (fps === undefined && smoothSupported !== undefined) {
+    return smoothSupported ? RETROSPECTIVE_VIDEO_FPS : RETROSPECTIVE_VIDEO_FALLBACK_FPS;
+  }
+  const value = Number(fps);
+  if (!Number.isFinite(value) || value <= 0) return RETROSPECTIVE_VIDEO_FPS;
+  // Arredonda para o degrau sustentável logo abaixo do pedido.
+  return RETROSPECTIVE_VIDEO_FPS_TIERS.find((tier) => value >= tier)
+    ?? RETROSPECTIVE_VIDEO_FALLBACK_FPS;
+}
+
+// Bitrate alto para o movimento não borrar nem a transição granular:
+// comum 1080×1920 a 8 Mbps em 60 fps (antes 4,5) e VIP 2160×3840 a
+// 20 Mbps em 60 fps (antes 12), subindo nos degraus de 90/120 fps.
+const RETROSPECTIVE_VIDEO_BITRATES = {
+  highQuality: { 120: 24_000_000, 90: 22_000_000, 60: 20_000_000, 30: 14_000_000 },
+  standard: { 120: 10_000_000, 90: 9_000_000, 60: 8_000_000, 30: 5_000_000 },
+};
+
+export function retrospectiveVideoSpec(vip = false, { highResSupported = true, smoothSupported, fps } = {}) {
+  const targetFps = sanitizeRetrospectiveVideoFps(fps, smoothSupported);
   if (vip && highResSupported) {
     return {
-      vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps,
-      videoBitsPerSecond: fps === RETROSPECTIVE_VIDEO_FPS ? 12_000_000 : 8_000_000,
+      vip: true, highQuality: true, width: 2160, height: 3840, scale: 2, fps: targetFps,
+      videoBitsPerSecond: RETROSPECTIVE_VIDEO_BITRATES.highQuality[targetFps],
     };
   }
   return {
-    vip: vip === true, highQuality: false, width: 1080, height: 1920, scale: 1, fps,
-    videoBitsPerSecond: fps === RETROSPECTIVE_VIDEO_FPS ? 4_500_000 : 3_000_000,
+    vip: vip === true, highQuality: false, width: 1080, height: 1920, scale: 1, fps: targetFps,
+    videoBitsPerSecond: RETROSPECTIVE_VIDEO_BITRATES.standard[targetFps],
   };
 }
 
@@ -433,9 +473,23 @@ export function retrospectiveVideoDurationMs(stageCount) {
     + (stages - 1) * RETROSPECTIVE_VIDEO_TRANSITION_MS;
 }
 
+// Tamanho estimado do arquivo pelo bitrate e pela duração, para a
+// interface avisar antes de a pessoa compartilhar um vídeo pesado.
+export function retrospectiveVideoEstimatedBytes(spec, stageCount) {
+  const bitrate = Number(spec?.videoBitsPerSecond) || 0;
+  return Math.round(bitrate * retrospectiveVideoDurationMs(stageCount) / 8000);
+}
+
 // Formato honesto: MP4 primeiro; se o navegador só gerar WebM, é WebM
 // com nome e extensão certos. Sem nenhum, null (PNG/GIF continuam).
+// H.264 High Profile primeiro (níveis 5.2/5.1 para 2160×3840 a
+// 90/120 fps, 4.2 para 1080×1920 suave); se o navegador anunciar mas
+// o codificador recusar na prática, a geração tenta de novo com menos
+// fps/resolução em vez de falhar o download.
 export const RETROSPECTIVE_VIDEO_MIME_CANDIDATES = [
+  { mimeType: 'video/mp4;codecs="avc1.640034"', extension: 'mp4', label: 'MP4' },
+  { mimeType: 'video/mp4;codecs="avc1.640033"', extension: 'mp4', label: 'MP4' },
+  { mimeType: 'video/mp4;codecs="avc1.64002A"', extension: 'mp4', label: 'MP4' },
   { mimeType: 'video/mp4;codecs="avc1.42E01E"', extension: 'mp4', label: 'MP4' },
   { mimeType: 'video/mp4', extension: 'mp4', label: 'MP4' },
   { mimeType: 'video/webm;codecs=vp9', extension: 'webm', label: 'WebM' },
