@@ -12,7 +12,7 @@ import { FAVORITE_GENRES, FAVORITE_GENRE_GROUPS, isFavoriteGenre, canSaveFavorit
 import { shortcutAction, isTypingTarget, canSuggestDjTrack, DJ_SUGGESTION_LIMIT, weekKeyFor, summarizeWeek, currentStreakDays, selectSurpriseTracks, summarizeRadioStats, aggregateFriendsWeeklyTop, deriveAchievements, sanitizePinnedTrack } from '../js/features-policy.js';
 import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, removeFriendId, sortFriendsFavoritesFirst, toggleFavoriteFriendId, filterFriendsBySearch, mutualFriendIds, sanitizeRitmixelIdList } from '../js/friendship-policy.js';
 import { DJ_ROOM_MAX_PARTICIPANTS, DJ_ROOM_VIP_MAX_PARTICIPANTS, buildDjListeningPresence, canJoinDjRoom, canUseDjReaction, djCurrentQueueItemKey, djParticipantListeningLabel, djReactionTarget, djRoomLimit, djRoomLimitForHost, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, removedDjQueueReactionKeys, resolveDjSharedQueueEntry, sanitizeDjListening, sanitizeDjRoomStats, summarizeDjQueueItemReactions, summarizeDjRoomStats } from '../js/dj-room-policy.js';
-import { SPECIAL_AVATAR_IDS, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
+import { SPECIAL_AVATAR_IDS, canSaveDisplayName, cleanLyricsQuery, currentLyricIndex, effectiveAvatar, isRadioSleepAllowed, isSpecialAvatarId, isVip, lyricsCandidateMatches, needsAvatarReset, parseLrc, resolveRadioSleepMinutes, pickRetrospectiveVideoFormat, retrospectiveExportSpec, retrospectiveExtraPages, retrospectiveVideoDurationMs, retrospectiveVideoFileName, retrospectiveVideoSpec, selectLyricsCandidate, shouldApplyLyricsResponse, sortSuggestionsVipFirst, validateDisplayName } from '../js/vip-policy.js';
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
@@ -738,6 +738,16 @@ check('VIP: nome de exibição até 20 caracteres', () => {
   assert.equal(validateDisplayName('a'.repeat(21)).ok, false);
   assert.equal(validateDisplayName('   ').ok, false);
   assert.equal(validateDisplayName('nome\nquebrado').name, 'nome quebrado');
+  const ready = { vip: true, profileLoaded: true, isSaving: false };
+  assert.equal(canSaveDisplayName('Wanderson', 'Wanderson', ready), false);
+  assert.equal(canSaveDisplayName('  Wanderson  ', 'Wanderson', ready), false);
+  assert.equal(canSaveDisplayName('Wanderson Alves', 'Wanderson', ready), true);
+  assert.equal(canSaveDisplayName('', 'Wanderson', ready), false);
+  assert.equal(canSaveDisplayName('   ', 'Wanderson', ready), false);
+  assert.equal(canSaveDisplayName('a'.repeat(21), 'Wanderson', ready), false);
+  assert.equal(canSaveDisplayName('Novo nome', 'Wanderson', { ...ready, vip: false }), false);
+  assert.equal(canSaveDisplayName('Novo nome', 'Wanderson', { ...ready, profileLoaded: false }), false);
+  assert.equal(canSaveDisplayName('Novo nome', 'Wanderson', { ...ready, isSaving: true }), false);
 });
 
 check('VIP: reações exclusivas só para VIP, contagem inclui todas', () => {

@@ -62,6 +62,16 @@ export function validateDisplayName(value) {
   return { ok: true, name, reason: '' };
 }
 
+// O botão "Salvar nome" só habilita com mudança de verdade: VIP, perfil
+// carregado, nada salvando, nome válido e diferente do nome salvo atual
+// (comparando já limpo de espaços, como ele seria gravado).
+export function canSaveDisplayName(value, savedName, { vip = false, profileLoaded = false, isSaving = false } = {}) {
+  if (!vip || !profileLoaded || isSaving) return false;
+  const verdict = validateDisplayName(value);
+  if (!verdict.ok) return false;
+  return verdict.name !== validateDisplayName(savedName).name;
+}
+
 // Sugestões: VIP primeiro (destaque), depois quem tem mais amigos em comum.
 export function sortSuggestionsVipFirst(suggestions) {
   return [...(Array.isArray(suggestions) ? suggestions : [])].sort((a, b) =>

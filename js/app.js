@@ -14,7 +14,7 @@ import { currentListeningAction, isRadioListening, isInvisibleMode } from './cur
 import { filterFriendsBySearch, mutualFriendIds, sortFriendsFavoritesFirst } from './friendship-policy.js';
 import { FAVORITE_GENRE_GROUPS, canSaveFavoriteGenre } from './favorite-genres.js';
 import { DJ_REACTIONS, buildDjListeningPresence, canUseDjReaction, djParticipantListeningLabel, djQueueItemKey, djReactionTarget, getDjQueueItemReaction, isVipDjReaction, pruneDjQueueReactions, summarizeDjQueueItemReactions, summarizeDjRoomStats } from './dj-room-policy.js';
-import { cleanLyricsQuery, currentLyricIndex, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
+import { canSaveDisplayName, cleanLyricsQuery, currentLyricIndex, parseLrc, selectLyricsCandidate, shouldApplyLyricsResponse, validateDisplayName } from './vip-policy.js';
 import { ACHIEVEMENTS, DJ_SUGGESTION_LIMIT, KEYBOARD_SHORTCUTS, aggregateFriendsWeeklyTop, currentStreakDays, deriveAchievements, djSuggestionList, isTypingTarget, sanitizePinnedTrack, selectSurpriseTracks, shortcutAction, summarizeWeek, weekKeyFor } from './features-policy.js';
 import { calculateRetrospectiveMetrics } from './retrospective-metrics.js';
 
@@ -293,6 +293,7 @@ let notifications = [];
 let notificationsLoaded = false;
 let notificationsError = '';
 let isSavingFavoriteGenre = false;
+let isSavingDisplayName = false;
 let isSavingFriendRequests = false;
 let isSavingInvisibleMode = false;
 let pendingRemoveFriend = null;
@@ -1613,6 +1614,17 @@ async function refreshBlockedProfiles() {
   renderBlockedUsers();
 }
 
+function syncDisplayNameSaveButton(profileLoaded = Boolean(signedInUser && profile)) {
+  if (!elements.displayNameSave) return;
+  const canSave = canSaveDisplayName(elements.displayNameInput?.value, profile?.displayName || '', {
+    vip: isVip(profile),
+    profileLoaded,
+    isSaving: isSavingDisplayName,
+  });
+  elements.displayNameSave.disabled = !canSave;
+  elements.displayNameSave.setAttribute('aria-disabled', String(!canSave));
+}
+
 function renderProfile() {
   const isLoggedIn = Boolean(signedInUser);
   const displayName = profile?.displayName || signedInUser?.displayName || (isLoggedIn ? 'Ouvinte Ritmixel' : 'Seu perfil Ritmixel');
@@ -1654,7 +1666,7 @@ function renderProfile() {
       elements.displayNameInput.value = profile?.displayName || '';
     }
     elements.displayNameInput.disabled = !vip;
-    elements.displayNameSave.disabled = !vip;
+    syncDisplayNameSaveButton(profileLoaded);
     elements.displayNameCount.textContent = `${[...elements.displayNameInput.value].length}/20`;
     elements.displayNameNote.textContent = vip
       ? 'Você é VIP: mude seu nome de exibição quando quiser, com até 20 caracteres.'
@@ -4999,13 +5011,19 @@ function renderVipFeatureLocks() {
 
 elements.displayNameInput?.addEventListener('input', () => {
   elements.displayNameCount.textContent = `${[...elements.displayNameInput.value].length}/20`;
+  syncDisplayNameSaveButton();
 });
 elements.displayNameForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!isVip(profile)) { window.location.href = './vip.html'; return; }
   const verdict = validateDisplayName(elements.displayNameInput.value);
   if (!verdict.ok) { elements.displayNameStatus.textContent = verdict.reason; return; }
-  elements.displayNameSave.disabled = true;
+  if (!canSaveDisplayName(verdict.name, profile?.displayName || '', { vip: true, profileLoaded: true, isSaving: isSavingDisplayName })) {
+    syncDisplayNameSaveButton();
+    return;
+  }
+  isSavingDisplayName = true;
+  syncDisplayNameSaveButton();
   elements.displayNameStatus.textContent = 'Salvando nome…';
   try {
     profile.displayName = await saveDisplayName(verdict.name);
@@ -5014,7 +5032,8 @@ elements.displayNameForm?.addEventListener('submit', async (event) => {
   } catch (error) {
     elements.displayNameStatus.textContent = error.message || 'Não foi possível salvar o nome.';
   } finally {
-    elements.displayNameSave.disabled = !isVip(profile);
+    isSavingDisplayName = false;
+    syncDisplayNameSaveButton();
   }
 });
 
