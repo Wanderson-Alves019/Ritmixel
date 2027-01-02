@@ -31,26 +31,26 @@ import {
   where,
   getDocs,
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-8';
-import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270101-8';
-import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270101-8';
+import { parseYouTubeLink } from './youtube-player.js?v=20270102-1';
+import { buildAnnualListeningComparison, splitListeningInterval } from './listening-interval.js?v=20270102-1';
+import { hasCurrentGlobalRankingConsent, isValidGlobalRankingYear, isValidGlobalVideoId, normalizeGlobalRankingTrack } from './global-ranking.js?v=20270102-1';
 import {
   CUSTOM_PLAYLIST_SLOTS as ALL_CUSTOM_PLAYLIST_SLOTS,
   MAX_CUSTOM_PLAYLISTS,
   canAddPlaylistItem,
   getNewCustomPlaylistSlot,
   getPlaylistItemLimit,
-} from './playlist-policy.js?v=20270101-8';
-import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-8';
-import { isFavoriteGenre } from './favorite-genres.js?v=20270101-8';
-import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270101-8';
-import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270101-8';
-import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270101-8';
+} from './playlist-policy.js?v=20270102-1';
+import { serializeCurrentListening, isInvisibleMode } from './current-listening.js?v=20270102-1';
+import { isFavoriteGenre } from './favorite-genres.js?v=20270102-1';
+import { acceptsFriendRequests, canSendFriendRequest, canViewProfile, hasBlockedUser, removeFriendId, sanitizeRitmixelIdList, MAX_BLOCKED_USERS, MAX_FAVORITE_FRIENDS } from './friendship-policy.js?v=20270102-1';
+import { canJoinDjRoom, canUseDjReaction, djRoomLimit, djRoomLimitForHost, isDjReactionType, pruneDjQueueReactions, removedDjQueueReactionKeys, sanitizeDjListening, sanitizeDjRoomStats } from './dj-room-policy.js?v=20270102-1';
+import { effectiveAvatar, isSpecialAvatarId, isThemeColor, isVip, needsAvatarReset, sanitizeThemeColor, sortSuggestionsVipFirst, validateDisplayName } from './vip-policy.js?v=20270102-1';
 export { isVip, effectiveAvatar };
-import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270101-8';
-import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270101-8';
-import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270101-8';
-import { CAPSULE_PENDING_RECEIVED_LIMIT, canDeleteCollabTape, capsuleOpensAt, capsuleSlotId, collabEntrySlotId, collabTapeDeletionEntryIds, freeCapsuleSlot, freeCollabSlot, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from './social-features-policy.js?v=20270101-8';
+import { canSuggestDjTrack, sanitizeAchievementIds, sanitizeDjSuggestions, sanitizePinnedTrack, sanitizeRadioStats, sanitizeWeeklyTop, weekKeyFor } from './features-policy.js?v=20270102-1';
+import { decideProfileIdentity, isRitmixelId, profileIdentityError } from './profile-identity-policy.js?v=20270102-1';
+import { cleanMetadataText, mergeDjQueueMetadata } from './metadata-policy.js?v=20270102-1';
+import { CAPSULE_PENDING_LIMIT_PER_PAIR, CAPSULE_PENDING_RECEIVED_LIMIT, canDeleteCollabTape, capsuleCreationDecision, capsuleOpensAt, capsuleSlotId, collabEntrySlotId, collabTapeDeletionEntryIds, freeCollabSlot, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from './social-features-policy.js?v=20270102-1';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDu5arPn3cIcwePvPFQRC6ov2yVIEQEmr8',
@@ -1916,9 +1916,10 @@ export async function createTimeCapsule({ recipientId, track, message = '', test
   const opensAt = capsuleOpensAt(new Date(), { test: test === true });
   if (!opensAt) throw new Error('Não foi possível definir a data de abertura.');
 
-  // Limites anti-spam: no máximo 5 pendentes por par (slots) e 20
-  // pendentes recebidas por pessoa (conferido aqui; as regras garantem
-  // amizade, bloqueio e o limite por par).
+  // Limites anti-spam: no máximo 2 pendentes por par (inclusive para si
+  // mesmo) e 20 pendentes recebidas por pessoa. Cápsulas antigas acima do
+  // limite novo continuam valendo e contam aqui até abrirem; as regras só
+  // aceitam cápsulas novas nos slots 0 e 1.
   const [sentSnapshot, receivedSnapshot] = await Promise.all([
     getDocs(query(collection(db, 'timeCapsules'), where('senderId', '==', senderId), where('recipientId', '==', recipient))),
     getDocs(query(collection(db, 'timeCapsules'), where('recipientId', '==', recipient))),
@@ -1927,8 +1928,24 @@ export async function createTimeCapsule({ recipientId, track, message = '', test
   if (recipient !== senderId && pendingReceived >= CAPSULE_PENDING_RECEIVED_LIMIT) {
     throw new Error('Essa pessoa já tem muitas cápsulas esperando para abrir. Tente de novo depois.');
   }
-  const slot = freeCapsuleSlot(sentSnapshot.docs.map((item) => item.id), senderId, recipient);
-  if (slot < 0) throw new Error('Você já tem 5 cápsulas pendentes para essa pessoa. Espere uma abrir.');
+  const decision = capsuleCreationDecision(
+    sentSnapshot.docs.map(serializeCapsule),
+    senderId,
+    recipient,
+  );
+  const { slot } = decision;
+  if (slot < 0 && decision.reason === 'pending-limit') {
+    const destination = recipient === senderId ? 'para você mesmo' : 'para essa pessoa';
+    if (decision.pendingCount > CAPSULE_PENDING_LIMIT_PER_PAIR) {
+      throw new Error(`Você já tem ${decision.pendingCount} cápsulas pendentes ${destination}, acima do limite atual de ${CAPSULE_PENDING_LIMIT_PER_PAIR}. As que já existem continuam valendo; espere abrir até ficar com menos de ${CAPSULE_PENDING_LIMIT_PER_PAIR} para enviar outra.`);
+    }
+    throw new Error(`Você já tem ${CAPSULE_PENDING_LIMIT_PER_PAIR} cápsulas pendentes ${destination}. Espere uma abrir para enviar outra.`);
+  }
+  if (slot < 0) {
+    throw new Error(recipient === senderId
+      ? 'Os espaços das suas cápsulas estão ocupados por cápsulas já abertas. Apague uma aberta para lacrar outra.'
+      : 'Os espaços de cápsulas para essa pessoa estão ocupados por cápsulas já abertas. Espere a pessoa apagar uma aberta para enviar outra.');
+  }
   const capsuleId = capsuleSlotId(senderId, recipient, slot);
 
   const batch = writeBatch(db);

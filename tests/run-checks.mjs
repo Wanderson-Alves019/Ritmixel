@@ -16,7 +16,7 @@ import { SPECIAL_AVATAR_IDS, canSaveDisplayName, canSeekLyrics, cleanLyricsQuery
 import { decideProfileIdentity, isProfileNetworkError, profileIdentityError } from '../js/profile-identity-policy.js';
 import { buildAnimatedWebP, buildApng } from '../js/animated-image.js';
 import { getCassetteComingYear, getCassetteCurrentYear, getCassetteYears } from '../js/cassettes.js';
-import { canDeleteCollabTape, capsuleOpensAt, capsuleSlotId, capsuleState, canVoteCollabEntry, collabEntrySlotId, collabTapeDeletionEntryIds, derivePassport, deriveVinylShelf, freeCapsuleSlot, freeCollabSlot, passportUniverse, rankCollabEntries, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from '../js/social-features-policy.js';
+import { CAPSULE_PENDING_LIMIT_PER_PAIR, canDeleteCollabTape, capsuleCreationDecision, capsuleOpensAt, capsuleSlotId, capsuleState, canVoteCollabEntry, collabEntrySlotId, collabTapeDeletionEntryIds, derivePassport, deriveVinylShelf, freeCapsuleSlot, freeCollabSlot, passportUniverse, rankCollabEntries, sanitizeFeatureTrack, sanitizePassportSummary, sanitizeVinylShelf, validateCapsuleMessage } from '../js/social-features-policy.js';
 import { METADATA_RETRY_POLICY, cleanMetadataText, isMetadataPlaceholder, mergeDjQueueMetadata, mergeEntryMetadata, metadataDisplayArtist, metadataDisplayTitle, metadataRetryDelayMs, needsMetadata } from '../js/metadata-policy.js';
 
 let passed = 0;
@@ -1451,11 +1451,42 @@ check('cápsula do tempo: lacrada, pronta e aberta pela data', () => {
   assert.equal(capsuleState({ opensAt: now, openedAt: null }, now), 'ready');
   assert.equal(capsuleState({ opensAt: now, openedAt: now }, now), 'opened');
   assert.equal(capsuleState({ opensAt: { toDate: () => opens }, openedAt: null }, now), 'sealed');
-  // Slots determinísticos limitam pendentes por par.
+  // Limite novo: 2 pendentes por par, inclusive para si mesmo. Slots
+  // determinísticos novos são só 0 e 1.
   const sender = 'RIT-AAAAAA'; const recipient = 'RIT-BBBBBB';
+  assert.equal(CAPSULE_PENDING_LIMIT_PER_PAIR, 2);
   assert.equal(capsuleSlotId(sender, recipient, 0), `${sender}__${recipient}__0`);
+  assert.equal(capsuleSlotId(sender, recipient, 1), `${sender}__${recipient}__1`);
+  assert.equal(capsuleSlotId(sender, recipient, 2), '');
   assert.equal(freeCapsuleSlot([capsuleSlotId(sender, recipient, 0)], sender, recipient), 1);
-  assert.equal(freeCapsuleSlot([0, 1, 2, 3, 4].map((slot) => capsuleSlotId(sender, recipient, slot)), sender, recipient), -1);
+  assert.equal(freeCapsuleSlot([0, 1].map((slot) => capsuleSlotId(sender, recipient, slot)), sender, recipient), -1);
+  const pendingCapsule = (slot) => ({
+    id: `${sender}__${recipient}__${slot}`, senderId: sender, recipientId: recipient, openedAt: null,
+  });
+  const openedCapsule = (slot) => ({ ...pendingCapsule(slot), openedAt: now });
+  assert.deepEqual(capsuleCreationDecision([], sender, recipient),
+    { slot: 0, pendingCount: 0, reason: '' });
+  assert.deepEqual(capsuleCreationDecision([pendingCapsule(0)], sender, recipient),
+    { slot: 1, pendingCount: 1, reason: '' });
+  assert.deepEqual(capsuleCreationDecision([pendingCapsule(0), pendingCapsule(1)], sender, recipient),
+    { slot: -1, pendingCount: 2, reason: 'pending-limit' });
+  // Legado acima do limite: slots 2-4 continuam existindo e contam até
+  // abrir; com 3-5 pendentes não nasce outra, mesmo com slot 0/1 livre.
+  assert.deepEqual(capsuleCreationDecision([2, 3, 4].map(pendingCapsule), sender, recipient),
+    { slot: -1, pendingCount: 3, reason: 'pending-limit' });
+  assert.deepEqual(capsuleCreationDecision([0, 1, 2, 3, 4].map(pendingCapsule), sender, recipient),
+    { slot: -1, pendingCount: 5, reason: 'pending-limit' });
+  // Quando o legado cai para menos de 2 pendentes, volta a poder enviar.
+  assert.deepEqual(capsuleCreationDecision([pendingCapsule(4), openedCapsule(2), openedCapsule(3)], sender, recipient),
+    { slot: 0, pendingCount: 1, reason: '' });
+  // Já aberta não conta no limite, mas ocupa o slot até ser apagada.
+  assert.deepEqual(capsuleCreationDecision([openedCapsule(0), openedCapsule(1)], sender, recipient),
+    { slot: -1, pendingCount: 0, reason: 'slots-occupied' });
+  // Para si mesmo vale a mesma regra por par.
+  assert.deepEqual(capsuleCreationDecision([
+    { id: `${sender}__${sender}__0`, senderId: sender, recipientId: sender, openedAt: null },
+    { id: `${sender}__${sender}__1`, senderId: sender, recipientId: sender, openedAt: null },
+  ], sender, sender), { slot: -1, pendingCount: 2, reason: 'pending-limit' });
   assert.equal(validateCapsuleMessage('  oi futuro  '), 'oi futuro');
   assert.equal(validateCapsuleMessage('x'.repeat(400)).length, 280);
   assert.equal(sanitizeFeatureTrack({ videoId: 'abcdefghijk', title: 'T', artist: 'A' }).source,
@@ -1468,6 +1499,15 @@ check('cápsula do tempo: lacrada, pronta e aberta pela data', () => {
   assert.ok(rules.includes('match /timeCapsules/{capsuleId}'));
   assert.ok(rules.includes('request.time >= capsuleEnvelope(capsuleId).opensAt'));
   assert.ok(rules.includes("duration.value(300, 'd')") && rules.includes("duration.value(5, 'm')"));
+  // Nas regras, cápsula nova só nasce nos slots 0 e 1; o legado 2-4 não é
+  // apagado nem bloqueado para leitura/abertura/exclusão.
+  assert.ok(rules.includes("capsuleId.split('__')[2] in ['0', '1']"));
+  assert.equal(rules.includes("capsuleId.split('__')[2] in ['0', '1', '2', '3', '4']"), false);
+  const fourFeatures = readFileSync(new URL('../js/four-features.js', import.meta.url), 'utf8');
+  const firebase = readFileSync(new URL('../js/firebase.js', import.meta.url), 'utf8');
+  assert.ok(fourFeatures.includes('Limite de ${CAPSULE_PENDING_LIMIT_PER_PAIR} cápsulas pendentes'));
+  assert.ok(firebase.includes('acima do limite atual de ${CAPSULE_PENDING_LIMIT_PER_PAIR}'));
+  assert.equal(firebase.includes('Você já tem 5 cápsulas pendentes'), false);
 });
 
 check('passaporte musical: carimbos só de fonte conhecida', () => {

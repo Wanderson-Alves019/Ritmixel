@@ -549,8 +549,9 @@ service cloud.firestore {
     // Cápsula do tempo: o envelope diz quem mandou, para quem e quando
     // abre; música e recado moram no documento filho e quem recebe só lê
     // depois da data (request.time), mesmo chamando o banco direto.
-    // O ID determinístico remetente__destinatário__slot (0-4) limita a 5
-    // cápsulas pendentes por par.
+    // O ID determinístico remetente__destinatário__slot limita cápsulas
+    // novas a 2 pendentes por par: só os slots 0 e 1 podem nascer. Cápsulas
+    // antigas nos slots 2-4 continuam legíveis, abríveis e apagáveis.
     match /timeCapsules/{capsuleId} {
       allow get, list: if hasAuthIndex()
         && (myRitmixelId() == resource.data.senderId
@@ -562,7 +563,7 @@ service cloud.firestore {
         && capsuleId.split('__').size() == 3
         && capsuleId.split('__')[0] == request.resource.data.senderId
         && capsuleId.split('__')[1] == request.resource.data.recipientId
-        && capsuleId.split('__')[2] in ['0', '1', '2', '3', '4']
+        && capsuleId.split('__')[2] in ['0', '1']
         && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientId))
         && (request.resource.data.recipientId == myRitmixelId()
           || (acceptedFriendship(myRitmixelId(), request.resource.data.recipientId)

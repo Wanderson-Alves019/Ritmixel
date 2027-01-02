@@ -1,4 +1,4 @@
-import { LISTENING_PERIOD_DEFINITIONS } from './listening-interval.js?v=20270101-8';
+import { LISTENING_PERIOD_DEFINITIONS } from './listening-interval.js?v=20270102-1';
 
 // Mesma definição usada na gravação (ver listening-interval.js): quatro
 // blocos de 6 horas, madrugada 00h–06h. Não duplicar as fronteiras aqui.

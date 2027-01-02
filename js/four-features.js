@@ -21,8 +21,9 @@ import {
   saveProfileShowcase,
   subscribeCollabTape,
   voteCollabEntry,
-} from './firebase.js?v=20270101-8';
+} from './firebase.js?v=20270102-1';
 import {
+  CAPSULE_PENDING_LIMIT_PER_PAIR,
   canDeleteCollabTape,
   canVoteCollabEntry,
   capsuleOpensAt,
@@ -32,9 +33,9 @@ import {
   rankCollabEntries,
   sanitizePassportSummary,
   sanitizeVinylShelf,
-} from './social-features-policy.js?v=20270101-8';
-import { parseYouTubeLink } from './youtube-player.js?v=20270101-8';
-import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270101-8';
+} from './social-features-policy.js?v=20270102-1';
+import { parseYouTubeLink } from './youtube-player.js?v=20270102-1';
+import { fetchYouTubeMetadata } from './youtube-metadata.js?v=20270102-1';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -167,6 +168,7 @@ function renderCapsules() {
       </label>
       <label class="four-check four-check-test"><input id="capsule-test" type="checkbox" /> Cápsula de teste: abre em 1 minuto, só para conferir o fluxo</label>
       <p class="four-muted" id="capsule-date-note">Sem o teste, ela abre em <strong>${escapeHtml(opensLabel)}</strong>, daqui a um ano. Quem recebe vê que a cápsula existe, mas não vê música nem recado antes da data.</p>
+      <p class="four-muted">Limite de ${CAPSULE_PENDING_LIMIT_PER_PAIR} cápsulas pendentes para a mesma pessoa, inclusive para você mesmo.</p>
       <button type="submit" class="four-primary" id="capsule-submit">Lacrar cápsula</button>
       <p class="tool-status" id="capsule-status" role="status" aria-live="polite"></p>
     </form>

@@ -11,7 +11,7 @@ import {
   isValidPlaylistId,
   isValidVideoId,
   sanitizeQueueEntries,
-} from './playback-policy.js?v=20270101-8';
+} from './playback-policy.js?v=20270102-1';
 
 export const VISITOR_QUEUE_LIMIT = 3;
 export const MAX_DUPLICATE_LINKS = 1;

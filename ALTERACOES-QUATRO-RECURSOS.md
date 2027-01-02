@@ -19,9 +19,12 @@ com Google onde precisa de conta, sem opção quebrada.
   abertura cita quantas cápsulas foram abertas naquele ano e o título de
   uma delas.
 - Anti-spam: só amigo aceito pode mandar, bloqueio impede nos dois
-  sentidos, no máximo 5 cápsulas pendentes por par (ID determinístico
-  `remetente__destinatário__slot`, slot 0–4, garantido nas regras) e no
-  máximo 20 pendentes recebidas por pessoa (conferido no cliente).
+  sentidos, no máximo 2 cápsulas pendentes por par — inclusive para si
+  mesmo (ID determinístico `remetente__destinatário__slot`; cápsulas novas
+  só nascem nos slots 0–1, garantido nas regras) e no máximo 20 pendentes
+  recebidas por pessoa (conferido no cliente). Quem já tinha 3–5
+  pendentes do limite antigo mantém todas; elas contam até abrirem, e uma
+  nova só pode ser enviada quando o par cair para menos de 2 pendentes.
   Cápsula para si pode ser apagada antes de abrir; quem recebeu pode
   apagar depois de abrir, liberando o slot. Quem mandou para um amigo
   não apaga antes da abertura.

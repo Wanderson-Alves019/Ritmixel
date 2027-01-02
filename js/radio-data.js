@@ -12,8 +12,8 @@
 // funcionando (só local) se a CDN do Firebase falhar. Nada aqui toca no
 // modo DJ/Sala DJ.
 
-import { buildRadioCurrentListening, isInvisibleMode } from './current-listening.js?v=20270101-8';
-import { isVip, resolveRadioSleepMinutes } from './vip-policy.js?v=20270101-8';
+import { buildRadioCurrentListening, isInvisibleMode } from './current-listening.js?v=20270102-1';
+import { isVip, resolveRadioSleepMinutes } from './vip-policy.js?v=20270102-1';
 export { isVip, resolveRadioSleepMinutes };
 
 export { buildRadioCurrentListening };
@@ -167,7 +167,7 @@ export function saveLocalRadioPrefs(prefs, storage = globalThis.localStorage) {
 // quem chama decide degradar para o modo só local.
 export async function connectRadioAccount(callbacks = {}) {
   const [firebaseModule, firestoreModule] = await Promise.all([
-    import('./firebase.js?v=20270101-8'),
+    import('./firebase.js?v=20270102-1'),
     import('https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js'),
   ]);
   const { db, watchAuth, loadOrCreateProfile, signInWithGoogle, signOutGoogle, recordRadioListening, AVATARS, effectiveAvatar } = firebaseModule;

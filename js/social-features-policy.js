@@ -2,7 +2,7 @@
 // musical, fita colaborativa do ano e prateleira de vinis. Sem Firebase e
 // sem DOM, para os testes cobrirem a lógica sem navegador.
 
-export const CAPSULE_PENDING_LIMIT_PER_PAIR = 5;
+export const CAPSULE_PENDING_LIMIT_PER_PAIR = 2;
 export const CAPSULE_PENDING_RECEIVED_LIMIT = 20;
 export const CAPSULE_MESSAGE_LIMIT = 280;
 export const COLLAB_TAPE_ENTRY_LIMIT = 3;
@@ -74,6 +74,28 @@ export function freeCapsuleSlot(existingIds, senderId, recipientId) {
     if (id && !taken.has(id)) return slot;
   }
   return -1;
+}
+
+// Decide se uma cápsula nova pode nascer para o par. Cápsulas antigas dos
+// slots 2-4 continuam existindo e contam como pendentes enquanto não forem
+// abertas: quem ficou acima do limite novo mantém tudo, mas só envia outra
+// quando cair para menos de 2 pendentes. Cápsula já aberta não conta no
+// limite, embora ainda ocupe o slot até ser apagada por quem recebeu.
+export function capsuleCreationDecision(existingCapsules, senderId, recipientId) {
+  const pairCapsules = (existingCapsules || []).filter((capsule) => {
+    if (!capsule || typeof capsule !== 'object') return false;
+    if (capsule.senderId && capsule.senderId !== senderId) return false;
+    if (capsule.recipientId && capsule.recipientId !== recipientId) return false;
+    return typeof capsule.id === 'string'
+      && capsule.id.startsWith(`${senderId}__${recipientId}__`);
+  });
+  const pendingCount = pairCapsules.filter((capsule) => !toTime(capsule.openedAt)).length;
+  if (pendingCount >= CAPSULE_PENDING_LIMIT_PER_PAIR) {
+    return { slot: -1, pendingCount, reason: 'pending-limit' };
+  }
+  const slot = freeCapsuleSlot(pairCapsules.map((capsule) => capsule.id), senderId, recipientId);
+  if (slot < 0) return { slot, pendingCount, reason: 'slots-occupied' };
+  return { slot, pendingCount, reason: '' };
 }
 
 export function validateCapsuleMessage(value) {
